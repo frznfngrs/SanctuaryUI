@@ -15,6 +15,17 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.38.0", date = "28 November 2026",
+		notes = {
+			{ "A globe for your pet",
+				"Your pet's health in a small globe on the gargoyle, up and left of yours. It shows only while you have a pet. Globes > Pet globe.",
+				"Options", function() ns.Options.Open("globes") end },
+			{ "Debuffs you can move",
+				"Unlock frames and drag the Debuffs box off the minimap. Until you do, Edit Mode still places them. Your buffs > Debuff position.",
+				"Options", function() ns.Options.Open("auras") end },
+		},
+	},
+	{
 		version = "0.37.0", date = "27 November 2026",
 		notes = {
 			{ "Percentage on the XP rail",
@@ -115,14 +126,6 @@ local RELEASES = {
 			{ "Search the options",
 				"A search box at the top of the options finds any setting as you type. /sanctuary search <words>.",
 				"Search", function() ns.Options.Search("") end },
-		},
-	},
-	{
-		version = "0.29.1", date = "15 November 2026",
-		notes = {
-			{ "Threat on the nameplates",
-				"In a group, enemy health bars turn gold as you near pulling them and orange when they're on you (reversed for tanks).",
-				"Options", function() ns.Options.Open("plates") end },
 		},
 	},
 }
