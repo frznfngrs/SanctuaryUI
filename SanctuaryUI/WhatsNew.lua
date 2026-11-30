@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.40.1", date = "30 November 2026",
+		notes = {
+			{ "Each alert's own look",
+				"A LOOK line in the Forge sets an alert's socket size, its time as a sweep, a number or a bar, where its stacks sit (corners, above or below), and its name's size, or no name.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "Names that don't collide",
+				"Names under side-by-side alerts wrap onto two lines and the sockets space out, so Maelstrom Weapon and Lightning Shield stay readable." },
+		},
+	},
+	{
 		version = "0.40.0", date = "30 November 2026",
 		notes = {
 			{ "Quieter neutral NPCs",
@@ -176,20 +186,6 @@ local RELEASES = {
 			{ "Enemy players in their class colour",
 				"Enemy players' health bars and names show their class colour.",
 				"Options", function() ns.Options.Open("plates") end },
-		},
-	},
-	{
-		version = "0.31.0", date = "16 November 2026",
-		notes = {
-			{ "The target's cast, in its health bar",
-				"Target and focus casts run along the top of the health bar, grey with a lock when they can't be interrupted.",
-				"Options", function() ns.Options.Open("target") end },
-			{ "Items and people in the books",
-				"Item names show their quality colour; Alliance and Horde names wear their crest.",
-				"Journal", function() ns.Journal.Open("now") end },
-			{ "Pie menus keep their macros",
-				"Rings no longer swap your macros for the first unnamed one.",
-				"Options", function() ns.Options.Open("pie") end },
 		},
 	},
 }

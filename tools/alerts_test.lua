@@ -655,5 +655,17 @@ Check(back2 and back2[1].only.countItem == "Heavy Shot" and back2[1].only.count 
 usable.Execute = { false, false }
 lo.on = false
 
+-- The socket's look: per alert, kept through export, old saves read as before.
+lo.show.size, lo.show.time, lo.show.count, lo.show.countSize, lo.show.countX, lo.show.countY, lo.show.nameSize = 96, "bar", "ABOVE", 1.4, -6, 4, 0
+local back3 = D.Decode(D.Encode({ lo }))[1]
+Check(back3.show.size == 96 and back3.show.time == "bar" and back3.show.count == "ABOVE" and back3.show.countSize == 1.4
+	and back3.show.countX == -6 and back3.show.countY == 4 and back3.show.nameSize == 0, "the socket's look survives export and import")
+local old = D.Clean({ name = "x", trigger = { kind = "cast" }, show = { timer = false } })
+Check(old.show.time == "none" and old.show.size == 0 and old.show.count == "BOTTOMRIGHT" and old.show.nameSize == 1, "an old alert with its timer off reads as no time, usual size")
+local weird = D.Clean({ name = "x", trigger = { kind = "cast" }, show = { size = 5000, time = "spin", count = "LEFT", countSize = 99, nameSize = 0.1 } })
+Check(weird.show.size == D.SOCKET_MAX and weird.show.time == "sweep" and weird.show.count == "BOTTOMRIGHT" and weird.show.countSize == 3 and weird.show.nameSize == 0.5, "bad look values are clamped or dropped")
+local size, time = D.SocketLook({ show = { timer = false } }, 64)
+Check(size == 64 and time == "none", "a look missing from an alert follows the usual size and its timer")
+
 print(failures == 0 and "all passed" or (failures .. " failed"))
 os.exit(failures == 0 and 0 or 1)

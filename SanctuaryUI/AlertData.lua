@@ -35,7 +35,10 @@ local D = ns.AlertData
 --       by them (the game turns the hidden value into opacity; see Alerts.lua Gate)
 --     countKind (off | combo | item, countItem a name or ID), countOp (atleast | below) count
 --   show: effects (a list, see EFFECTS), color (COLORS), icon (blank = the spell's), text
---     (blank = the spell's name), timer, sound
+--     (blank = the spell's name), timer, sound; the socket's look: size (0 = Options' socket
+--     size), time (TIME_STYLES: how its time left shows), count (COUNT_SPOTS: where a buff's
+--     stacks sit), countSize (of the usual), countX / countY (a nudge, in pixels), nameSize
+--     (its name's size, of the usual; 0 hides the name)
 
 D.PREFIX = "!SUIA1!"
 local MAX_LEN = 512 * 1024
@@ -137,6 +140,39 @@ D.EFFECTS = {
 	globe = { name = "Globe look", tab = "console" },
 	statue = { name = "Statue", tab = "console" },
 }
+-- The socket's look, per alert.
+D.SOCKET_MIN, D.SOCKET_MAX = 24, 160
+D.TIME_STYLES = {
+	{ key = "sweep", name = "Sweep", desc = "the icon darkens round like a clock as the time runs out" },
+	{ key = "number", name = "Number", desc = "the seconds left in big numbers over the icon" },
+	{ key = "both", name = "Sweep and number", desc = "the clock sweep with the seconds over it" },
+	{ key = "bar", name = "Timer bar", desc = "a thin bar under the icon that drains" },
+	{ key = "none", name = "Nothing", desc = "no time shown" },
+}
+D.TIME_NAMES = {}
+for _, t in ipairs(D.TIME_STYLES) do D.TIME_NAMES[t.key] = t.name end
+-- Where a buff's stacks sit: corners and middle inside the icon, or above and below it.
+D.COUNT_SPOTS = {
+	{ key = "BOTTOMRIGHT", name = "Bottom right" },
+	{ key = "BOTTOMLEFT", name = "Bottom left" },
+	{ key = "TOPRIGHT", name = "Top right" },
+	{ key = "TOPLEFT", name = "Top left" },
+	{ key = "CENTER", name = "Middle" },
+	{ key = "ABOVE", name = "Above it" },
+	{ key = "BELOW", name = "Below it" },
+}
+D.COUNT_NAMES = {}
+for _, c in ipairs(D.COUNT_SPOTS) do D.COUNT_NAMES[c.key] = c.name end
+
+-- An alert's socket look, filled for alerts saved before it existed.
+function D.SocketLook(a, defaultSize)
+	local sh = a.show
+	local time = D.TIME_NAMES[sh.time or ""] and sh.time or (sh.timer == false and "none" or "sweep")
+	local size = (sh.size and sh.size > 0) and sh.size or defaultSize
+	return size, time, D.COUNT_NAMES[sh.count or ""] and sh.count or "BOTTOMRIGHT",
+		sh.countSize or 1, sh.countX or 0, sh.countY or 0, sh.nameSize or 1
+end
+
 D.SCREEN_ORDER = { "socket", "shout", "bar", "edge", "vignette", "sigil", "shockwave", "pillar", "orbit", "cursor" }
 D.BUFF_EFFECTS = { socket = true, edge = true, shout = true }
 
@@ -347,7 +383,8 @@ local function Blank(kind)
 		only = { combat = "any", stance = 0, target = "any", group = "any", place = "any",
 			pctKind = "off", pctUnit = "player", pctOp = "below", pct = 35,
 			countKind = "off", countItem = "", countOp = "atleast", count = 5 },
-		show = { effects = { { kind = "socket" } }, color = "ice", icon = "", text = "", timer = true, sound = "none" },
+		show = { effects = { { kind = "socket" } }, color = "ice", icon = "", text = "", timer = true, sound = "none",
+			size = 0, time = "sweep", count = "BOTTOMRIGHT", countSize = 1, countX = 0, countY = 0, nameSize = 1 },
 	}
 end
 
@@ -721,6 +758,16 @@ function D.Clean(raw)
 		local timer = Bool(raw.show.timer)
 		if timer ~= nil then a.show.timer = timer end
 		a.show.sound = OneOf(raw.show.sound, D.SOUND_NAMES) or "none"
+		a.show.size = math.floor(Num(raw.show.size, 0, D.SOCKET_MAX) or 0)
+		if a.show.size > 0 and a.show.size < D.SOCKET_MIN then a.show.size = D.SOCKET_MIN end
+		a.show.time = OneOf(raw.show.time, D.TIME_NAMES) or (timer == false and "none" or "sweep")
+		a.show.timer = a.show.time ~= "none"
+		a.show.count = OneOf(raw.show.count, D.COUNT_NAMES) or "BOTTOMRIGHT"
+		a.show.countSize = Num(raw.show.countSize, 0.5, 3) or 1
+		a.show.countX = math.floor(Num(raw.show.countX, -60, 60) or 0)
+		a.show.countY = math.floor(Num(raw.show.countY, -60, 60) or 0)
+		a.show.nameSize = Num(raw.show.nameSize, 0, 3) or 1
+		if a.show.nameSize > 0 and a.show.nameSize < 0.5 then a.show.nameSize = 0.5 end
 		a.show.color = OneOf(raw.show.color, D.COLORS) or "ice"
 		if type(raw.show.effects) == "table" then
 			a.show.effects = {}

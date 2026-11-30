@@ -426,7 +426,7 @@ function ns.ResizeAuraButtons(box, group, size, sizer, last)
 	if last then last[group] = size end
 	if stuck and changed and not ns.auraResizeSaid then
 		ns.auraResizeSaid = true
-		ns.Print("Aura icons already in use keep their old size until you /reload.")
+		ns.Print("Aura icons already in use keep their old size and look until you /reload.")
 	end
 end
 

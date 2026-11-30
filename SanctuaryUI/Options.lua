@@ -1486,7 +1486,7 @@ local function AlertArgs()
 		enabled = Toggle(3, "Enabled", "Turns every alert off or on.", "alerts", "enabled"),
 		flyout = Width(Toggle(3.5, "Hammers in the console menu's flyout", "A hammers plate among the Spellbook & Panels flyout's buttons opens the Forge. The minimap button's middle-click does too. Takes effect after a /reload.", "alerts", "flyout"), 0.666),
 		look = Card(4, "Every alert", {
-			size = Range(1, "Socket size", "The alert socket's width in pixels.", "alerts", "size", 36, 128, 1),
+			size = Range(1, "Socket size", "The alert socket's width in pixels. An alert can have its own size, time display, stack spot and name size: its LOOK line in the Forge.", "alerts", "size", 36, 128, 1),
 			names = Third(Toggle(2, "Names", "Each alert's words under its socket.", "alerts", "names")),
 			time = Third(Toggle(3, "Seconds left", "On alerts with a time running down.", "alerts", "time")),
 			stanceHint = Toggle(4, "Stance to switch to", "Out of the stance a skill needs, that stance sits in a small socket on the alert's corner.", "alerts", "stanceHint"),

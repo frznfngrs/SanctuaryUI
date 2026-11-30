@@ -139,19 +139,24 @@ local function AtlasPiece(tex, x0, y0, x1, y1)
 end
 
 -- The stone socket with an icon in it.
+local function SizeSocket(s, size)
+	s:SetSize(size, size)
+	local inset = ns.Art.SOCKET_INSET
+	local fw, fh = size / (1 - inset.left - inset.right), size / (1 - inset.top - inset.bottom)
+	s.socket:ClearAllPoints()
+	s.socket:SetPoint("TOPLEFT", -fw * inset.left, fh * inset.top)
+	s.socket:SetPoint("BOTTOMRIGHT", fw * inset.right, -fh * inset.bottom)
+end
+
 local function Socket(parent, size)
 	local s = CreateFrame("Frame", nil, parent)
-	s:SetSize(size, size)
 	s.socket = s:CreateTexture(nil, "BACKGROUND")
 	if ns.Art.Apply(s.socket, "socket") then
 		s.socket:SetTexCoord(unpack(ns.Art.SOCKET_TEXCOORD))
 	else
 		s.socket:SetColorTexture(0.05, 0.05, 0.05, 0.9)
 	end
-	local inset = ns.Art.SOCKET_INSET
-	local fw, fh = size / (1 - inset.left - inset.right), size / (1 - inset.top - inset.bottom)
-	s.socket:SetPoint("TOPLEFT", -fw * inset.left, fh * inset.top)
-	s.socket:SetPoint("BOTTOMRIGHT", fw * inset.right, -fh * inset.bottom)
+	SizeSocket(s, size)
 	s.icon = s:CreateTexture(nil, "ARTWORK")
 	s.icon:SetAllPoints()
 	s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -648,7 +653,7 @@ local function BuildMiddle()
 	At(frame.sentence, MID_X, TOP + 52, MID_W, 250)
 	chips = Pool(function(parent) return Chip(parent) end)
 	frame.keywords = {}
-	for i = 1, 6 do
+	for i = 1, 8 do
 		local kw = Text(frame.sentence, "title", 15, GOLD)
 		kw:SetSize(KW_W, CHIP_H)
 		frame.keywords[i] = kw
@@ -986,6 +991,22 @@ local function RenderSentence(a)
 	show[#show + 1] = { label = "+ add an effect", state = "ghost", click = OpenDrawer("show") }
 	Line("SHOW", show)
 
+	-- LOOK: the socket's size, its time, its stacks and its name.
+	if HasEffect(a, "socket") then
+		local size, time, spot, _, _, _, nameScale = D.SocketLook(a, Opt().size)
+		local look = {
+			{ label = (a.show.size or 0) > 0 and (size .. " px") or "usual size", state = S("look"), click = OpenDrawer("look") },
+			{ label = time == "none" and "no time" or D.TIME_NAMES[time]:lower(), state = S("look"), click = OpenDrawer("look") },
+		}
+		if D.GameDrawn(t.kind) then
+			look[#look + 1] = { label = "stacks " .. D.COUNT_NAMES[spot]:lower(), state = S("look"), click = OpenDrawer("look") }
+		end
+		local nameWord = nameScale <= 0 and "no name" or nameScale < 1 and "small name" or nameScale > 1.6 and "huge name"
+			or nameScale > 1 and "large name" or "name"
+		look[#look + 1] = { label = nameWord, state = S("look"), click = OpenDrawer("look") }
+		Line("LOOK", look)
+	end
+
 	-- PLAY
 	if D.GameDrawn(t.kind) then
 		Line("PLAY", { { word = "the game shows these itself, so no sound", small = true } })
@@ -1005,6 +1026,7 @@ local function RenderSentence(a)
 		only = "Narrow it down, or leave it at any time.",
 		show = "Stack as many effects as you like; each plays at once.",
 		sound = "One sound as it appears. Click to hear it.",
+		look = "The big socket's size, how its time shows, where its stacks sit and its name.",
 	}
 	frame.hint:ClearAllPoints()
 	frame.hint:SetPoint("TOPLEFT", frame.sentence, "BOTTOMLEFT", 2, -4)
@@ -1487,6 +1509,65 @@ local function DrawSound(a)
 	Pills(list, 16, 44)
 end
 
+local function DrawLook(a)
+	DrawerTitle("THE SOCKET'S LOOK")
+	local sh = a.show
+	local function Set(key, v) return function() sh[key] = v if key == "time" then sh.timer = v ~= "none" end Changed() end end
+	local x0 = 132
+	local function Row(title, list, y)
+		Label(title, 16, y + 8)
+		return Pills(list, x0, y)
+	end
+	local y = 44
+	local sizes = { { label = "Usual (" .. Opt().size .. ")", on = (sh.size or 0) == 0, click = Set("size", 0) } }
+	for _, n in ipairs({ 32, 40, 48, 56, 64, 80, 96, 128 }) do
+		sizes[#sizes + 1] = { label = tostring(n), on = sh.size == n, click = Set("size", n) }
+	end
+	y = Row("SIZE", sizes, y)
+	local _, time, spot, scale, cx, cy, nameScale = D.SocketLook(a, Opt().size)
+	local times = {}
+	for _, st in ipairs(D.TIME_STYLES) do
+		times[#times + 1] = { label = st.name, on = time == st.key, click = Set("time", st.key) }
+	end
+	y = Row("TIME", times, y)
+	local names = { { label = "Hidden", on = nameScale <= 0, click = Set("nameSize", 0) } }
+	for _, n in ipairs({ { 0.75, "Small" }, { 1, "Usual" }, { 1.4, "Large" }, { 2, "Huge" } }) do
+		names[#names + 1] = { label = n[2], on = math.abs(nameScale - n[1]) < 0.01, click = Set("nameSize", n[1]) }
+	end
+	y = Row("NAME", names, y)
+	if D.GameDrawn(a.trigger.kind) then
+		local spots = {}
+		for _, c in ipairs(D.COUNT_SPOTS) do
+			spots[#spots + 1] = { label = c.name, on = spot == c.key, click = function()
+				sh.count, sh.countX, sh.countY = c.key, 0, 0
+				Changed()
+			end }
+		end
+		y = Row("STACKS", spots, y)
+		local sizes2 = {}
+		for _, n in ipairs({ { 0.75, "Small" }, { 1, "Usual" }, { 1.4, "Large" }, { 2, "Huge" } }) do
+			sizes2[#sizes2 + 1] = { label = n[2], on = math.abs(scale - n[1]) < 0.01, click = Set("countSize", n[1]) }
+		end
+		local function Nudge(dx, dy)
+			return function()
+				sh.countX = math.max(-60, math.min(60, cx + dx))
+				sh.countY = math.max(-60, math.min(60, cy + dy))
+				Changed()
+			end
+		end
+		y = Row("STACK SIZE", sizes2, y)
+		local moves = {}
+		for _, n in ipairs({ { "Left", -2, 0 }, { "Right", 2, 0 }, { "Up", 0, 2 }, { "Down", 0, -2 } }) do
+			moves[#moves + 1] = { label = n[1], click = Nudge(n[2], n[3]) }
+		end
+		if cx ~= 0 or cy ~= 0 then
+			moves[#moves + 1] = { label = "Back to its spot", click = function() sh.countX, sh.countY = 0, 0 Changed() end }
+		end
+		y = Row("NUDGE", moves, y)
+		Note("The game draws buff sockets: one that has already shown since your last /reload keeps its old look until the next.", 16, y + 2)
+	end
+end
+
 -- The gallery's cards for the open tab: { key, name, desc, thumb, has, toggle, blocked }.
 local function GalleryItems(a)
 	local items = {}
@@ -1678,6 +1759,7 @@ function F.RenderDrawer()
 		elseif open == "secs" then DrawSecs(a)
 		elseif open == "only" then DrawOnly(a)
 		elseif open == "sound" then DrawSound(a)
+		elseif open == "look" then DrawLook(a)
 		else DrawShow(a) end
 	end
 	if not drawer.usedSearch then drawer.search:ClearFocus() drawer.search:Hide() end
@@ -1735,6 +1817,12 @@ local function BuildRight()
 	sock.label = Text(sock, "title", 11, { 0.8, 0.93, 1 }, "CENTER")
 	sock.label:SetPoint("TOP", sock, "BOTTOM", 0, -4)
 	sock.label:SetWidth(200)
+	local over = CreateFrame("Frame", nil, sock)
+	over:SetAllPoints()
+	over:SetFrameLevel(sock.cooldown:GetFrameLevel() + 2)
+	sock.time = Text(over, "body", 14, { 1, 1, 1 }, "CENTER")
+	sock.count = Text(over, "body", 14, { 1, 1, 1 }, "CENTER")
+	sock.bar = ns.Alerts.MakeTimeBar(sock)
 	sock.badge = Socket(sock, 22)
 	sock.badge:SetPoint("CENTER", sock, "BOTTOMRIGHT", -2, 2)
 	sock.badge:SetFrameLevel(sock:GetFrameLevel() + 4)
@@ -1869,9 +1957,21 @@ local function StageUpdate(now)
 			end
 		end
 		if HasEffect(a, "socket") then
+			local size, time = D.SocketLook(a, Opt().size)
+			local k = stage.k
+			SizeSocket(sock, size * k)
+			ns.Alerts.LookParts(sock, { bar = sock.bar, time = sock.time, count = sock.count, label = sock.label },
+				a, size * k, Opt().names)
+			-- Buffs carry stacks: a sample count shows where they sit.
+			sock.count:SetText(D.GameDrawn(a.trigger.kind) and "3" or "")
+			sock.time:SetText("")
+			-- Buffs run to the buff's real time; the stage plays a short one.
+			sock.untilT = untilT or (D.GameDrawn(a.trigger.kind) and ui.playFrom + secs) or nil
+			sock.timeStyle = time
+			local sweep = time == "sweep" or time == "both"
 			sock.icon:SetTexture(IconOf(a))
 			sock.label:SetText(label)
-			if untilT and a.show.timer then sock.cooldown:SetCooldown(ui.playFrom, secs) else sock.cooldown:Clear() end
+			if sock.untilT and sweep then sock.cooldown:SetCooldown(ui.playFrom, secs) else sock.cooldown:Clear() end
 			local stanceIcon = a.trigger.kind == "reaction" and a.trigger.stance > 0 and SpellIcon(a.trigger.stance)
 			sock.badge:SetShown(stanceIcon and Opt().stanceHint and true or false)
 			if stanceIcon then sock.badge.icon:SetTexture(stanceIcon) end
@@ -1879,6 +1979,7 @@ local function StageUpdate(now)
 			local c = ns.AlertFX.Color(a)
 			if ns.ProcGlow.Light then ns.ProcGlow.Light(sock, c) end
 			sock.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
+			sock.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
 		else
 			sock:Hide()
 		end
@@ -1891,6 +1992,13 @@ local function StageUpdate(now)
 		StageInsets(a, false)
 		-- Again after a pause, while the window is open.
 		ui.playFrom = now + 1.2
+	end
+	if stage.on and sock:IsShown() and sock.untilT then
+		local left = math.max(0, sock.untilT - now)
+		local style = sock.timeStyle
+		local numbers = style == "number" or style == "both" or (style == "sweep" and Opt().time and not D.GameDrawn(a.trigger.kind))
+		sock.time:SetText(numbers and (left < 1 and ("%.1f"):format(left) or ("%d"):format(math.ceil(left))) or "")
+		if style == "bar" then sock.bar:SetValue(left / math.max(0.01, sock.untilT - ui.playFrom)) end
 	end
 	stage.screen:Update(now)
 end

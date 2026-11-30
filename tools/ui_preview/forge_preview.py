@@ -190,6 +190,8 @@ shot("forge-new.png")
 shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cast" a.trigger.outcomes = { ["player:BLOCK"] = true }')
 shot("forge-export.png", after='SanctuaryUI.Forge.ShowShare("export")')
 shot("forge-buffs.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "buff" a.spell = ""')
+# The socket's look: a bigger buff socket, its time as a bar, stacks above it, a small name.
+shot("forge-look.png", 'FORGE.ui.open = "look" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "buff" a.spell = "Maelstrom Weapon" a.show.effects = { { kind = "socket" } } a.show.size = 80 a.show.time = "bar" a.show.count = "ABOVE" a.show.countSize = 1.4 a.show.nameSize = 0.75', play=1.0)
 shot("forge-cleanse.png", 'FORGE.ui.open = "when" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cleanse" a.trigger.cleanse = "pick" a.trigger.types = { Poison = true, Curse = true } a.spell = "" a.show.effects = { { kind = "socket" } }')
 shot("forge-targetcast.png", 'FORGE.ui.open = "when" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "targetcast" a.spell = "Pummel" a.trigger.interrupt = true')
 # The stage playing the new ground and screen effects (ADD glows drawn as plain overlays here).

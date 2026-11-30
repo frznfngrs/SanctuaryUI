@@ -585,6 +585,114 @@ local function Decide(a, rt, now)
 end
 
 ---------------------------------------------------------------------------
+-- A socket's look, per alert (AlertData.lua D.SocketLook): its size, how its time shows (a
+-- sweep, the seconds, both, a thin bar under it, or nothing) and where a buff's stacks sit.
+
+local BAR_GAP = 3
+local function BarHeight(size) return math.max(4, math.floor(size * 0.11 + 0.5)) end
+local COUNT_INSET = {
+	BOTTOMRIGHT = { -2, 3 }, BOTTOMLEFT = { 2, 3 }, TOPRIGHT = { -2, -2 }, TOPLEFT = { 2, -2 }, CENTER = { 0, 0 },
+}
+
+-- A name's box under its socket: wider than the socket, two lines at most; sockets sit far
+-- enough apart (NameGap) that neighbours' names never run into each other.
+local NAME_WIDE = 1.7
+local function NameFont(size, nameScale)
+	return math.max(8, math.floor(math.max(10, size * 0.22) * math.max(nameScale, 0.5) + 0.5))
+end
+local function NameWidth(size, nameScale)
+	return math.floor(size * NAME_WIDE * math.max(1, nameScale) + 0.5)
+end
+
+-- A thin D3 bar: the cast bar's fill, tinted, on a dark bed with a bronze edge.
+local function MakeTimeBar(parent)
+	local bar = CreateFrame("StatusBar", nil, parent)
+	bar:SetMinMaxValues(0, 1)
+	bar:SetValue(1)
+	bar:SetStatusBarTexture(ns.Art.Path("castFillWhite") or ns.Art.Path("castFill") or "Interface\\Buttons\\WHITE8X8")
+	local bed = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+	bed:SetPoint("TOPLEFT", -1, 1)
+	bed:SetPoint("BOTTOMRIGHT", 1, -1)
+	bed:SetColorTexture(0.42, 0.31, 0.15, 1)
+	local bg = bar:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.02, 0.015, 0.01, 0.95)
+	bar:Hide()
+	return bar
+end
+ns.Alerts.MakeTimeBar = MakeTimeBar
+
+-- Places a socket's parts for an alert's look on the square f, `size` wide. parts: bar, time
+-- (the seconds), count (stacks), label; any can be missing. Returns how far its parts hang under
+-- the square, the name included when it shows.
+local function LookParts(f, parts, a, size, showLabel)
+	local _, time, spot, scale, cx, cy, nameScale = D.SocketLook(a, size)
+	showLabel = showLabel and nameScale > 0
+	local below = 0
+	if parts.bar then
+		local bh = BarHeight(size)
+		parts.bar:ClearAllPoints()
+		parts.bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 1, -BAR_GAP)
+		parts.bar:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", -1, -BAR_GAP)
+		parts.bar:SetHeight(bh)
+		parts.bar:SetShown(time == "bar")
+		if time == "bar" then below = BAR_GAP + bh end
+	end
+	if parts.time then
+		parts.time:ClearAllPoints()
+		if time == "number" or time == "both" then
+			ns.Fonts.Set(parts.time, "body", math.max(10, math.floor(size * 0.38)), "OUTLINE")
+			parts.time:SetPoint("CENTER", f, "CENTER", 0, 0)
+		else
+			ns.Fonts.Set(parts.time, "body", math.max(10, math.floor(size * 0.26)), "OUTLINE")
+			parts.time:SetPoint("BOTTOM", f, "BOTTOM", 0, 3)
+		end
+	end
+	if parts.count then
+		local fs = math.max(8, math.floor(size * 0.3 * scale + 0.5))
+		ns.Fonts.Set(parts.count, "body", fs, "OUTLINE")
+		parts.count:ClearAllPoints()
+		if spot == "ABOVE" then
+			parts.count:SetPoint("BOTTOM", f, "TOP", cx, 2 + cy)
+		elseif spot == "BELOW" then
+			parts.count:SetPoint("TOP", f, "BOTTOM", cx, -(below + 2) + cy)
+			below = below + 2 + fs
+		else
+			local inset = COUNT_INSET[spot] or COUNT_INSET.BOTTOMRIGHT
+			parts.count:SetPoint(spot, f, spot, inset[1] + cx, inset[2] + cy)
+		end
+	end
+	if parts.label then
+		local fs = NameFont(size, nameScale)
+		ns.Fonts.Set(parts.label, "title", fs, "OUTLINE")
+		parts.label:ClearAllPoints()
+		parts.label:SetPoint("TOP", f, "BOTTOM", 0, -(below + 6))
+		parts.label:SetWidth(NameWidth(size, nameScale))
+		parts.label:SetJustifyH("CENTER")
+		parts.label:SetJustifyV("TOP")
+		if parts.label.SetWordWrap then parts.label:SetWordWrap(true) end
+		if parts.label.SetMaxLines then parts.label:SetMaxLines(2) end
+		parts.label:SetShown(showLabel and true or false)
+		if showLabel then below = below + 8 + fs * 2 end
+	end
+	return below
+end
+ns.Alerts.LookParts = function(...) return LookParts(...) end
+
+-- What LookParts would return, without frames: an alert's socket size and how far it hangs below.
+local function Extent(a, names)
+	local size, time, spot, scale, _, _, nameScale = D.SocketLook(a, Opt().size)
+	local below = time == "bar" and (BAR_GAP + BarHeight(size)) or 0
+	if spot == "BELOW" and D.GameDrawn(a.trigger.kind) then
+		below = below + 2 + math.max(8, math.floor(size * 0.3 * scale + 0.5))
+	end
+	if names and nameScale > 0 then
+		below = below + 8 + NameFont(size, nameScale) * 2
+	end
+	return size, below
+end
+
+---------------------------------------------------------------------------
 -- The sockets for alerts the addon decides.
 
 local function MakeSocket()
@@ -613,6 +721,7 @@ local function MakeSocket()
 	f.label = ring:CreateFontString(nil, "OVERLAY")
 	f.label:SetPoint("TOP", f, "BOTTOM", 0, -6)
 	f.label:SetTextColor(NAME_COLOR[1], NAME_COLOR[2], NAME_COLOR[3])
+	f.bar = MakeTimeBar(f)
 
 	-- The stance to switch to, in its own small socket on the corner.
 	local badge = CreateFrame("Frame", nil, ring)
@@ -629,36 +738,50 @@ local function MakeSocket()
 	return f
 end
 
-local function Size(f, size)
-	if f.size == size then return end
+-- Its size and look; only when one changed (a, the alert, may be missing: the old look stays).
+local function Size(f, size, a)
+	local sig
+	if a then
+		local sh = a.show
+		sig = ("%s:%s:%s:%s"):format(tostring(sh.time), tostring(sh.timer), tostring(Opt().names), tostring(sh.nameSize))
+	end
+	if f.size == size and f.lookSig == (sig or f.lookSig) then return end
 	f.size = size
 	f:SetSize(size, size)
 	local b = math.floor(size * BADGE + 0.5)
 	f.badge:SetSize(b, b)
 	f.badge:ClearAllPoints()
 	f.badge:SetPoint("CENTER", f, "BOTTOMRIGHT", -b * 0.12, b * 0.12)
-	ns.Fonts.Set(f.time, "body", math.max(10, math.floor(size * 0.26)), "OUTLINE")
-	ns.Fonts.Set(f.label, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+	if a then
+		f.lookSig = sig
+		f.below = LookParts(f, { bar = f.bar, time = f.time, label = f.label }, a, size, Opt().names)
+	else
+		ns.Fonts.Set(f.time, "body", math.max(10, math.floor(size * 0.26)), "OUTLINE")
+		ns.Fonts.Set(f.label, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+	end
 end
 
-local function SocketFor(id)
+local function SocketFor(id, a)
 	local f = sockets[id]
 	if not f then
 		f = MakeSocket()
 		sockets[id] = f
 	end
-	Size(f, Opt().size)
+	if a then Size(f, (D.SocketLook(a, Opt().size)), a) end
 	return f
 end
 
 local function Show(f, rt, a, from, untilT)
 	f.icon:SetTexture(rt.icon)
 	f.label:SetText(rt.label or "")
-	f.label:SetShown(Opt().names)
-	f.timed = a.show.timer and untilT ~= nil
-	if f.from ~= from or f.untilT ~= untilT then
+	f.label:SetShown(Opt().names and (a.show.nameSize or 1) > 0)
+	local _, time = D.SocketLook(a, f.size)
+	f.timeStyle = time
+	f.timed = time ~= "none" and untilT ~= nil
+	if f.from ~= from or f.untilT ~= untilT or f.sweepOn ~= (time == "sweep" or time == "both") then
 		f.from, f.untilT = from, untilT
-		if untilT and a.show.timer then
+		f.sweepOn = time == "sweep" or time == "both"
+		if untilT and f.sweepOn then
 			f.cooldown:SetCooldown(from, untilT - from)
 			f.cooldown:Show()
 		elseif f.cooldown.Clear then
@@ -679,6 +802,10 @@ local function Show(f, rt, a, from, untilT)
 		f.color = a.show.color
 		if ns.ProcGlow.Light then ns.ProcGlow.Light(f, c) end
 		f.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
+		f.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
+	end
+	if time == "bar" then
+		f.bar:SetShown(untilT ~= nil)
 	end
 end
 
@@ -731,8 +858,36 @@ local function SizeButton(button, size)
 		socket:SetPoint("TOPLEFT", button, "TOPLEFT", -fw * inset.left, fh * inset.top)
 		socket:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", fw * inset.right, -fh * inset.bottom)
 	end
-	if button.sanctuaryLabel then
+	local parts, a = button.sanctuaryParts, button.sanctuaryAlert
+	if parts and a then
+		LookParts(button, { bar = parts.bar, time = parts.time, count = parts.count, label = parts.label }, a, size, Opt().names)
+	elseif button.sanctuaryLabel then
 		ns.Fonts.Set(button.sanctuaryLabel, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+	end
+end
+
+-- Which of the client's time displays the button has: the sweep, the seconds, the bar. Set or
+-- cleared out of combat on buttons the client hasn't used yet (later ones wait for a reload).
+local TIMER_DIRECTION = Enum and Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime
+local function BuffTimeDisplays(button, parts, time)
+	local sweep = time == "sweep" or time == "both"
+	if sweep ~= parts.hasSweep then
+		parts.hasSweep = sweep
+		if sweep then button:SetDurationCooldown(parts.cooldown) else button:ClearDurationCooldown() end
+	end
+	local numbers = time == "number" or time == "both"
+	if numbers ~= parts.hasNumbers then
+		parts.hasNumbers = numbers
+		if numbers then button:SetDurationText(parts.time) else button:ClearDurationText() end
+	end
+	local bar = time == "bar"
+	if bar ~= parts.hasBar then
+		parts.hasBar = bar
+		if bar then
+			button:SetDurationBar(parts.bar, TIMER_DIRECTION and { direction = TIMER_DIRECTION } or nil)
+		else
+			button:ClearDurationBar()
+		end
 	end
 end
 
@@ -842,6 +997,22 @@ local function HasEffect(a, kind)
 	return false
 end
 
+-- The space between sockets in a row (gameDrawn: the buff row, else the addon's), wide enough
+-- that the names under two neighbours can't meet.
+local function NameGap(gameDrawn)
+	local opt = Opt()
+	local over = 0
+	if opt.names then
+		for _, a in ipairs(mine) do
+			if HasEffect(a, "socket") and (D.GameDrawn(a.trigger.kind) and true or false) == gameDrawn then
+				local size, _, _, _, _, _, nameScale = D.SocketLook(a, opt.size)
+				if nameScale > 0 then over = math.max(over, NameWidth(size, nameScale) - size) end
+			end
+		end
+	end
+	return math.max(GAP, over + 4)
+end
+
 -- A buff alert's look, set once when the client makes its button and again out of combat
 -- whenever its settings change (the parts are all built; settings show and colour them).
 local function StyleBuffButton(button, a)
@@ -857,9 +1028,15 @@ local function StyleBuffButton(button, a)
 	end
 	parts.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
 	parts.socket:SetShown(socket)
-	parts.cooldown:SetShown(socket)
+	local _, time = D.SocketLook(a, Opt().size)
+	if not socket then time = "none" end
+	pcall(BuffTimeDisplays, button, parts, time)
+	parts.cooldown:SetShown(time == "sweep" or time == "both")
+	parts.time:SetShown(time == "number" or time == "both")
+	parts.bar:SetShown(time == "bar")
+	parts.bar:SetStatusBarColor(c[1], c[2], c[3], 1)
 	parts.count:SetShown(socket)
-	parts.label:SetShown(socket and Opt().names)
+	parts.label:SetShown(socket and Opt().names and (a.show.nameSize or 1) > 0)
 	for _, tex in ipairs(parts.glow) do
 		tex:SetShown(socket)
 	end
@@ -902,8 +1079,9 @@ local function DressBuffButton(button, a, size)
 	if cooldown.SetDrawBling then cooldown:SetDrawBling(false) end
 	if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(true) end
 	cooldown:SetSwipeColor(0, 0, 0, 0.55)
-	button:SetDurationCooldown(cooldown)
 	parts.cooldown = cooldown
+	-- The bar under it (StyleBuffButton hands the client whichever the look asks for).
+	parts.bar = MakeTimeBar(button)
 
 	local over = CreateFrame("Frame", nil, button)
 	over:SetAllPoints()
@@ -914,6 +1092,13 @@ local function DressBuffButton(button, a, size)
 	count:SetPoint("BOTTOMRIGHT", -2, 3)
 	button:SetApplicationCount(count)
 	parts.count = count
+
+	-- The seconds left, written by the client.
+	local time = over:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(time, "body", math.max(10, math.floor(size * 0.38)), "OUTLINE")
+	time:SetPoint("CENTER")
+	time:SetTextColor(1, 1, 1)
+	parts.time = time
 
 	local label = over:CreateFontString(nil, "OVERLAY")
 	-- A font before any text: SetText on a string without one throws.
@@ -981,6 +1166,7 @@ local function DressBuffButton(button, a, size)
 	parts.shout = shout
 
 	button.sanctuaryParts = parts
+	button.sanctuaryAlert = a
 	StyleBuffButton(button, a)
 	SizeButton(button, size)
 end
@@ -1028,11 +1214,29 @@ function CleanseTypes(a)
 	return types
 end
 
+-- How far over the holder's top the row of alerts the addon decides reaches, and how far the
+-- buff sockets hang under themselves (their name, bar, stacks): the buffs go above both.
+local function RowClearance()
+	local opt = Opt()
+	local over, hang = 0, 0
+	for _, a in ipairs(mine) do
+		if HasEffect(a, "socket") then
+			local size, below = Extent(a, opt.names)
+			if D.GameDrawn(a.trigger.kind) then
+				hang = math.max(hang, below)
+			else
+				over = math.max(over, (size - opt.size) / 2)
+			end
+		end
+	end
+	return over + hang
+end
+
 local function LayoutBox()
 	if not box then return end
 	box:ClearAllPoints()
 	-- Above the row of alerts the addon decides; the client grows it out from the middle.
-	box:SetPoint("BOTTOM", holder, "TOP", 0, GAP + (Opt().names and LABEL_SPACE or 0))
+	box:SetPoint("BOTTOM", holder, "TOP", 0, GAP + RowClearance())
 end
 
 local function ApplyBuffs()
@@ -1043,7 +1247,6 @@ local function ApplyBuffs()
 	end
 	buffPending = nil
 	local opt = Opt()
-	local size = opt.size
 	if not box then
 		local ok = pcall(function()
 			box = CreateFrame("AuraContainer", "SanctuaryUIAlertBuffs", holder, "CustomAuraContainerTemplate")
@@ -1072,14 +1275,15 @@ local function ApplyBuffs()
 			-- one (or back) gets a fresh group under a new key.
 			local key = a.id .. (cleanse and ":cleanse" or "")
 			wanted[key] = true
-			local layout = { elementSpacing = 0, groupSpacing = GAP, elementWidth = size, elementHeight = size, layoutIndex = i }
+			local size = (D.SocketLook(a, opt.size))
+			local layout = { elementSpacing = 0, groupSpacing = NameGap(true), elementWidth = size, elementHeight = size, layoutIndex = i }
 			if groups[key] == nil then
 				local alert = a
 				local ok = pcall(box.AddAuraGroup, box, key, cleanse and "HARMFUL" or "HELPFUL", {
 					maxFrameCount = 1,
 					candidateFilters = filters,
 					initializeFrame = function(button)
-						local dressed, why = pcall(DressBuffButton, button, alert, Opt().size)
+						local dressed, why = pcall(DressBuffButton, button, alert, (D.SocketLook(alert, Opt().size)))
 						if not dressed then ns.Log("alerts: dressing a buff alert failed: %s", tostring(why)) end
 					end,
 					layout = layout,
@@ -1092,7 +1296,10 @@ local function ApplyBuffs()
 			if groups[key] then
 				pcall(box.SetAuraGroupEnabled, box, key, on and next(ids) ~= nil)
 				-- Buttons already made: their size and name (allowed out of combat).
-				pcall(ns.ResizeAuraButtons, box, key, size, function(button)
+				local sh = a.show
+				local sig = ("%d:%s:%s:%s:%s:%s:%s"):format(size, tostring(sh.time), tostring(sh.count),
+					tostring(sh.countSize), tostring(sh.countX), tostring(sh.countY), tostring(opt.names) .. tostring(sh.nameSize))
+				pcall(ns.ResizeAuraButtons, box, key, sig, function(button)
 					SizeButton(button, size)
 					StyleBuffButton(button, a)
 				end, groups[key])
@@ -1187,12 +1394,16 @@ end
 
 local shownRow, shownBuffs = {}, {}
 
-local function Arrange(list, y)
-	local size = Opt().size
-	local n = #list
-	for i, f in ipairs(list) do
+-- A row centred on the holder, each socket at its own size, their middles level.
+local function Arrange(list, y, gap)
+	local total = 0
+	for i, f in ipairs(list) do total = total + (f.size or Opt().size) + (i > 1 and gap or 0) end
+	local x = -total / 2
+	for _, f in ipairs(list) do
+		local size = f.size or Opt().size
 		f:ClearAllPoints()
-		f:SetPoint("CENTER", holder, "CENTER", (i - (n + 1) / 2) * (size + GAP), y)
+		f:SetPoint("CENTER", holder, "CENTER", x + size / 2, y)
+		x = x + size + gap
 	end
 end
 
@@ -1242,7 +1453,7 @@ local function Update(now)
 		rt.gateOn = gates ~= nil
 		local on, from, untilT = State(a, rt, i, now, previewing)
 		local socket = on and HasEffect(a, "socket")
-		local f = (socket or sockets[a.id]) and SocketFor(a.id) or nil
+		local f = (socket or sockets[a.id]) and SocketFor(a.id, a) or nil
 		if f then
 			local parent = gates and gates[1] or holder
 			if f:GetParent() ~= parent then f:SetParent(parent) end
@@ -1288,11 +1499,16 @@ local function Update(now)
 			end
 		end
 		if f:IsShown() then
-			if opt.time and f.timed and f.untilT then
-				local left = math.max(0, f.untilT - now)
+			local style = f.timeStyle
+			local numbers = style == "number" or style == "both" or (style == "sweep" and opt.time)
+			local left = f.timed and f.untilT and math.max(0, f.untilT - now)
+			if left and numbers then
 				f.time:SetText(left < 1 and ("%.1f"):format(left) or ("%d"):format(math.ceil(left)))
 			else
 				f.time:SetText("")
+			end
+			if left and style == "bar" and f.from then
+				f.bar:SetValue(left / math.max(0.01, f.untilT - f.from))
 			end
 			if f.badge:IsShown() then
 				f.badge:SetAlpha(0.7 + 0.3 * math.sin(now * 2 * math.pi / 0.9))
@@ -1300,8 +1516,11 @@ local function Update(now)
 		end
 	end
 	missingDirty = false
-	Arrange(shownRow, 0)
-	Arrange(shownBuffs, opt.size + GAP + (opt.names and LABEL_SPACE or 0))
+	Arrange(shownRow, 0, NameGap(false))
+	-- (Buffs drawn by the addon: only in the preview.)
+	local buffY = 0
+	for _, f in ipairs(shownBuffs) do buffY = math.max(buffY, (f.size or opt.size) / 2) end
+	Arrange(shownBuffs, opt.size / 2 + GAP + RowClearance() + buffY, NameGap(true))
 	screen:Update(now)
 end
 
