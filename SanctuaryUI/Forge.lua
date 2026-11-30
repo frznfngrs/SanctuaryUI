@@ -787,6 +787,39 @@ local function BuildMiddle()
 	end)
 	drawer.words:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	drawer.words:Hide()
+	-- The item a count condition counts (a name or an ID), saved as it's typed.
+	drawer.item = CreateFrame("EditBox", nil, frame.drawer)
+	drawer.item:SetAutoFocus(false)
+	drawer.item:SetHeight(30)
+	drawer.item:SetMaxLetters(60)
+	ns.Fonts.Set(drawer.item, "body", 15, "")
+	drawer.item:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+	drawer.item:SetTextInsets(8, 8, 0, 0)
+	local ib = Fill(drawer.item, 0.02, 0.02, 0.015, 1)
+	ib:SetAllPoints()
+	Border(drawer.item, { 0.29, 0.24, 0.16 })
+	drawer.item.hint = Text(drawer.item, "body", 14, DIM)
+	drawer.item.hint:SetPoint("LEFT", 8, 0)
+	drawer.item.hint:SetText("Item name or ID (Heavy Shot, 6265...)")
+	local function SaveItem(self)
+		local a = Current()
+		local text = self:GetText():gsub("|", "/")
+		if a and a.only.countItem ~= text then
+			a.only.countItem = text
+			Changed(true)
+		end
+	end
+	drawer.item:SetScript("OnEnterPressed", function(self) SaveItem(self) self:ClearFocus() F.RenderDrawer() end)
+	drawer.item:SetScript("OnEditFocusLost", SaveItem)
+	drawer.item:SetScript("OnTextChanged", function(self, user)
+		self.hint:SetShown(self:GetText() == "")
+		if not user then return end
+		self.typed = (self.typed or 0) + 1
+		local mine = self.typed
+		C_Timer.After(0.5, function() if self.typed == mine and self:HasFocus() then SaveItem(self) end end)
+	end)
+	drawer.item:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	drawer.item:Hide()
 	frame.drawer:EnableMouseWheel(true)
 	frame.drawer:SetScript("OnMouseWheel", function(_, delta)
 		ui.scroll = math.max(0, (ui.scroll or 0) - delta)
@@ -921,6 +954,16 @@ local function RenderSentence(a)
 		if a.only.stance and a.only.stance > 0 then
 			only[#only + 1] = { label = "in " .. (D.SpellName(a.only.stance) or "a stance"), state = S("only"), click = OpenDrawer("only"),
 				clear = function() a.only.stance = 0 Changed() end }
+		end
+		local pct = D.PctWords(a.only)
+		if pct then
+			only[#only + 1] = { label = pct, state = S("only"), click = OpenDrawer("only"),
+				clear = function() a.only.pctKind = "off" Changed() end }
+		end
+		local count = D.CountWords(a.only)
+		if count then
+			only[#only + 1] = { label = count, state = S("only"), click = OpenDrawer("only"),
+				clear = function() a.only.countKind = "off" Changed() end }
 		end
 		if #only == 0 then only[1] = { label = "any time", state = open == "only" and "open" or "ghost", click = OpenDrawer("only") } end
 	end
@@ -1324,34 +1367,103 @@ local function DrawOnly(a)
 		Note("The game shows these alerts itself, exactly, even in combat; the price is that the addon can't add conditions to them.", 16, 44)
 		return
 	end
-	local y = 44
+	local only = a.only
+	local function Set(key, v) return function() only[key] = v Changed() end end
+	-- Two pages: when and where, then the numbers (health, power, counts).
+	local numbers = ui.onlyTab == "numbers"
+	local y = Pills({
+		{ label = "WHEN & WHERE", on = not numbers, click = function() ui.onlyTab = "basic" F.RenderDrawer() end },
+		{ label = "NUMBERS: HEALTH, POWER, COUNTS", on = numbers, click = function() ui.onlyTab = "numbers" F.RenderDrawer() end },
+	}, 16, 40) + 8
 	local function Row(title, key, names, order)
 		Label(title, 16, y)
 		local list = {}
 		for _, v in ipairs(order) do
-			list[#list + 1] = { label = names[v], on = a.only[key] == v, click = function()
-				a.only[key] = v
-				Changed()
-			end }
+			list[#list + 1] = { label = names[v], on = only[key] == v, click = Set(key, v) }
 		end
 		y = Pills(list, 140, y - 6)
 	end
-	Row("COMBAT", "combat", D.COMBAT_NAMES, { "any", "combat", "calm" })
-	Row("TARGET", "target", D.TARGET_NAMES, { "any", "enemy", "boss" })
-	Row("GROUP", "group", D.GROUP_NAMES, { "any", "group", "solo" })
-	Row("WHERE", "place", D.PLACE_NAMES, { "any", "instance", "world" })
-	Label("STANCE", 16, y)
-	local list = { { label = "Any", on = (a.only.stance or 0) == 0, click = function() a.only.stance = 0 Changed() end } }
-	for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
-		local ok, icon, _, _, id = pcall(GetShapeshiftFormInfo, i)
-		if ok and id and not Secret(id) then
-			list[#list + 1] = { label = D.SpellName(id) or ("form " .. i), icon = icon, on = a.only.stance == id, click = function()
-				a.only.stance = id
-				Changed()
-			end }
+
+	if not numbers then
+		Row("COMBAT", "combat", D.COMBAT_NAMES, { "any", "combat", "calm" })
+		Row("TARGET", "target", D.TARGET_NAMES, { "any", "enemy", "boss" })
+		Row("GROUP", "group", D.GROUP_NAMES, { "any", "group", "solo" })
+		Row("WHERE", "place", D.PLACE_NAMES, { "any", "instance", "world" })
+		Label("STANCE", 16, y)
+		local list = { { label = "Any", on = (only.stance or 0) == 0, click = Set("stance", 0) } }
+		for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
+			local ok, icon, _, _, id = pcall(GetShapeshiftFormInfo, i)
+			if ok and id and not Secret(id) then
+				list[#list + 1] = { label = D.SpellName(id) or ("form " .. i), icon = icon, on = only.stance == id, click = Set("stance", id) }
+			end
 		end
+		Pills(list, 140, y - 6)
+		return
 	end
-	Pills(list, 140, y - 6)
+
+	-- Health or power, as a percent: whose, which, below or above, how much.
+	Label("WHOSE", 16, y)
+	local list = { { label = "Off", on = only.pctKind == "off", click = Set("pctKind", "off") } }
+	for _, unit in ipairs({ "player", "target", "focus" }) do
+		list[#list + 1] = { label = D.PCT_UNITS[unit], on = only.pctKind ~= "off" and only.pctUnit == unit, click = function()
+			only.pctUnit = unit
+			if only.pctKind == "off" then only.pctKind = "health" end
+			Changed()
+		end }
+	end
+	y = Pills(list, 96, y - 6)
+	if only.pctKind ~= "off" then
+		Label("WHICH", 16, y)
+		y = Pills({
+			{ label = "Health", on = only.pctKind == "health", click = Set("pctKind", "health") },
+			{ label = "Power (mana, rage, energy)", on = only.pctKind == "power", click = Set("pctKind", "power") },
+		}, 96, y - 6)
+		Label("IS", 16, y)
+		list = {
+			{ label = "below", on = only.pctOp ~= "above", click = Set("pctOp", "below") },
+			{ label = "above", on = only.pctOp == "above", click = Set("pctOp", "above") },
+		}
+		for _, n in ipairs(D.PCT_STEPS) do
+			list[#list + 1] = { label = n .. "%", on = only.pct == n, click = Set("pct", n) }
+		end
+		y = Pills(list, 96, y - 6)
+	end
+
+	-- A count the game doesn't hide: combo points, an item in your bags.
+	y = y + 6
+	Label("COUNT", 16, y)
+	list = {}
+	for _, kind in ipairs({ "off", "combo", "item" }) do
+		list[#list + 1] = { label = D.COUNT_KINDS[kind], on = only.countKind == kind, click = Set("countKind", kind) }
+	end
+	y = Pills(list, 96, y - 6)
+	if only.countKind == "item" then
+		local box = drawer.item
+		drawer.usedItem = true
+		box:ClearAllPoints()
+		box:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 96, -(y - 2))
+		box:SetWidth(MID_W - 116)
+		box:Show()
+		if not box:HasFocus() and box:GetText() ~= (only.countItem or "") then box:SetText(only.countItem or "") end
+		box.hint:SetShown(box:GetText() == "")
+		y = y + 38
+	end
+	if only.countKind ~= "off" then
+		Label("IS", 16, y)
+		list = {
+			{ label = "at least", on = only.countOp ~= "below", click = Set("countOp", "atleast") },
+			{ label = "fewer than", on = only.countOp == "below", click = Set("countOp", "below") },
+		}
+		for _, n in ipairs(only.countKind == "combo" and D.COUNT_STEPS or D.ITEM_STEPS) do
+			list[#list + 1] = { label = tostring(n), on = only.count == n, click = Set("count", n) }
+		end
+		y = Pills(list, 96, y - 6)
+	end
+	-- The fine print, when there's room for it.
+	if y + 44 > (ui.drawerH or 400) then return end
+	Note(only.pctKind ~= "off"
+		and "In combat the game hides health and power from addons. There the alert fades in and out by it, the game working the number out itself: no sound then, and globe looks, statues and bar lights wait."
+		or "Health and power work in combat as a fade (the game hides the numbers from addons). Combo points and items count exactly, always.", 16, y + 4)
 end
 
 local function DrawSound(a)
@@ -1554,7 +1666,7 @@ function F.RenderDrawer()
 	Reset(drawer.spells)
 	-- The text boxes stay up across redraws (hiding one drops its focus mid-word); a drawer
 	-- that doesn't use one hides it after.
-	drawer.usedSearch, drawer.usedWords = false, false
+	drawer.usedSearch, drawer.usedWords, drawer.usedItem = false, false, false
 	local a = Current()
 	if not a then
 		DrawerTitle("")
@@ -1570,6 +1682,7 @@ function F.RenderDrawer()
 	end
 	if not drawer.usedSearch then drawer.search:ClearFocus() drawer.search:Hide() end
 	if not drawer.usedWords then drawer.words:ClearFocus() drawer.words:Hide() end
+	if not drawer.usedItem then drawer.item:ClearFocus() drawer.item:Hide() end
 end
 
 ---------------------------------------------------------------------------

@@ -189,6 +189,89 @@ local function TargetGone()
 	return ok and Plain(dead) and dead or false
 end
 
+-- Counts the game doesn't hide, in combat too: combo points, an item in your bags.
+local function CountNow(only)
+	if only.countKind == "combo" then
+		local n
+		if GetComboPoints then
+			local ok, v = pcall(GetComboPoints, "player", "target")
+			if ok and Plain(v) and type(v) == "number" then n = v end
+		end
+		if UnitPower and Enum and Enum.PowerType and Enum.PowerType.ComboPoints then
+			local ok, v = pcall(UnitPower, "player", Enum.PowerType.ComboPoints)
+			if ok and Plain(v) and type(v) == "number" then n = math.max(n or 0, v) end
+		end
+		return n
+	elseif only.countKind == "item" then
+		local item = (only.countItem or ""):gsub("^%s+", ""):gsub("%s+$", "")
+		if item == "" then return nil end
+		item = tonumber(item) or tonumber(item:match("item:(%d+)")) or item
+		local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+		if not fn then return nil end
+		local ok, v = pcall(fn, item, false, false)
+		if ok and Plain(v) and type(v) == "number" then return v end
+	end
+	return nil
+end
+
+-- Health or power as a percent of the unit's. With a curve the game evaluates it (the result
+-- hidden in combat, but a frame's alpha can take it); without, the percent (0 to 1), plain
+-- when the game allows.
+local function PctRead(only, curve)
+	if only.pctKind == "health" then
+		if UnitHealthPercent then return pcall(UnitHealthPercent, only.pctUnit, false, curve) end
+		if curve then return false end
+		local okH, h = pcall(UnitHealth, only.pctUnit)
+		local okM, m = pcall(UnitHealthMax, only.pctUnit)
+		if okH and okM and Plain(h) and Plain(m) and m > 0 then return true, h / m end
+	else
+		if UnitPowerPercent then return pcall(UnitPowerPercent, only.pctUnit, nil, false, curve) end
+		if curve then return false end
+		local okP, p = pcall(UnitPower, only.pctUnit)
+		local okM, m = pcall(UnitPowerMax, only.pctUnit)
+		if okP and okM and Plain(p) and Plain(m) and m > 0 then return true, p / m end
+	end
+	return false
+end
+
+-- The percent condition now: "off", true or false when the game says it plainly, or "hidden"
+-- (in combat): then the alert's frames fade by it instead (Gate).
+local function PctState(only)
+	if not only.pctKind or only.pctKind == "off" then return "off" end
+	if not UnitExists(only.pctUnit) then return false end
+	local ok, v = PctRead(only)
+	if ok and Plain(v) and type(v) == "number" then
+		if v > 1.0001 then v = v / 100 end
+		local edge = (only.pct or 35) / 100
+		if only.pctOp == "above" then return v >= edge end
+		return v < edge
+	end
+	return "hidden"
+end
+
+-- Step curves: 1 on the wanted side of the edge, 0 on the other (made once each).
+local curves = {}
+local function StepCurve(op, pct)
+	local key = op .. ":" .. pct
+	if curves[key] == nil then
+		local ok, c = pcall(function()
+			local c = C_CurveUtil.CreateCurve()
+			c:SetType(Enum.LuaCurveType and Enum.LuaCurveType.Step or 1)
+			local edge = pct / 100
+			if op == "above" then
+				c:AddPoint(0, 0)
+				c:AddPoint(edge, 1)
+			else
+				c:AddPoint(0, 1)
+				c:AddPoint(edge, 0)
+			end
+			return c
+		end)
+		curves[key] = ok and c or false
+	end
+	return curves[key] or nil
+end
+
 local function Conditions(a)
 	local only = a.only
 	if only.combat == "combat" and not InCombatLockdown() then return false end
@@ -211,7 +294,55 @@ local function Conditions(a)
 		if only.place == "instance" and not instanced then return false end
 		if only.place == "world" and instanced then return false end
 	end
+	-- Hidden ("hidden") passes here: the alert's frames fade by it (Gate).
+	if PctState(only) == false then return false end
+	if only.countKind and only.countKind ~= "off" then
+		local n = CountNow(only)
+		if n == nil then return false end
+		if only.countOp == "below" then
+			if n >= (only.count or 0) then return false end
+		elseif n < (only.count or 0) then
+			return false
+		end
+	end
 	return true
+end
+
+-- An alert with a percent condition draws inside two gate frames (one for its socket, under
+-- the alerts' holder; one for its screen effects, on UIParent). While the game hides the
+-- value, each tick the game itself turns it into their alpha through a step curve: the alert
+-- shows or fades by a number the addon never sees. Then it can't play a sound, and the
+-- effects outside these frames (globe looks, statues, bar lights) stay off.
+local function Gate(a, rt, previewing)
+	local only = a.only
+	local wanted = not previewing and only.pctKind and only.pctKind ~= "off" and not D.GameDrawn(a.trigger.kind)
+	if wanted and not rt.gates then
+		local sock = CreateFrame("Frame", nil, holder)
+		sock:SetAllPoints(UIParent)
+		local fx = CreateFrame("Frame", nil, UIParent)
+		fx:SetAllPoints(UIParent)
+		for _, g in ipairs({ sock, fx }) do pcall(g.EnableMouse, g, false) end
+		rt.gates = { sock, fx }
+	end
+	rt.gated = nil
+	local alpha = 1
+	if wanted and PctState(only) == "hidden" then
+		local curve = StepCurve(only.pctOp or "below", only.pct or 35)
+		local ok, v = false, nil
+		if curve then ok, v = PctRead(only, curve) end
+		if ok and v ~= nil then
+			alpha, rt.gated = v, true
+		end
+	end
+	if rt.gates then
+		for _, g in ipairs(rt.gates) do
+			if not pcall(g.SetAlpha, g, alpha) then
+				g:SetAlpha(1)
+				rt.gated = nil
+			end
+		end
+	end
+	return wanted and rt.gates or nil
 end
 
 local function Yours(now)
@@ -1000,11 +1131,14 @@ end
 
 local function EffectsOn(a, rt, from, untilT)
 	local now = GetTime()
-	local info = { color = ns.AlertFX.Color(a), label = rt.label or a.name, from = from, untilT = untilT }
+	local info = { color = ns.AlertFX.Color(a), label = rt.label or a.name, from = from, untilT = untilT,
+		gate = rt.gateOn and rt.gates and rt.gates[2] or nil }
 	for i, e in ipairs(a.show.effects) do
 		if ns.AlertFX.KINDS[e.kind] then
 			info.style = e.style
 			screen:Start(a.id, e.kind, info)
+		elseif rt.gated then
+			-- Faded by a hidden value: these live outside the gate, so they wait.
 		elseif e.kind == "globe" and ns.GlobeAura and ns.GlobeAura.SetExternal then
 			local g = GlobeEffect(a, rt, i, e)
 			if g then ns.GlobeAura.SetExternal(g, true, untilT and math.max(0.5, untilT - now) or nil) end
@@ -1104,9 +1238,15 @@ local function Update(now)
 		local rt = runtime[a.id]
 		seenIDs[a.id] = true
 		local isBuff = a.trigger.kind == "buff"
+		local gates = Gate(a, rt, previewing)
+		rt.gateOn = gates ~= nil
 		local on, from, untilT = State(a, rt, i, now, previewing)
 		local socket = on and HasEffect(a, "socket")
 		local f = (socket or sockets[a.id]) and SocketFor(a.id) or nil
+		if f then
+			local parent = gates and gates[1] or holder
+			if f:GetParent() ~= parent then f:SetParent(parent) end
+		end
 		if socket then
 			Show(f, rt, a, from, untilT)
 			local badge = opt.stanceHint and rt.stanceIcon and not InStance(a.trigger.stance)
@@ -1123,7 +1263,7 @@ local function Update(now)
 		if on and (not rt.fxOn or rt.fxKey ~= key) then
 			rt.fxOn, rt.fxKey = true, key
 			EffectsOn(a, rt, from, untilT)
-			if rt.sound and not previewing then PlaySoundFor(a) end
+			if rt.sound and not previewing and not rt.gated then PlaySoundFor(a) end
 		elseif not on and rt.fxOn then
 			rt.fxOn, rt.fxKey = nil, nil
 			EffectsOff(a, rt)

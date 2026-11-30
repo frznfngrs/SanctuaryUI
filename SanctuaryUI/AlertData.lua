@@ -29,7 +29,11 @@ local D = ns.AlertData
 --     range     while your enemy target is in (`range` = "in") or out ("out") of the
 --               spell's range
 --   only: combat (any | combat | calm), stance (0 = any, or a stance/form's spell ID),
---     target (any | enemy | boss), group (any | group | solo), place (any | instance | world)
+--     target (any | enemy | boss), group (any | group | solo), place (any | instance | world),
+--     pctKind (off | health | power) of pctUnit (player | target | focus), pctOp (below |
+--       above) pct (a percent): in combat the game hides these, so there the alert only fades
+--       by them (the game turns the hidden value into opacity; see Alerts.lua Gate)
+--     countKind (off | combo | item, countItem a name or ID), countOp (atleast | below) count
 --   show: effects (a list, see EFFECTS), color (COLORS), icon (blank = the spell's), text
 --     (blank = the spell's name), timer, sound
 
@@ -183,6 +187,29 @@ D.COMBAT_NAMES = { any = "Any time", combat = "In combat", calm = "Out of combat
 D.TARGET_NAMES = { any = "Any target", enemy = "An enemy targeted", boss = "Your target is a boss" }
 D.GROUP_NAMES = { any = "Alone or grouped", group = "In a group", solo = "Alone" }
 D.PLACE_NAMES = { any = "Anywhere", instance = "In a dungeon or raid", world = "Out in the world" }
+D.PCT_KINDS = { off = "Off", health = "Health", power = "Power" }
+D.PCT_UNITS = { player = "Mine", target = "My target's", focus = "My focus's" }
+D.PCT_OPS = { below = "below", above = "above" }
+D.PCT_STEPS = { 10, 20, 30, 35, 50, 75, 90 }
+D.COUNT_KINDS = { off = "Off", combo = "Combo points", item = "An item in my bags" }
+D.COUNT_OPS = { atleast = "at least", below = "fewer than" }
+D.COUNT_STEPS = { 1, 2, 3, 4, 5 } -- combo points
+D.ITEM_STEPS = { 1, 5, 10, 20, 50, 100 }
+
+-- The percent condition in words ("my target's health below 20%"), or nil when off.
+function D.PctWords(only)
+	if not only or only.pctKind == "off" or not D.PCT_KINDS[only.pctKind or "off"] then return nil end
+	local whose = ({ player = "my", target = "my target's", focus = "my focus's" })[only.pctUnit] or "my"
+	local what = only.pctKind == "power" and "power" or "health"
+	return ("%s %s %s %d%%"):format(whose, what, only.pctOp == "above" and "above" or "below", only.pct or 35)
+end
+
+-- The count condition in words ("at least 5 combo points", "fewer than 20 Heavy Shot"), or nil.
+function D.CountWords(only)
+	if not only or only.countKind == "off" or not D.COUNT_KINDS[only.countKind or "off"] then return nil end
+	local what = only.countKind == "combo" and "combo points" or ((only.countItem or "") ~= "" and only.countItem or "(an item)")
+	return ("%s %d %s"):format(only.countOp == "below" and "fewer than" or "at least", only.count or 1, what)
+end
 
 -- Recipes: what "New alert" offers per class, ready to use. id: a spell to name it by (so it
 -- reads in your language); name: the English name if the id gives nothing. seed: added on a
@@ -317,7 +344,9 @@ local function Blank(kind)
 			cleanse = "mine",
 			types = {},
 		},
-		only = { combat = "any", stance = 0, target = "any", group = "any", place = "any" },
+		only = { combat = "any", stance = 0, target = "any", group = "any", place = "any",
+			pctKind = "off", pctUnit = "player", pctOp = "below", pct = 35,
+			countKind = "off", countItem = "", countOp = "atleast", count = 5 },
 		show = { effects = { { kind = "socket" } }, color = "ice", icon = "", text = "", timer = true, sound = "none" },
 	}
 end
@@ -677,6 +706,14 @@ function D.Clean(raw)
 		a.only.target = OneOf(raw.only.target, D.TARGET_NAMES) or "any"
 		a.only.group = OneOf(raw.only.group, D.GROUP_NAMES) or "any"
 		a.only.place = OneOf(raw.only.place, D.PLACE_NAMES) or "any"
+		a.only.pctKind = OneOf(raw.only.pctKind, D.PCT_KINDS) or "off"
+		a.only.pctUnit = OneOf(raw.only.pctUnit, D.PCT_UNITS) or "player"
+		a.only.pctOp = OneOf(raw.only.pctOp, D.PCT_OPS) or "below"
+		a.only.pct = math.floor(Num(raw.only.pct, 1, 99) or 35)
+		a.only.countKind = OneOf(raw.only.countKind, D.COUNT_KINDS) or "off"
+		a.only.countItem = Str(raw.only.countItem, 60) or ""
+		a.only.countOp = OneOf(raw.only.countOp, D.COUNT_OPS) or "atleast"
+		a.only.count = math.floor(Num(raw.only.count, 0, 9999) or 5)
 	end
 	if type(raw.show) == "table" then
 		a.show.icon = Str(raw.show.icon, 200) or ""

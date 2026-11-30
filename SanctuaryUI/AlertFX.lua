@@ -339,6 +339,9 @@ function Screen:Start(id, kind, info)
 		self.items[key] = item
 	end
 	if not item.frame then item.frame = BUILD[kind](self) end
+	-- An alert faded by a hidden value draws inside its gate frame (Alerts.lua Gate).
+	local parent = info.gate or self.parent
+	if item.frame:GetParent() ~= parent then item.frame:SetParent(parent) end
 	local fresh = not item.on
 	item.on, item.stopping = true, nil
 	item.color, item.label, item.style = info.color, info.label or "", info.style

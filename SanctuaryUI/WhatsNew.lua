@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.5", date = "30 November 2026",
+		notes = {
+			{ "Numbers in \"only if\"",
+				"Health or power as a percent (yours, your target's, your focus's), combo points, or an item in your bags: \"only while my target is below 20%\", \"fewer than 50 arrows\". In combat the game hides health and power, so there the alert fades by them, the game doing the sum.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+		},
+	},
+	{
 		version = "0.39.4", date = "30 November 2026",
 		notes = {
 			{ "Four new things to watch for",

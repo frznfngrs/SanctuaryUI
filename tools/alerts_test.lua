@@ -20,6 +20,8 @@ local function NewFrame(kind, name, parent)
 	local methods = {
 		SetScript = function(self, k, fn) self.scripts[k] = fn end,
 		RegisterEvent = function(self, e) self.events = self.events or {} self.events[e] = true end,
+		SetParent = function(self, p) self.parent = p end,
+		GetParent = function(self) return self.parent end,
 		RegisterUnitEvent = function(self, e) self.events = self.events or {} self.events[e] = true end,
 		Show = function(self) self.shown = true end,
 		Hide = function(self) self.shown = false end,
@@ -159,6 +161,28 @@ function UnitOnTaxi() return false end
 local dispels = {}
 SanctuaryUI.Party = { MyDispelTypes = function() return dispels, next(dispels) ~= nil end }
 SPELLS[6673], SPELLS[6552], SPELLS[100] = "Battle Shout", "Pummel", "Charge"
+-- Numbers: health as a percent (hidden in combat), combo points and bag counts (plain).
+local hp, hpHidden = 1, false
+function UnitHealthPercent(_, _, curve)
+	if hpHidden then return SECRET end
+	if curve then return curve.Eval(hp) end
+	return hp
+end
+C_CurveUtil = { CreateCurve = function()
+	local c = { points = {} }
+	function c:SetType(t) self.type = t end
+	function c:AddPoint(x, y) self.points[#self.points + 1] = { x, y } end
+	function c.Eval(x)
+		local y = 0
+		for _, pt in ipairs(c.points) do if x >= pt[1] then y = pt[2] end end
+		return y
+	end
+	return c
+end }
+Enum = { LuaCurveType = { Step = 1 }, PowerType = { ComboPoints = 14 } }
+local combo, bags = 0, {}
+function GetComboPoints() return combo end
+C_Item = { GetItemCount = function(item) return bags[item] or 0 end }
 
 for _, file in ipairs({ "SanctuaryUI/AlertData.lua", "SanctuaryUI/AlertFX.lua", "SanctuaryUI/Alerts.lua" }) do
 	local f = assert(io.open(file))
@@ -201,10 +225,18 @@ local op = list[1]
 Check(D.Sentence(op) == "Overpower for 5 s after your target dodges (yours)", "the list line reads: " .. D.Sentence(op))
 
 -- The socket showing an alert: the holder's child wearing that alert's icon.
+-- An alert's socket: under the holder, or under its gate (a percent condition); a shown one
+-- first when two alerts share an icon.
 local function Socket(a)
+	local found
 	for _, fr in ipairs(frames) do
-		if fr.parent == holder and fr.badge and fr.label and fr.icon and fr.icon.texture == 1000 + (a.spellID or 0) then return fr end
+		local p = fr.parent
+		if (p == holder or (p and p.parent == holder)) and fr.badge and fr.label and fr.icon and fr.icon.texture == 1000 + (a.spellID or 0) then
+			if fr.shown and not fr.fading then return fr end
+			found = found or fr
+		end
 	end
+	return found
 end
 local function Shown(a)
 	local f = Socket(a)
@@ -569,6 +601,59 @@ local back = D.Decode(D.Encode({ cl, pm, ch }))
 Check(back and back[1].trigger.kind == "cleanse" and back[1].trigger.types.Curse and back[2].trigger.interrupt and back[3].trigger.range == "out",
 	"the new kinds and their settings survive export and import")
 Check(D.EffectAllowed(cl, "socket") and not D.EffectAllowed(cl, "bar"), "a cleanse alert takes only what the game can draw")
+
+-- 14. Numbers: a percent read plainly out of combat, faded by the game in it; counts.
+inCombat, hasTarget = false, true
+for _, a in ipairs(list) do a.on = false end
+local lo = D.New("execute", "WARRIOR", list)
+lo.show.effects = { { kind = "socket" }, { kind = "globe", look = "fury", globe = "health" } }
+lo.show.sound = "chime"
+lo.only.pctKind, lo.only.pctUnit, lo.only.pctOp, lo.only.pct = "health", "player", "below", 35
+list[#list + 1] = lo
+A.ApplySettings()
+usable.Execute = { true, false }
+hp = 0.8
+Tick() Tick(0.3)
+Check(not Shown(lo), "my health at 80%, 'below 35%': nothing (read plainly out of combat)")
+hp = 0.2
+Tick()
+local loF = Socket(lo)
+Check(Shown(lo) and loF.parent ~= holder and (loF.parent.alpha or 1) == 1, "at 20% it shows, inside its gate, wide open")
+inCombat, hpHidden = true, true
+local played = 0
+PlaySound = function() played = played + 1 end
+lo.only.pct = 30
+A.ApplySettings()
+Tick() Tick(0.3)
+Check(Shown(lo) and loF.parent.alpha == SECRET, "in combat, hidden: the game's own answer becomes the gate's alpha")
+local fury = SanctuaryUI.GlobeAura.calls[#SanctuaryUI.GlobeAura.calls]
+Check(played == 0, "and no sound (the addon can't know when it crosses)")
+inCombat, hpHidden = false, false
+usable.Execute = { false, false }
+Tick() Tick(0.3)
+lo.only.pctKind = "off"
+
+lo.only.countKind, lo.only.countOp, lo.only.count = "combo", "atleast", 5
+usable.Execute = { true, false }
+combo = 3
+Tick() Tick(0.3)
+Check(not Shown(lo), "3 combo points, 'at least 5': nothing")
+combo = 5
+Tick()
+Check(Shown(lo) and loF.parent == holder, "5: it shows (no gate without a percent)")
+lo.only.countKind, lo.only.countItem, lo.only.countOp, lo.only.count = "item", "Heavy Shot", "below", 50
+bags["Heavy Shot"] = 200
+Tick() Tick(0.3)
+Check(not Shown(lo), "200 Heavy Shot, 'fewer than 50': nothing")
+bags["Heavy Shot"] = 20
+Tick()
+Check(Shown(lo), "20 left: it shows")
+Check(D.CountWords(lo.only) == "fewer than 50 Heavy Shot" and D.PctWords({ pctKind = "power", pctUnit = "target", pctOp = "above", pct = 75 }) == "my target's power above 75%",
+	"the words: " .. tostring(D.CountWords(lo.only)))
+local back2 = D.Decode(D.Encode({ lo }))
+Check(back2 and back2[1].only.countItem == "Heavy Shot" and back2[1].only.count == 50 and back2[1].only.countOp == "below", "count settings survive export and import")
+usable.Execute = { false, false }
+lo.on = false
 
 print(failures == 0 and "all passed" or (failures .. " failed"))
 os.exit(failures == 0 and 0 or 1)
