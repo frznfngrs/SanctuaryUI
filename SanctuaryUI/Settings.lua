@@ -282,6 +282,7 @@ ns.DEFAULTS = {
 			enabled = true,
 			look = "framed", -- framed (D3's frames by rank) | thin (D3's bare bar)
 			friendly = "names", -- names (D3 name, guild, a strip while hurt) | off (the game's own)
+			neutral = "names", -- neutral NPCs: names (the friendly plate until they fight) | enemy
 			width = 130,
 			barHeight = 9,
 			scale = 1,

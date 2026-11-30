@@ -1316,6 +1316,7 @@ local function PlatesArgs()
 		friends = Tab(8, "Friendly", {
 			note = Note(0, "Friendly plates outside dungeons and raids (inside them the game keeps its own). Everything for them is here; the enemy tabs don't change them."),
 			friendly = Width(Select(1, "Friendly plates", "Names: the name in D3's font, NPCs in soft gold and players in class colour with their guild, and a thin health strip while they're hurt or fighting.", "plates", "friendly", { names = "Names (Diablo III)", off = "The game's own" }), HALF),
+			neutral = Width(Select(1.5, "Neutral NPCs", "Yellow NPCs such as goblin town guards: a friendly name plate while they're calm, the enemy plate once they're fighting. Or the enemy plate always. Needs Friendly plates on Names.", "plates", "neutral", { names = "Names until they fight", enemy = "Enemy plates" }), HALF),
 			names = Card(2, "Names", {
 				friendlyFont = Select(1, "Font", "Title font and Body font follow Options > Fonts.", "plates", "friendlyFont", TEXT_FONTS, TEXT_FONT_ORDER),
 				friendlyNameSize = Range(2, "Size", nil, "plates", "friendlyNameSize", 7, 18, 1),

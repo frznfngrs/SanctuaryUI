@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.40.0", date = "30 November 2026",
+		notes = {
+			{ "Quieter neutral NPCs",
+				"Yellow NPCs like goblin town guards wear the friendly name plate until they fight. Nameplates > Friendly > Neutral NPCs.",
+				"Options", function() ns.Options.Open("plates") end },
+		},
+	},
+	{
 		version = "0.39.5", date = "30 November 2026",
 		notes = {
 			{ "Numbers in \"only if\"",
@@ -182,14 +190,6 @@ local RELEASES = {
 			{ "Pie menus keep their macros",
 				"Rings no longer swap your macros for the first unnamed one.",
 				"Options", function() ns.Options.Open("pie") end },
-		},
-	},
-	{
-		version = "0.30.0", date = "15 November 2026",
-		notes = {
-			{ "Search the options",
-				"A search box at the top of the options finds any setting as you type. /sanctuary search <words>.",
-				"Search", function() ns.Options.Search("") end },
 		},
 	},
 }

@@ -615,9 +615,20 @@ local function Classification(unit)
 	return "normal"
 end
 
+-- A neutral NPC (yellow: town guards, goblins, wild beasts) wears the friendly name plate while it's
+-- calm, and the enemy plate once it's fighting: in combat, or on your threat list (plain when the
+-- combat flag is secret).
+local function CalmNeutral(unit, reaction)
+	if reaction ~= 4 or Opt().neutral == "enemy" or Opt().friendly == "off" then return false end
+	if Ask(UnitIsPlayer, unit) then return false end
+	if Ask(UnitAffectingCombat, unit) then return false end
+	if Ask(UnitThreatSituation, "player", unit) ~= nil then return false end
+	return true
+end
+
 local function IsEnemy(unit)
 	local reaction = UnitReaction(unit, "player")
-	if Plain(reaction) then return reaction <= 4 end
+	if Plain(reaction) then return reaction <= 4 and not CalmNeutral(unit, reaction) end
 	local ok, attack = pcall(UnitCanAttack, "player", unit)
 	return ok and Plain(attack) and attack or false
 end
@@ -1748,6 +1759,15 @@ local function Removed(unit, quiet)
 	p.root:Hide()
 end
 
+-- A neutral that starts or stops fighting changes plates.
+local function Recheck(unit)
+	local p = unit and byUnit[unit]
+	if not p or p.totem then return end
+	if IsEnemy(unit) == not p.friend then return end
+	Removed(unit, true)
+	Added(unit)
+end
+
 local function TargetChanged()
 	local plate = TargetPlate()
 	P.hasTarget = UnitExists("target") and true or false
@@ -1810,11 +1830,15 @@ local function OnEvent(_, event, unit, ...)
 			if not p.friend then UpdateFill(p) end
 		end
 	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED" then
+		local units = {}
+		for u in pairs(byUnit) do units[#units + 1] = u end
+		for _, u in ipairs(units) do Recheck(u) end
 		for _, p in pairs(byUnit) do UpdateThreat(p) end
 		if event == "PLAYER_REGEN_ENABLED" then P.FillPool(Opt().pool or 20) end
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		P.FillPool(Opt().pool or 20)
 	else
+		if event == "UNIT_FLAGS" or event == "UNIT_FACTION" or event == "UNIT_THREAT_LIST_UPDATE" then Recheck(unit) end
 		local p = unit and byUnit[unit]
 		local fn = p and (p.friend and FRIEND_EVENTS or UNIT_EVENTS)[event]
 		if fn then fn(p, unit, ...) end
