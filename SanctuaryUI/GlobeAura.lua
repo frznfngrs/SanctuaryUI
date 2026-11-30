@@ -22,8 +22,9 @@ ns.GlobeAura = ns.GlobeAura or {}
 --              outside the console's ring and over the top of the glass, and a discharge that
 --              flings bolts off the whole rim; settled, a short run of it now and then
 --     moments  lit: a shockwave ring swells off the rim and the rays flare; recast: a smaller
---              ring; last seconds: the glow sinks and flickers; judged away: the light bursts
---              outward and is gone; otherwise it fades
+--              ring; last seconds: the glow sinks and flickers; a storm's charges spent: the
+--              light bursts outward and is gone; otherwise it fades (a seal stays through
+--              Judgement)
 --
 --   shell    a crystal shield over the glass, D3's Diamond Skin (Divine Shield, Power Word:
 --            Shield, Ice Barrier, Shield Wall, Evasion)
@@ -3031,7 +3032,8 @@ local function Show(inst, effect, st, reason)
 	elseif inst.effect then
 		inst.effect, inst.target = nil, 0
 		inst.fade = FADE[reason] or 0.5
-		-- Judged away, or a storm's charges spent: the light bursts outward as it goes.
+		-- A storm's charges spent: the light bursts outward as it goes. (Judgement no longer
+		-- ends a seal, #53, so nothing sends "consumed" now.)
 		if inst.look == "radiate" and (reason == "consumed" or reason == "spent") then inst.release = now end
 	end
 	if inst.look == "shell" then FeedGate(inst) end
@@ -3154,7 +3156,7 @@ local function SkillScript(effect)
 	local ending = math.min(5, (tonumber(Opt().testLength) or 30) - 0.5)
 	if effect.absorb or effect.kind == "absorb" then return { { math.min(2.5, ending - 1), "hit" }, { ending, "break" } }, 7 end
 	if effect.fragile then return { { ending, "spend" } }, 7 end
-	if effect.group then return { { ending, "judge" } }, 7 end
+	-- Everything else, seals too (Judgement leaves them up, #53), runs down.
 	return { { 4, "fade" } }, 11.5 -- "fade" leaves 6.5 seconds: the blink, then out
 end
 
