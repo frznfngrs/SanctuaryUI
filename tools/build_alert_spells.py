@@ -185,6 +185,34 @@ CURATED = {
     ],
 }
 
+# Classic spells Forever took out or replaced. The build stops if CURATED names one: public
+# lists (ElvUI's filters, classic databases) still carry them, and the client still names
+# their old IDs, so nothing else keeps them out. Add to this when a tester or a Forever source
+# shows a spell gone; never remove an entry without a source showing it back on Forever.
+FOREVER_REMOVED = {
+    "SHAMAN": {"Elemental Mastery": "Lightning Mastery replaced it (a tester's tooltip, 2026-11-29)"},
+}
+
+# Forever-only spells whose IDs aren't in any public source yet: suggested by name (ID 0). Keep
+# them at 0 until a source (Classes/Camelot, ElvUI/Game/Forever) shows the Forever ID; never put
+# a classic ID in their place.
+NAME_ONLY = {"Lightning Mastery"}
+
+
+def check_curated() -> None:
+    problems = []
+    for cls, removed in FOREVER_REMOVED.items():
+        for entry in CURATED.get(cls, []):
+            if entry["name"] in removed:
+                problems.append(f"{cls}: {entry['name']} is gone on Forever ({removed[entry['name']]})")
+    for cls, entries in CURATED.items():
+        for entry in entries:
+            if entry["name"] in NAME_ONLY and entry["id"] != 0:
+                problems.append(f"{cls}: {entry['name']} must stay ID 0 until a Forever source shows its ID "
+                                f"(then take it out of NAME_ONLY in the same change)")
+    if problems:
+        sys.exit("CURATED breaks Forever's rules:\n  " + "\n  ".join(problems))
+
 
 def trainable_ids(wt: Path, cls: str) -> list[int]:
     path = wt / "Classes" / "Camelot" / f"{cls}.lua"
@@ -212,6 +240,7 @@ def lua(v, indent=""):
 
 
 def main() -> None:
+    check_curated()
     wt = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_WT
     version = "?"
     toc = wt / "WhatsTraining.toc"
@@ -240,6 +269,11 @@ def main() -> None:
         lines.append("\t\t},")
         lines.append("\t},")
         print(f"{cls}: {len(ids)} trainable IDs, {len(CURATED.get(token, []))} suggestions")
+        # Not trainable by ID: talents (or Forever-only spells), which the addon shows only when
+        # the player's own talent tree lists them. Normal; listed for the pull request.
+        gated = [e["name"] for e in CURATED.get(token, []) if e["id"] not in ids]
+        if gated:
+            print("   talent-gated or by name:", ", ".join(sorted(set(gated))))
     lines.append("}")
     OUT.write_text("\n".join(lines) + "\n")
     print("wrote", OUT)
