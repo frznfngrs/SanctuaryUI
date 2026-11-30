@@ -1,0 +1,32 @@
+# The release runner on bolt (the user's homelab k3s): an ARC runner scale set for this repo,
+# used only by .github/workflows/release.yml (bolt uploads to GitHub much faster than the PC).
+# Locked down because the repo is public: at most one runner, none idle, no Kubernetes token in
+# the pod, small limits. The repo itself requires approval for every outside contributor's
+# workflow and allows only GitHub's own actions (set 2026-11-29).
+# Install / update (helm 3, the bolt kubeconfig):
+#   helm upgrade --install sanctuary-release -n arc-runners \
+#     oci://ghcr.io/actions/actions-runner-controller-charts/gha-runner-scale-set --version 0.15.1 \
+#     -f tools/ci/bolt-release-runner.yaml
+githubConfigUrl: https://github.com/frznfngrs/SanctuaryUI
+githubConfigSecret: arc-github-pat
+runnerScaleSetName: sanctuary-release
+minRunners: 0
+maxRunners: 1
+controllerServiceAccount:
+  name: arc-gha-rs-controller
+  namespace: arc-systems
+template:
+  spec:
+    automountServiceAccountToken: false
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.338.2
+        imagePullPolicy: IfNotPresent
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests: { cpu: "500m", memory: 512Mi, ephemeral-storage: 2Gi }
+          limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 6Gi }
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    securityContext:
+      fsGroup: 123

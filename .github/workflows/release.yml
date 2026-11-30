@@ -1,0 +1,89 @@
+# Publishes a tester release when tools/release.sh pushes a v* tag: the zip is built from the
+# tag and uploaded from bolt (the user's homelab runner, tools/ci/bolt-release-runner.yaml),
+# which reaches GitHub far faster than the PC. WowUp picks the release up as usual.
+#
+# Run it by hand (Actions > Release > Run workflow) for a test: it builds the zip from main,
+# uploads it to a draft release, reports how long the upload took, and deletes the draft.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: sanctuary-release
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 1
+
+      - name: Build the zip
+        id: build
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+            # release.sh bumps the .toc in the tagged commit; a tag on anything else is a mistake.
+            grep -q "^## Version: ${VERSION}\s*$" SanctuaryUI/SanctuaryUI.toc || {
+              echo "SanctuaryUI.toc's version is not $VERSION"; exit 1; }
+            # The notes are the annotated tag's message (release.sh writes them there).
+            git fetch --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+            git tag -l --format='%(contents)' "$TAG" > notes.md
+          else
+            VERSION="test-$GITHUB_RUN_NUMBER"
+            echo "Pipeline test: not a release." > notes.md
+          fi
+          mkdir -p dist
+          ZIP="dist/SanctuaryUI-$VERSION.zip"
+          git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI ':(exclude)SanctuaryUI/**/.*'
+          ls -l "$ZIP"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          ZIP: ${{ steps.build.outputs.zip }}
+        with:
+          script: |
+            const fs = require("fs");
+            const { owner, repo } = context.repo;
+            const version = process.env.VERSION;
+            const test = context.eventName !== "push";
+            const notes = fs.readFileSync("notes.md", "utf8").trim() || `Tester build ${version}`;
+            const release = await github.rest.repos.createRelease({
+              owner, repo,
+              tag_name: test ? `pipeline-${version}` : `v${version}`,
+              name: test ? `Pipeline test ${version}` : `SanctuaryUI ${version}`,
+              body: notes,
+              draft: test,
+            });
+            const data = fs.readFileSync(process.env.ZIP);
+            const started = Date.now();
+            await github.rest.repos.uploadReleaseAsset({
+              owner, repo,
+              release_id: release.data.id,
+              name: `SanctuaryUI-${version}.zip`,
+              data,
+              headers: { "content-type": "application/zip", "content-length": data.length },
+            });
+            const secs = (Date.now() - started) / 1000;
+            core.notice(`Uploaded ${(data.length / 1048576).toFixed(1)} MB in ${secs.toFixed(1)} s`);
+            if (test) {
+              await github.rest.repos.deleteRelease({ owner, repo, release_id: release.data.id });
+              core.notice("Test draft deleted.");
+            } else {
+              core.notice(`Released ${release.data.html_url}`);
+            }

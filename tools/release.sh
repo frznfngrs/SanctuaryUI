@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Cut a tester release: bump the .toc version, zip the addon, tag, push,
-# and publish a GitHub Release that WowUp picks up as an update.
+# Cut a tester release: bump the .toc version, tag, push. The tag runs the release workflow on
+# bolt's runner (.github/workflows/release.yml), which zips the addon and publishes the GitHub
+# Release that WowUp picks up as an update. LOCAL_UPLOAD=1 zips and uploads from here instead.
 # Usage: tools/release.sh 0.3.2 ["release notes"]
 set -euo pipefail
 
@@ -27,27 +28,34 @@ tools/check_globals.sh
 
 sed -i "s/^## Version: .*/## Version: $VERSION/" "$TOC"
 
-mkdir -p dist
-python3 - "$ZIP" <<'PY'
-import os, sys, zipfile
-out = sys.argv[1]
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for dp, dns, fns in os.walk("SanctuaryUI"):
-        dns[:] = [d for d in dns if not d.startswith(".")]
-        for f in fns:
-            if f.startswith("."):
-                continue
-            p = os.path.join(dp, f)
-            z.write(p, p)
-print("built", out)
-PY
-
 git add "$TOC"
 git commit -m "Release $VERSION"
-git tag "v$VERSION"
+# An annotated tag: its message is the release notes the workflow publishes.
+git tag -a "v$VERSION" -m "${NOTES:-Tester build $VERSION}"
+
+if [[ "${LOCAL_UPLOAD:-}" == "1" ]]; then
+  # The old way, if bolt is down: zip here and upload from this PC (slow from WSL).
+  mkdir -p dist
+  git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI ':(exclude)SanctuaryUI/**/.*'
+  git push origin HEAD "v$VERSION"
+  GH_TOKEN="$(gh auth token -u "$GH_USER")" gh release create "v$VERSION" "$ZIP" \
+    -R "$REPO" --title "SanctuaryUI $VERSION" --notes "${NOTES:-Tester build $VERSION}"
+  echo "Released v$VERSION -> https://github.com/$REPO/releases/tag/v$VERSION"
+  exit 0
+fi
+
+# The tag starts .github/workflows/release.yml on bolt's runner, which zips the tag and
+# publishes the release (bolt uploads far faster than this PC). Follow it to the end.
 git push origin HEAD "v$VERSION"
-
-GH_TOKEN="$(gh auth token -u "$GH_USER")" gh release create "v$VERSION" "$ZIP" \
-  -R "$REPO" --title "SanctuaryUI $VERSION" --notes "${NOTES:-Tester build $VERSION}"
-
+export GH_TOKEN="$(gh auth token -u "$GH_USER")"
+RUN=""
+for _ in $(seq 1 30); do
+  RUN="$(gh run list -R "$REPO" --workflow release.yml --branch "v$VERSION" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
+  [[ -n "$RUN" ]] && break
+  sleep 2
+done
+if [[ -z "$RUN" ]]; then
+  echo "The release workflow didn't start; see https://github.com/$REPO/actions" >&2; exit 1
+fi
+gh run watch "$RUN" -R "$REPO" --exit-status --interval 5
 echo "Released v$VERSION -> https://github.com/$REPO/releases/tag/v$VERSION"
