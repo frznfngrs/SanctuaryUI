@@ -114,5 +114,82 @@ tick(2)
 check("test mode: judged seal still up", ns.Watch.State("sealOfWisdom").up, true)
 ns.Watch.SetTest(false)
 
+-- Reasons for going down, for the live fade path (preview uses "expired", no burst).
+local lastReason = {}
+ns.Watch.OnChange(function(key, _, reason) lastReason[key] = reason end)
+
+-- Out of combat: a reading after Judgement that extends the seal must follow the new time,
+-- not keep counting down from the old expiration.
+denied, icons = false, 3
+auras = { { spellId = 20166, name = "Seal of Wisdom", duration = 30, expirationTime = now + 12 } }
+event("PLAYER_REGEN_ENABLED")
+event("UNIT_AURA", "player")
+tick(0.2)
+st = ns.Watch.State("sealOfWisdom")
+check("readable: seal up with 12 s left", st.up, true)
+local oldExpires = st.expires
+event("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-6", 20271)
+local refreshed = now + 30
+auras = { { spellId = 20166, name = "Seal of Wisdom", duration = 30, expirationTime = refreshed } }
+event("UNIT_AURA", "player")
+tick(0.2)
+st = ns.Watch.State("sealOfWisdom")
+check("refresh reading: seal still up", st.up, true)
+check("refresh reading: follows new expiration", st.expires, refreshed)
+check("refresh reading: moved off the old countdown", st.expires ~= oldExpires, true)
+
+-- Expiration only (no duration): still drive the timer from that expiration.
+auras = { { spellId = 20166, name = "Seal of Wisdom", expirationTime = now + 18 } }
+event("UNIT_AURA", "player")
+tick(0.2)
+st = ns.Watch.State("sealOfWisdom")
+check("expires only: follows expiration", st.expires and math.floor(st.expires - now + 0.5), 18)
+
+-- Numbers hidden, but a duration object still reports the real remaining time.
+local secretDur, secretExp = {}, {}
+local oldSecret = ns.Secret
+function ns.Secret(value) return value == secretDur or value == secretExp end
+C_UnitAuras = {
+	GetAuraDuration = function(unit, auraID)
+		if unit ~= "player" or auraID ~= 42 then return end
+		return {
+			GetRemainingDuration = function() return 22 end,
+			GetTotalDuration = function() return 30 end,
+		}
+	end,
+}
+auras = { { spellId = 20166, name = "Seal of Wisdom", duration = secretDur, expirationTime = secretExp, auraInstanceID = 42 } }
+event("UNIT_AURA", "player")
+tick(0.2)
+st = ns.Watch.State("sealOfWisdom")
+check("duration object: seal still up", st.up, true)
+check("duration object: expiration from GetAuraDuration", st.expires and math.floor(st.expires - now + 0.5), 22)
+ns.Secret = oldSecret
+C_UnitAuras = nil
+
+-- A live seal that runs out while buffs are readable fades as "expired" (same as the
+-- Options preview), not "gone", and does not take the old "consumed" burst path.
+auras = { { spellId = 20166, name = "Seal of Wisdom", duration = 30, expirationTime = now + 2 } }
+event("UNIT_AURA", "player")
+tick(0.2)
+check("pre-expire: seal up", ns.Watch.State("sealOfWisdom").up, true)
+tick(2.1)
+auras = {}
+event("UNIT_AURA", "player")
+tick(0.2)
+check("live expire: seal down", ns.Watch.State("sealOfWisdom").up, false)
+check("live expire: reason is expired", lastReason.sealOfWisdom, "expired")
+
+-- Cancelled early, while time is still left: "gone", not "expired".
+auras = { { spellId = 20166, name = "Seal of Wisdom", duration = 30, expirationTime = now + 30 } }
+event("UNIT_AURA", "player")
+tick(0.2)
+check("pre-cancel: seal up", ns.Watch.State("sealOfWisdom").up, true)
+auras = {}
+event("UNIT_AURA", "player")
+tick(0.2)
+check("cancelled early: seal down", ns.Watch.State("sealOfWisdom").up, false)
+check("cancelled early: reason is gone", lastReason.sealOfWisdom, "gone")
+
 print(fails == 0 and "all passed" or ("FAILS " .. fails))
 os.exit(fails == 0 and 0 or 1)

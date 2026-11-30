@@ -26,6 +26,10 @@ ns.Watch = ns.Watch or {}
 --   breaking  a buff icon going with an absorb event is a shield breaking; going with a hit
 --             (and nothing else explaining it) is a charge buff (Lightning Shield) spent.
 --   timing    a buff with no newer word ends when its time runs out; death ends them all.
+--             A reading uses the aura's real expiration, so if Judgement (or anything else)
+--             ever extends or refreshes the seal, the timer follows it instead of drifting.
+--             In combat, when those numbers are hidden, the last known expiration or the
+--             cast timer is kept.
 --
 -- What can't be seen: a buff cancelled by hand or purged in combat stays lit until its time
 -- would have run out. The first reading after combat puts it right.
@@ -373,6 +377,44 @@ local function Read(effect)
 	return Kept(effect) and effect.kind ~= "channel" and effect.kind ~= "absorb" and not effect.noAura
 end
 
+-- The aura's real start, expiration and length, when the client will let us read them.
+-- In combat the numbers are often secret; a duration object can still give remaining and
+-- total time. Nil expires: nothing readable, so keep the last known expiration or the
+-- cast timer.
+local function AuraTiming(aura)
+	local duration, expires = aura.duration, aura.expirationTime
+	if Readable(duration) and Readable(expires) and duration > 0 then
+		return expires - duration, expires, duration
+	end
+	if Readable(expires) then
+		local length = Readable(duration) and duration > 0 and duration or nil
+		return length and (expires - length) or nil, expires, length
+	end
+	local auraID = aura.auraInstanceID
+	if not Readable(auraID) then return end
+	local UA = C_UnitAuras
+	if not (UA and UA.GetAuraDuration) then return end
+	local ok, object = pcall(UA.GetAuraDuration, "player", auraID)
+	if not ok or object == nil then return end
+	local got, left, total = pcall(function()
+		return object:GetRemainingDuration(), object:GetTotalDuration()
+	end)
+	if got and Readable(left) and Readable(total) and total > 0 then
+		local t = GetTime()
+		return t + left - total, t + left, total
+	end
+end
+
+-- A reading that no longer shows a timed buff: "expired" if its timer has run out (the
+-- Options preview fades this way, with no burst), otherwise "gone" (cancelled or purged).
+local EXPIRE_WINDOW = 0.5
+local function LostReason(st, now)
+	if st and st.up and st.expires and now >= st.expires - EXPIRE_WINDOW then
+		return "expired"
+	end
+	return "gone"
+end
+
 local function Scan()
 	if test then
 		readable = false
@@ -404,16 +446,29 @@ local function Scan()
 			local hit = seen[effect]
 			if hit then
 				local aura = hit.aura
-				local duration, expires = aura.duration, aura.expirationTime
-				if Readable(duration) and Readable(expires) and duration > 0 then
-					local lengths = Lengths()
-					if hit.id then lengths[hit.id] = duration end
-					if hit.name then lengths[hit.name] = duration end
-					Up(effect, expires - duration, expires, duration, "reading", "reading")
+				local start, expires, duration = AuraTiming(aura)
+				if expires then
+					local st = state[effect.key]
+					if not duration or duration <= 0 then
+						duration = st.length
+					end
+					if not start then
+						start = (duration and duration > 0) and (expires - duration) or st.start or now
+					end
+					if not duration or duration <= 0 then
+						duration = expires - start
+					end
+					if duration and duration > 0 then
+						local lengths = Lengths()
+						if hit.id then lengths[hit.id] = duration end
+						if hit.name then lengths[hit.name] = duration end
+					end
+					Up(effect, start, expires, duration, "reading", "reading")
 					local left = aura.applications
 					if effect.charges and Readable(left) and left > 0 then state[effect.key].charges = left end
 				else
-					-- Up with no timer we can read (eating, drinking): keep a cast's timing if any.
+					-- Up with no timer we can read (eating, drinking, or hidden in combat):
+					-- keep the last known expiration or a cast's timing if any.
 					local st = state[effect.key]
 					Up(effect, st.start or now, st.up and st.expires or nil, st.length, "reading", "reading")
 				end
@@ -421,7 +476,7 @@ local function Scan()
 				local st = state[effect.key]
 				-- A cast's buff can reach the reading a moment after the cast event.
 				if not (st.up and st.source == "cast" and now - (st.start or 0) < GRACE) then
-					Down(effect, "gone")
+					Down(effect, LostReason(st, now))
 				end
 			end
 		end

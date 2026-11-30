@@ -606,7 +606,7 @@ local function GlobeAuraArgs()
 		}
 	end
 	local moments = {
-		{ "judge", "Judgement", "Judges with a seal up: the seal stays lit and keeps counting down.", function() return testClass ~= "PALADIN" end },
+		{ "judge", "Judgement", "Test a Judgement with a seal active. The seal should stay lit and keep its timer.", function() return testClass ~= "PALADIN" end },
 		{ "break", "Break shield", "The shield breaks and shatters." },
 		{ "spend", "Spend charges", "A charge buff (Lightning Shield, Inner Fire) runs out of charges." },
 		{ "hit", "Shield takes a hit", "The shell's facets flash, as when an absorb soaks a blow." },
