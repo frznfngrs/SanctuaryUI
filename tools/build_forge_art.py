@@ -258,6 +258,51 @@ def figure() -> Image.Image:
     return img
 
 
+def hammers_icon(height: int = 26) -> Image.Image:
+    """The medallion's crossed hammers in the embossed gold of the console's menu icons, for
+    the menu flyout's Forge plate (tools/build_hud_art.py menu_flyout)."""
+    from scipy import ndimage
+    w = h = 52
+    ss = 4
+    W = w * ss
+    m = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(m)
+    parts = [hammer_shapes(ss * 0.62, a) for a in (-0.72, 0.72)]
+    off = W / 2
+    for headp, face, band, haft, pommel in parts:
+        for poly in (haft, headp, band, pommel):
+            d.polygon([(x + off, y + off) for x, y in poly], fill=255)
+    mask = np.asarray(m, np.float32) / 255
+    inside = mask > 0.5
+    dist = ndimage.distance_transform_edt(inside)
+    bevel = np.clip(dist / (3.0 * ss), 0, 1)
+    gy, gx = np.gradient(ndimage.gaussian_filter(bevel, ss))
+    light = np.clip(0.62 + (-gx - gy) * 9 * ss, 0, 1)
+    lum = light * (0.55 + 0.45 * bevel)
+    lines = Image.new("L", m.size, 0)
+    ld = ImageDraw.Draw(lines)
+    for headp, face, band, haft, pommel in parts:
+        # Grooves: the striking faces off the heads, the bands off the hafts.
+        ld.line([(x + off, y + off) for x, y in face] + [(face[0][0] + off, face[0][1] + off)], fill=200, width=int(0.8 * ss))
+        ld.line([(x + off, y + off) for x, y in band] + [(band[0][0] + off, band[0][1] + off)], fill=200, width=int(0.8 * ss))
+    groove = np.asarray(lines, np.float32) / 255
+    lum = lum * (1 - 0.6 * groove)
+    lum = ndimage.zoom(lum, 1 / ss, order=1)
+    alpha = ndimage.zoom(mask, 1 / ss, order=1)
+    v = np.clip(lum ** 1.1 * 215 + 52, 0, 255)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., 0] = v
+    out[..., 1] = v * 0.76
+    out[..., 2] = v * 0.32
+    out[..., 3] = (alpha * 255).astype(np.uint8)
+    rim_px = ndimage.binary_dilation(alpha > 0.5, iterations=2) & ~(alpha > 0.5)
+    out[rim_px] = (34, 20, 8, 200)
+    img = Image.fromarray(out, "RGBA")
+    img = img.crop(img.getbbox())
+    width = min(28, round(img.width * height / img.height))
+    return img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+
+
 def main() -> None:
     atlas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     atlas.alpha_composite(forge_header(), (0, 0))

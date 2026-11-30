@@ -280,6 +280,14 @@ local FLYOUT = {
 		toggle = function() ns.Mining.Toggle() end,
 		available = function() return ns.Mining and ns.Mining.Toggle and ns.DB().mining.flyout end,
 	},
+	{
+		-- The Forge, where skill alerts are made (Forge.lua).
+		key = "forge",
+		label = "The Forge: skill alerts",
+		binding = "SANCTUARYUIFORGE",
+		toggle = function() ns.Forge.Toggle() end,
+		available = function() return ns.Forge and ns.Forge.Toggle and ns.DB().alerts.flyout ~= false end,
+	},
 	-- No Currency or Reputation: they are tabs of the character sheet, and opening that from
 	-- addon code taints it (see the Character button).
 }

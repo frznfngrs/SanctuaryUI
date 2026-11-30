@@ -2,6 +2,7 @@ SanctuaryUI = SanctuaryUI or {}
 local ns = SanctuaryUI
 ns.Forge = ns.Forge or {}
 local F = ns.Forge
+BINDING_NAME_SANCTUARYUIFORGE = "The Forge: skill alerts"
 
 -- The Forge: where skill alerts are made (/forge). D3's window, in three columns:
 --
@@ -208,10 +209,18 @@ local function Chip(parent, size)
 	hl:SetAllPoints()
 	hl:SetColorTexture(1, 0.75, 0.4, 0.1)
 	hl:SetBlendMode("ADD")
+	-- A small x that takes the choice away again (the word itself opens its drawer).
+	c.clear = CreateFrame("Button", nil, c)
+	c.clear.text = Text(c.clear, "body", c.size - 3, DIM, "CENTER")
+	c.clear.text:SetPoint("CENTER", 0, 1)
+	c.clear.text:SetText("x")
+	c.clear:SetScript("OnEnter", function(self) self.text:SetTextColor(RED[1], RED[2], RED[3]) end)
+	c.clear:SetScript("OnLeave", function(self) self.text:SetTextColor(DIM[1], DIM[2], DIM[3]) end)
+	c.clear:Hide()
 	return c
 end
 
-local function DressChip(c, label, icon, state, h, role)
+local function DressChip(c, label, icon, state, h, role, clear)
 	h = h or CHIP_H
 	c:SetHeight(h)
 	-- Pooled: whatever face and tooltip it had last time go.
@@ -233,6 +242,16 @@ local function DressChip(c, label, icon, state, h, role)
 		c.text:SetPoint("LEFT", pad, 0)
 	end
 	local w = (c.text:GetStringWidth() or 40) + pad * 2 + (icon and (h - 12 + 7 + 6 - pad) or 0)
+	if clear then
+		c.clear:SetSize(h - 10, h - 10)
+		c.clear:ClearAllPoints()
+		c.clear:SetPoint("RIGHT", c, "RIGHT", -3, 0)
+		c.clear:SetScript("OnClick", clear)
+		c.clear:Show()
+		w = w + h - 14
+	else
+		c.clear:Hide()
+	end
 	c:SetWidth(math.ceil(w))
 	state = state or "normal"
 	c.state = state
@@ -353,6 +372,26 @@ local function HasEffect(a, kind, extra)
 		if e.kind == kind and (not extra or e[extra[1]] == extra[2]) then return i end
 	end
 	return nil
+end
+
+-- What the alert's colour and words reach, as names for the hint ("the socket's glow, Fury").
+local TAKES_COLOR = { socket = "the socket's glow", shout = "the shout", bar = "the bar", edge = "the edge glow",
+	vignette = "the screen pulse", sigil = "the sigil", cursor = "the cursor ring" }
+local TAKES_WORDS = { socket = "the socket", shout = "the shout", bar = "the bar" }
+
+local function Reach(a, map)
+	local parts = {}
+	for _, e in ipairs(a.show.effects) do
+		local word = map[e.kind]
+		if map == TAKES_COLOR and e.kind == "globe" then
+			local l = D.LOOK_BY_KEY[e.look]
+			word = l and l.name
+		end
+		if word then parts[#parts + 1] = word end
+	end
+	if #parts == 0 then return nil end
+	if #parts == 1 then return parts[1] end
+	return table.concat(parts, ", ", 1, #parts - 1) .. " and " .. parts[#parts]
 end
 
 local function Timed(a)
@@ -610,7 +649,7 @@ local function BuildMiddle()
 		frame.keywords[i] = kw
 	end
 	frame.words = Pool(function(parent) return Text(parent, "body", 19, MUTED) end)
-	frame.hint = Text(canvas, "body", 14, MUTED)
+	frame.hint = Text(canvas, "body", 13, MUTED)
 
 	frame.drawer = Panel(canvas, 0.55)
 	frame.drawer.border:SetColor(0.42, 0.33, 0.16)
@@ -697,9 +736,11 @@ local function BuildMiddle()
 	drawer.search.hint:SetPoint("LEFT", 10, 0)
 	drawer.search:SetScript("OnTextChanged", function(self, user)
 		self.hint:SetShown(self:GetText() == "")
-		if user then
-			ui.spellFilter = self:GetText()
-			ui.spellTop = 0
+		if not user then return end
+		ui.spellFilter = self:GetText()
+		local a = Current()
+		if a and a.trigger.kind ~= "buff" then
+			ui.scroll = 0
 			F.RenderDrawer()
 		end
 	end)
@@ -726,13 +767,21 @@ local function BuildMiddle()
 	local wb = Fill(drawer.words, 0.02, 0.02, 0.015, 1)
 	wb:SetAllPoints()
 	Border(drawer.words, { 0.29, 0.24, 0.16 })
-	drawer.words:SetScript("OnEnterPressed", function(self)
+	local function SaveWords(self)
 		local a = Current()
-		if a then
-			a.show.text = self:GetText():gsub("|", "/")
-			self:ClearFocus()
+		local text = self:GetText():gsub("|", "/")
+		if a and a.show.text ~= text then
+			a.show.text = text
 			Changed()
 		end
+	end
+	drawer.words:SetScript("OnEnterPressed", function(self) SaveWords(self) self:ClearFocus() end)
+	drawer.words:SetScript("OnEditFocusLost", SaveWords)
+	drawer.words:SetScript("OnTextChanged", function(self, user)
+		if not user then return end
+		self.typed = (self.typed or 0) + 1
+		local mine = self.typed
+		C_Timer.After(0.5, function() if self.typed == mine and self:HasFocus() then SaveWords(self) end end)
 	end)
 	drawer.words:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	drawer.words:Hide()
@@ -767,7 +816,7 @@ local function SentenceLine(i, y, kw, parts)
 			end
 		else
 			item = Take(chips, box)
-			DressChip(item, p.label, p.icon, p.state)
+			DressChip(item, p.label, p.icon, p.state, nil, nil, p.clear)
 			item:SetScript("OnClick", p.click)
 			w = item:GetWidth()
 		end
@@ -849,10 +898,14 @@ local function RenderSentence(a)
 	else
 		for _, key in ipairs({ "combat", "target", "group", "place" }) do
 			local words = CONDITION_WORDS[key](a.only[key])
-			if words then only[#only + 1] = { label = words:lower(), state = S("only"), click = OpenDrawer("only") } end
+			if words then
+				only[#only + 1] = { label = words:lower(), state = S("only"), click = OpenDrawer("only"),
+					clear = function() a.only[key] = "any" Changed() end }
+			end
 		end
 		if a.only.stance and a.only.stance > 0 then
-			only[#only + 1] = { label = "in " .. (D.SpellName(a.only.stance) or "a stance"), state = S("only"), click = OpenDrawer("only") }
+			only[#only + 1] = { label = "in " .. (D.SpellName(a.only.stance) or "a stance"), state = S("only"), click = OpenDrawer("only"),
+				clear = function() a.only.stance = 0 Changed() end }
 		end
 		if #only == 0 then only[1] = { label = "any time", state = open == "only" and "open" or "ghost", click = OpenDrawer("only") } end
 	end
@@ -866,6 +919,10 @@ local function RenderSentence(a)
 			ui.tab = D.EFFECTS[e.kind] and D.EFFECTS[e.kind].tab or "screen"
 			ui.effect = i
 			Render()
+		end, clear = function()
+			table.remove(a.show.effects, i)
+			ui.effect = nil
+			Changed()
 		end }
 	end
 	show[#show + 1] = { label = "+ add an effect", state = "ghost", click = OpenDrawer("show") }
@@ -875,7 +932,8 @@ local function RenderSentence(a)
 	if t.kind == "buff" then
 		Line("PLAY", { { word = "buff alerts can't play sounds", small = true } })
 	else
-		Line("PLAY", { { label = D.SOUND_NAMES[a.show.sound] or "None", state = a.show.sound == "none" and (open == "sound" and "open" or "ghost") or S("sound"), click = OpenDrawer("sound") } })
+		Line("PLAY", { { label = D.SOUND_NAMES[a.show.sound] or "None", state = a.show.sound == "none" and (open == "sound" and "open" or "ghost") or S("sound"), click = OpenDrawer("sound"),
+			clear = a.show.sound ~= "none" and function() a.show.sound = "none" Changed() end or nil } })
 	end
 
 	frame.sentence:SetHeight(y + 4)
@@ -884,16 +942,24 @@ local function RenderSentence(a)
 		spell = t.kind == "buff" and "Type the buff's name (or several, commas between) and press Enter." or "Which skill? Type to search your spellbook, or click one.",
 		secs = "How long it stays up after the moment.",
 		only = "Narrow it down, or leave it at any time.",
-		show = "Stack as many effects as you like. Each plays at once.",
+		show = "Stack as many effects as you like; each plays at once.",
 		sound = "One sound as it appears. Click to hear it.",
 	}
 	frame.hint:ClearAllPoints()
-	frame.hint:SetPoint("TOPLEFT", frame.sentence, "BOTTOMLEFT", 2, -6)
+	frame.hint:SetPoint("TOPLEFT", frame.sentence, "BOTTOMLEFT", 2, -4)
 	frame.hint:SetWidth(MID_W)
-	frame.hint:SetText(hints[ui.open] or "")
+	frame.hint:SetHeight(34)
+	frame.hint:SetJustifyV("TOP")
+	local hint = hints[ui.open] or ""
+	if ui.open == "show" then
+		local tints, says = Reach(a, TAKES_COLOR), Reach(a, TAKES_WORDS)
+		if tints then hint = "Colour tints " .. tints .. "." end
+		if says then hint = hint .. " Words are what " .. says .. (says:find(" and ") and " say." or " says.") end
+	end
+	frame.hint:SetText(hint)
 	-- The drawer fills the rest of the column (its height worked out here: read back from the
 	-- frame it can still be last draw's).
-	local top = TOP + 52 + y + 4 + 32
+	local top = TOP + 52 + y + 4 + 42
 	ui.drawerH = H - 22 - top
 	frame.drawer:ClearAllPoints()
 	frame.drawer:SetPoint("TOPLEFT", canvas, "TOPLEFT", MID_X, -top)
@@ -1043,57 +1109,91 @@ local function DrawWhen(a)
 	end
 end
 
+-- A suggestion from the class lists (AlertSpells.lua) fills in what it knows.
+local function UseSuggestion(a, sg)
+	local t = a.trigger
+	a.spell, a.spellID = sg.name, sg.id
+	if a.name == "New alert" or a.name == "" then a.name = sg.name end
+	local filled = false
+	if Timed(a) and sg.secs then
+		t.seconds = sg.secs
+		filled = true
+	end
+	if t.kind == "cast" and sg.targetBound ~= nil then t.targetBound = sg.targetBound end
+	if t.kind == "reaction" then
+		if sg.outcomes then
+			t.outcomes = {}
+			for _, k in ipairs(sg.outcomes) do t.outcomes[k] = true end
+		end
+		if sg.yours ~= nil then t.yours = sg.yours end
+		t.stance = sg.stance or 0
+	end
+	ui.open = filled and "show" or NextStep(a, "spell")
+	Changed()
+end
+
 local function DrawSpell(a)
 	local buff = a.trigger.kind == "buff"
-	DrawerTitle(buff and "WHICH BUFFS?" or "YOUR SPELLBOOK")
+	local class = MyClass()
+	DrawerTitle(buff and "WHICH BUFFS?" or "WHICH SKILL?")
 	local s = drawer.search
 	s:ClearAllPoints()
 	s:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16, -42)
 	s:SetPoint("RIGHT", frame.drawer, "RIGHT", -16, 0)
 	s:Show()
-	s.hint:SetText(buff and "Type buff names or spell IDs, commas between, then Enter" or "Type a name or a spell ID: the list narrows; Enter uses what you typed")
-	if s:GetText() ~= ui.spellFilter and not s:HasFocus() then s:SetText(ui.spellFilter or "") end
+	drawer.usedSearch = true
+	s.hint:SetText(buff and "Type buff names or spell IDs, commas between, then Enter" or "Type to narrow the lists; Enter uses what you typed (a name or a spell ID)")
+	if not s:HasFocus() then
+		local want = buff and (a.spell or "") or (ui.spellFilter or "")
+		if s:GetText() ~= want then s:SetText(want) end
+	end
 	s.hint:SetShown(s:GetText() == "")
+	local filter = buff and "" or (ui.spellFilter or ""):lower()
+	local y = 88
+
+	-- Suggested for your class, for this kind of alert.
+	local list = {}
+	for _, sg in ipairs(D.Suggestions(class, a.trigger.kind)) do
+		if filter == "" or sg.name:lower():find(filter, 1, true) then
+			list[#list + 1] = { label = sg.name, icon = sg.icon, on = D.SpellLabel(a) == sg.name, click = function() UseSuggestion(a, sg) end }
+		end
+	end
+	if #list > 0 then
+		Label(("SUGGESTED FOR %s"):format((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class or ""):upper()), 16, y)
+		y = Pills(list, 16, y + 20) + 4
+	end
+
 	if buff then
 		local n, looking, unknown = ns.Alerts.BuffLookup(a)
 		local status
-		if (a.spell or "") == "" then status = "Name a buff above."
+		if (a.spell or "") == "" then status = "Pick one above, or type a buff's name."
 		elseif looking > 0 then status = "Looking the names up (a few seconds)..."
 		elseif unknown > 0 then status = ("|cffff6060%d of the names matched no spell: check the spelling.|r"):format(unknown)
 		else status = ("Watching: %s (%d spell IDs, every rank)."):format(a.spell, n) end
-		Note(status, 16, 88)
-		Label("YOUR CLASS'S PROCS", 16, 132)
-		local list = {}
-		for _, t in ipairs(D.TEMPLATES) do
-			if t.class == MyClass() and t.trigger.kind == "buff" then
-				local name = D.TemplateName(t)
-				list[#list + 1] = { label = name, icon = SpellIcon(t.id), on = a.spell == name, click = function()
-					a.spell, a.spellID = name, t.id
-					if a.name == "New alert" or a.name == "" then a.name = name end
-					ui.open = NextStep(a, "spell")
-					Changed()
-				end }
-			end
-		end
-		if #list > 0 then Pills(list, 16, 154) else Note("None as recipes: type its name above.", 16, 154) end
+		Note(status, 16, y + 4)
 		return
 	end
-	local filter = (ui.spellFilter or ""):lower()
+
+	-- Your spellbook, below.
 	local book = {}
 	for _, sp in ipairs(Spellbook()) do
 		if filter == "" or sp.name:lower():find(filter, 1, true) then book[#book + 1] = sp end
 	end
+	Label("YOUR SPELLBOOK", 16, y)
+	y = y + 22
 	local cols, cw = 4, (MID_W - 32 - 3 * 8) / 4
-	local per = cols * 6
-	ui.scroll = math.max(0, math.min(ui.scroll or 0, math.ceil(#book / cols) - 6))
+	local rowsFit = math.max(1, math.floor(((ui.drawerH or 400) - y - 10) / 46))
+	local per = cols * rowsFit
+	ui.scroll = math.max(0, math.min(ui.scroll or 0, math.ceil(#book / cols) - rowsFit))
 	for i = 1, math.min(per, #book - (ui.scroll or 0) * cols) do
 		local sp = book[(ui.scroll or 0) * cols + i]
 		local c = Take(drawer.spells, frame.drawer)
 		c:SetWidth(cw)
 		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16 + ((i - 1) % cols) * (cw + 8), -(88 + math.floor((i - 1) / cols) * 46))
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16 + ((i - 1) % cols) * (cw + 8), -(y + math.floor((i - 1) / cols) * 46))
 		c.socket.icon:SetTexture(sp.icon or 134400)
 		c.name:SetText(sp.name)
+		c.name:SetWidth(cw - 46)
 		local on = D.SpellLabel(a) == sp.name
 		c.border:SetColor(on and 0.79 or 0.17, on and 0.63 or 0.14, on and 0.35 or 0.1)
 		c:SetScript("OnClick", function()
@@ -1103,8 +1203,12 @@ local function DrawSpell(a)
 			Changed()
 		end)
 	end
-	if #book == 0 then Note("Nothing in your spellbook by that name. Press Enter to use it anyway (a name or a spell ID).", 16, 92) end
-	if #book > per then Note(("Scroll for more (%d spells)."):format(#book), 16, 88 + 6 * 46 + 2) end
+	if #book == 0 then Note("Nothing in your spellbook by that name. Press Enter to use it anyway (a name or a spell ID).", 16, y + 4) end
+	if #book > per then
+		local n = Note(("%d more: scroll"):format(#book - per), MID_W - 130, y - 22, 114)
+		n:SetJustifyH("RIGHT")
+		n:SetHeight(18)
+	end
 end
 
 local function DrawSecs(a)
@@ -1254,6 +1358,7 @@ local function DrawShow(a)
 			c.name:SetPoint("RIGHT", -4, 0)
 			c.name:SetHeight(18)
 			c.name:SetWidth(cw - 10)
+			if c.name.SetWordWrap then c.name:SetWordWrap(false) end
 			c.name:SetText(it.name)
 			c.desc:ClearAllPoints()
 			c.desc:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, 0)
@@ -1282,11 +1387,16 @@ local function DrawShow(a)
 		n:SetHeight(18)
 	end
 
-	-- The settings row: colour, then the chosen globe look's globe, else the words it shows.
+	-- The settings row: colour (when an effect takes it), then the chosen globe look's globe,
+	-- else the words (when an effect says any).
 	local y = drawerH - 50
-	Label("COLOUR", 16, y + 8)
-	local sx = 90
-	for _, key in ipairs(D.COLOR_ORDER) do
+	local sx = 16
+	local colorful = Reach(a, TAKES_COLOR) ~= nil
+	if colorful then
+		Label("COLOUR", 16, y + 8)
+		sx = 90
+	end
+	for _, key in ipairs(colorful and D.COLOR_ORDER or {}) do
 		local col = D.COLORS[key]
 		local c = Take(drawer.pills, frame.drawer)
 		DressChip(c, " ", nil, a.show.color == key and "on" or "pill", 26)
@@ -1298,7 +1408,7 @@ local function DrawShow(a)
 		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", sx, -(y + 2))
 		sx = sx + 31
 	end
-	sx = sx + 14
+	if colorful then sx = sx + 14 end
 	local e = ui.effect and a.show.effects[ui.effect]
 	if e and e.kind == "globe" then
 		Label("ON THE", sx, y + 8)
@@ -1306,7 +1416,7 @@ local function DrawShow(a)
 			{ label = "health globe", on = e.globe == "health", click = function() e.globe = "health" Changed() end },
 			{ label = "resource globe", on = e.globe ~= "health", click = function() e.globe = "power" Changed() end },
 		}, sx + 64, y)
-	else
+	elseif Reach(a, TAKES_WORDS) then
 		Label("WORDS", sx, y + 8)
 		local w = drawer.words
 		w:ClearAllPoints()
@@ -1314,6 +1424,7 @@ local function DrawShow(a)
 		w:SetWidth(MID_W - 16 - (sx + 62))
 		if not w:HasFocus() then w:SetText(a.show.text or "") end
 		w:Show()
+		drawer.usedWords = true
 		Tip(w, "Words", "What the socket, shout and bar say. Blank: the spell's name. Enter saves.")
 	end
 end
@@ -1326,21 +1437,24 @@ function F.RenderDrawer()
 	Reset(drawer.cards)
 	Reset(drawer.triggers)
 	Reset(drawer.spells)
-	drawer.search:Hide()
-	drawer.words:Hide()
+	-- The text boxes stay up across redraws (hiding one drops its focus mid-word); a drawer
+	-- that doesn't use one hides it after.
+	drawer.usedSearch, drawer.usedWords = false, false
 	local a = Current()
 	if not a then
 		DrawerTitle("")
-		return
+	else
+		local open = ui.open
+		if a.trigger.kind == "" then open = "when" end
+		if open == "when" then DrawWhen(a)
+		elseif open == "spell" then DrawSpell(a)
+		elseif open == "secs" then DrawSecs(a)
+		elseif open == "only" then DrawOnly(a)
+		elseif open == "sound" then DrawSound(a)
+		else DrawShow(a) end
 	end
-	local open = ui.open
-	if a.trigger.kind == "" then open = "when" end
-	if open == "when" then DrawWhen(a)
-	elseif open == "spell" then DrawSpell(a)
-	elseif open == "secs" then DrawSecs(a)
-	elseif open == "only" then DrawOnly(a)
-	elseif open == "sound" then DrawSound(a)
-	else DrawShow(a) end
+	if not drawer.usedSearch then drawer.search:ClearFocus() drawer.search:Hide() end
+	if not drawer.usedWords then drawer.words:ClearFocus() drawer.words:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -1513,7 +1627,9 @@ local function StageUpdate(now)
 			sock.badge:SetShown(stanceIcon and Opt().stanceHint and true or false)
 			if stanceIcon then sock.badge.icon:SetTexture(stanceIcon) end
 			sock:Show()
-			if ns.ProcGlow.Light then ns.ProcGlow.Light(sock) end
+			local c = ns.AlertFX.Color(a)
+			if ns.ProcGlow.Light then ns.ProcGlow.Light(sock, c) end
+			sock.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
 		else
 			sock:Hide()
 		end

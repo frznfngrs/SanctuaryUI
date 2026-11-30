@@ -15,6 +15,9 @@
 	<Binding name="SANCTUARYUIMINING" category="ADDONS">
 		SanctuaryUI.Mining.Toggle()
 	</Binding>
+	<Binding name="SANCTUARYUIFORGE" category="ADDONS">
+		SanctuaryUI.Forge.Toggle()
+	</Binding>
 	<Binding name="CLICK SanctuaryUIFishingCast:LeftButton" category="ADDONS"/>
 	<Binding name="SANCTUARYUIFISHOUTFIT" category="ADDONS">
 		SanctuaryUI.Fishing.ToggleOutfit()

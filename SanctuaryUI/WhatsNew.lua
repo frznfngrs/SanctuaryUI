@@ -15,6 +15,18 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.1", date = "29 November 2026",
+		notes = {
+			{ "Suggestions in the Forge",
+				"Picking a skill or a buff now offers your class's procs, reactive skills, debuffs and cooldowns first, with their usual length filled in. Kept current every week.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "The Forge, easier to find",
+				"A hammers plate in the console menu's flyout, the minimap button's middle-click, or a key of your own (Key Bindings > AddOns)." },
+			{ "Small fixes",
+				"Typing in the Forge no longer drops out after a letter, colour tints the socket's glow too, and an x clears a chosen effect, condition or sound." },
+		},
+	},
+	{
 		version = "0.39.0", date = "29 November 2026",
 		notes = {
 			{ "The Forge: skill alerts",

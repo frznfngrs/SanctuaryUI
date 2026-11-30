@@ -1483,6 +1483,7 @@ local function AlertArgs()
 			end,
 		}, HALF),
 		enabled = Toggle(3, "Enabled", "Turns every alert off or on.", "alerts", "enabled"),
+		flyout = Width(Toggle(3.5, "Hammers in the console menu's flyout", "A hammers plate among the Spellbook & Panels flyout's buttons opens the Forge. The minimap button's middle-click does too. Takes effect after a /reload.", "alerts", "flyout"), 0.666),
 		look = Card(4, "Every alert", {
 			size = Range(1, "Socket size", "The alert socket's width in pixels.", "alerts", "size", 36, 128, 1),
 			names = Third(Toggle(2, "Names", "Each alert's words under its socket.", "alerts", "names")),

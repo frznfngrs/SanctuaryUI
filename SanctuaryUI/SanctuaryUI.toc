@@ -47,6 +47,7 @@ Stance.lua
 Totem.lua
 Trinket.lua
 SwingTimer.lua
+AlertSpells.lua
 AlertData.lua
 AlertFX.lua
 Alerts.lua

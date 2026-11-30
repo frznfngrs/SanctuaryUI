@@ -297,6 +297,59 @@ function D.EffectAllowed(a, kind)
 end
 
 ---------------------------------------------------------------------------
+-- The spell lists (AlertSpells.lua, generated from WhatsTraining's Forever class files plus a
+-- curated set of moments worth an alert; refreshed weekly). Checked against this client: an ID
+-- it lacks, or names differently, is dropped and the entry goes by its name.
+
+local suggestCache, rankCache = {}, {}
+
+-- A class's suggestions for one kind of alert: { name, id (nil if this client lacks it), icon,
+-- note, secs, outcomes, yours, stance, targetBound }.
+function D.Suggestions(class, kind)
+	local key = (class or "") .. ":" .. (kind or "")
+	if suggestCache[key] then return suggestCache[key] end
+	local list = {}
+	local data = ns.AlertSpells and ns.AlertSpells[class]
+	for _, s in ipairs(data and data.suggest or {}) do
+		if s.kind == kind then
+			local clientName = SpellName(s.id)
+			local ok = clientName ~= nil and clientName == s.name
+			local fn = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+			local okIcon, icon = pcall(fn, ok and s.id or s.name)
+			list[#list + 1] = {
+				name = s.name, id = ok and s.id or nil, icon = okIcon and Plain(icon) and icon or nil, note = s.note,
+				secs = s.secs, outcomes = s.outcomes, yours = s.yours, stance = s.stance, targetBound = s.targetBound,
+			}
+		end
+	end
+	suggestCache[key] = list
+	return list
+end
+
+-- Every rank's ID of a class spell by its name (lower case), from the trainable lists and the
+-- suggestions, named by this client. nil when the name isn't one of the class's.
+function D.RankIDs(class, name)
+	if not class or not name then return nil end
+	local map = rankCache[class]
+	if not map then
+		map = {}
+		local data = ns.AlertSpells and ns.AlertSpells[class]
+		local function Put(id)
+			local n = SpellName(id)
+			if n then
+				local k = n:lower()
+				map[k] = map[k] or {}
+				map[k][#map[k] + 1] = id
+			end
+		end
+		for _, id in ipairs(data and data.ids or {}) do Put(id) end
+		for _, s in ipairs(data and data.suggest or {}) do Put(s.id) end
+		rankCache[class] = map
+	end
+	return map[name:lower()]
+end
+
+---------------------------------------------------------------------------
 -- Cleaning untrusted alerts (imports, profiles from elsewhere).
 
 local function Str(v, max)

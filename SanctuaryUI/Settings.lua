@@ -527,6 +527,7 @@ ns.DEFAULTS = {
 			list = {}, -- AlertData.lua describes an alert; each has a class (nil = any)
 			seeded = {}, -- class -> true once its starting templates were added
 			quietOnBar = true, -- not while a socket you can see is already lit for the skill
+			flyout = true, -- the Forge's hammers plate in the console menu's flyout (needs a /reload)
 			stanceHint = true, -- the stance to switch to, on the corner
 			size = 64,
 			names = true,

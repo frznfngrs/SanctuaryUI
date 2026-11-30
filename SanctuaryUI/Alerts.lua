@@ -403,7 +403,14 @@ local function Show(f, rt, a, from, untilT)
 		f.fading = nil
 		f:SetAlpha(1)
 		f:Show()
-		if ns.ProcGlow.Light then ns.ProcGlow.Light(f) end
+		f.color = nil
+	end
+	-- The alert's colour: its glow, and its name under it.
+	local c = ns.AlertFX.Color(a)
+	if f.color ~= a.show.color then
+		f.color = a.show.color
+		if ns.ProcGlow.Light then ns.ProcGlow.Light(f, c) end
+		f.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
 	end
 end
 
@@ -574,6 +581,12 @@ local function StyleBuffButton(button, a)
 	local c = ns.AlertFX.Color(a)
 	local socket = HasEffect(a, "socket")
 	parts.icon:SetAlpha(socket and 1 or 0)
+	for i, tex in ipairs(parts.glow) do
+		-- halo, rim and ring in the colour; the sparks (the rest) a paler one.
+		local k = i > 3 and 0.4 or 0
+		tex:SetVertexColor(k + c[1] * (1 - k), k + c[2] * (1 - k), k + c[3] * (1 - k))
+	end
+	parts.label:SetTextColor(0.55 + c[1] * 0.45, 0.55 + c[2] * 0.45, 0.55 + c[3] * 0.45)
 	parts.socket:SetShown(socket)
 	parts.cooldown:SetShown(socket)
 	parts.count:SetShown(socket)
@@ -704,10 +717,27 @@ local function DressBuffButton(button, a, size)
 end
 
 local function BuffIDs(a)
-	if not ns.SpellIDs then return {} end
-	local ids = ns.SpellIDs.Resolve(a.spell)
+	local ids = {}
+	-- A class spell's ranks come straight from the lists (AlertSpells.lua); anything else is
+	-- looked up by name (StatueEyes.lua's walk over the client's spell IDs, a few seconds once).
+	local rest = {}
+	for token in tostring(a.spell or ""):gmatch("[^,;]+") do
+		token = token:gsub("^%s+", ""):gsub("%s+$", "")
+		local known = not tonumber(token) and D.RankIDs(myClass, token)
+		if known then
+			for _, id in ipairs(known) do ids[id] = true end
+		elseif token ~= "" then
+			rest[#rest + 1] = token
+		end
+	end
+	local looking, unknown = 0, 0
+	if #rest > 0 and ns.SpellIDs then
+		local found
+		found, looking, unknown = ns.SpellIDs.Resolve(table.concat(rest, ","))
+		for id in pairs(found) do ids[id] = true end
+	end
 	if a.spellID then ids[a.spellID] = true end
-	return ids
+	return ids, looking, unknown
 end
 
 local function LayoutBox()
@@ -1066,8 +1096,8 @@ end
 -- How a buff alert's names are getting on: IDs found, names still being looked up, names
 -- that matched nothing.
 function ns.Alerts.BuffLookup(a)
-	if not ns.SpellIDs then return 0, 0, 0 end
-	local ids, looking, unknown = ns.SpellIDs.Resolve(a.spell)
+	if not D then return 0, 0, 0 end
+	local ids, looking, unknown = BuffIDs(a)
 	local n = 0
 	for _ in pairs(ids) do n = n + 1 end
 	return n, looking, unknown

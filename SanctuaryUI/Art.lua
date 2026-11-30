@@ -220,12 +220,14 @@ end
 -- columns, rows normal / hover / pressed).
 ns.Art.FLYOUT_CELLS = {
 	spellbook = 0, professions = 1, collections = 2, achievements = 3, groupfinder = 4, pvp = 5,
-	legacy = 6, currency = 7, reputation = 8, fishing = 9, cooking = 10, mining = 11,
+	legacy = 6, currency = 7, reputation = 8, fishing = 9, cooking = 10, mining = 11, forge = 12,
 }
+ns.Art.FLYOUT_W = 1024 -- the sheet's width (512 until the Forge's plate made 13)
 function ns.Art.FlyoutTexCoord(name, state)
 	local i = ns.Art.FLYOUT_CELLS[name] or 0
 	local row = ns.Art.MENU_STATES[state or "normal"] or 0
-	return i * 40 / 512, (i + 1) * 40 / 512, row * 66 / 256, (row + 1) * 66 / 256
+	local w = ns.Art.FLYOUT_W
+	return i * 40 / w, (i + 1) * 40 / w, row * 66 / 256, (row + 1) * 66 / 256
 end
 
 -- unit-frames.png (1024x256): D3 enemy health frames and party frames. x, y, w, h in the atlas;

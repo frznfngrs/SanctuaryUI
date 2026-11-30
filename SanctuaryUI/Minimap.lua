@@ -18,6 +18,8 @@ local function OnClick(_, button)
 			return
 		end
 		ns.SetLocked(not ns.DB().locked)
+	elseif button == "MiddleButton" and ns.Forge and ns.Forge.Toggle then
+		ns.Forge.Toggle()
 	elseif ns.Options and ns.Options.Open then
 		ns.Options.Open()
 	end
@@ -27,6 +29,7 @@ local function OnTooltipShow(tip)
 	tip:AddLine("SanctuaryUI", 0.85, 0.72, 0.42)
 	tip:AddLine(("|cffffffffLeft-click|r options"), 0.8, 0.8, 0.8)
 	tip:AddLine(("|cffffffffRight-click|r %s frames"):format(ns.DB().locked and "unlock" or "lock"), 0.8, 0.8, 0.8)
+	tip:AddLine("|cffffffffMiddle-click|r the Forge (skill alerts)", 0.8, 0.8, 0.8)
 	tip:AddLine("|cffffffffDrag|r to move", 0.8, 0.8, 0.8)
 end
 

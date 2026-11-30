@@ -108,7 +108,7 @@ C_XMLUtil = { GetTemplateInfo = function() return nil end }
 lua.execute("strmatch, strsub, strbyte, strchar, strfind, strlen, strrep, strformat = string.match, string.sub, string.byte, string.char, string.find, string.len, string.rep, string.format tremove, tconcat, floor = table.remove, table.concat, math.floor")
 for lib in ("LibStub/LibStub.lua", "AceSerializer-3.0/AceSerializer-3.0.lua", "LibDeflate/LibDeflate.lua"):
     lua.execute(f'dofile("{SRC}/libs/{lib}")')
-for f in ("AlertData", "AlertFX", "Alerts", "Forge"):
+for f in ("AlertSpells", "AlertData", "AlertFX", "Alerts", "Forge"):
     load(f"{SRC}/{f}.lua")
 lua.execute(r'''
 local ns = SanctuaryUI
@@ -163,7 +163,7 @@ shot("forge-only.png", 'FORGE.ui.open = "only"')
 shot("forge-sound.png", 'FORGE.ui.open = "sound"')
 lua.execute("SanctuaryUI.Forge.New()")
 shot("forge-new.png")
-shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "reaction" a.trigger.outcomes = { ["player:BLOCK"] = true }')
+shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cast" a.trigger.outcomes = { ["player:BLOCK"] = true }')
 shot("forge-export.png", after='SanctuaryUI.Forge.ShowShare("export")')
 e, p = lua.eval("ERRORS"), lua.eval("PRINTED")
 errs = [e[i] for i in range(1, len(e) + 1)]
@@ -203,10 +203,23 @@ CLICK("Something happens in the fight")
 CHECK(a.trigger.kind == "reaction" and a.trigger.outcomes["target:DODGE"], "picking the moment fills it in (your target dodges)")
 CHECK(FORGE.ui.open == "spell", "and walks on to the spell")
 CLICK("Revenge", "drawer")
-CHECK(a.spell == "Revenge" and a.name == "Revenge", "a click in the spellbook names it")
-CHECK(FORGE.ui.open == "secs", "and walks on to how long")
+CHECK(a.spell == "Revenge" and a.name == "Revenge", "a suggestion names it")
+CHECK(a.trigger.outcomes["player:BLOCK"] and a.trigger.outcomes["player:PARRY"] and not a.trigger.outcomes["target:DODGE"] and a.trigger.stance == 71,
+	"and fills in its outcomes and stance (block, dodge or parry; Defensive Stance)")
+CHECK(FORGE.ui.open == "show", "its length known, it skips straight to the effects")
+CLICK("5 seconds")
 CLICK("8 seconds")
-CHECK(a.trigger.seconds == 8 and FORGE.ui.open == "show", "8 seconds, then the effects")
+CHECK(a.trigger.seconds == 8 and FORGE.ui.open == "show", "the length can still be changed: 8 seconds")
+-- The x on a word takes it away.
+local function CLEAR(label)
+	for _, w in ipairs(ALL) do
+		if w.kind == "FontString" and w.text == label and visible(w) then
+			local chip = w.parent
+			if chip.clear and chip.clear.shown then chip.clear.scripts.OnClick(chip.clear) return true end
+		end
+	end
+	error("no x on " .. label)
+end
 CLICK("ON YOUR SCREEN", "drawer")
 CLICK("Shout", "drawer")
 CLICK("Edge glow", "drawer")
@@ -225,8 +238,14 @@ CHECK(a.only.combat == "combat" and a.only.place == "instance", "conditions")
 CLICK("None")
 CLICK("> War horn")
 CHECK(a.show.sound == "horn", "a sound")
-CLICK("your own attacks only")
-CHECK(a.trigger.yours == false, "the own-attacks word toggles")
+CLEAR("War horn")
+CHECK(a.show.sound == "none", "its x takes it off again")
+CLEAR("in combat")
+CHECK(a.only.combat == "any" and a.only.place == "instance", "a condition's x clears just that one")
+local before = #a.show.effects
+CLEAR("Shout")
+CHECK(#a.show.effects == before - 1 and a.show.effects[1].kind == "edge", "an effect's x removes it")
+CHECK(not pcall(CLICK, "your own attacks only"), "no own-attacks word when only your own outcomes count (Revenge)")
 -- A recipe, one click (the left column's).
 local n = #list
 FORGE.ui.open = "when"
@@ -241,7 +260,7 @@ F.Open()
 CLICK("A buff lands on you")
 local kinds = {}
 for _, e in ipairs(r.show.effects) do kinds[#kinds + 1] = e.kind end
-CHECK(r.trigger.kind == "buff" and table.concat(kinds, ",") == "shout,edge", "turning it into a buff alert keeps only what the game can run: " .. table.concat(kinds, ","))
+CHECK(r.trigger.kind == "buff" and table.concat(kinds, ",") == "edge", "turning it into a buff alert keeps only what the game can run: " .. table.concat(kinds, ","))
 -- Round trip through the share panel.
 F.ShowShare("export")
 local text = D and nil

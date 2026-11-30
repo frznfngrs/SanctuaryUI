@@ -279,9 +279,32 @@ function ns.ProcGlow.Force(name, who, on)
 	dirty = true
 end
 
+-- The light in another colour (an alert's), or back to the bar's ice blue (color nil).
+local function Recolor(fx, color)
+	local rim, glow, spark, flash = RIM_COLOR, GLOW_COLOR, SPARK_COLOR, FLASH_COLOR
+	if color then
+		rim = color
+		glow = { color[1] * 0.75, color[2] * 0.75, color[3] * 0.75 }
+		spark = { 0.6 + color[1] * 0.4, 0.6 + color[2] * 0.4, 0.6 + color[3] * 0.4 }
+		flash = spark
+	end
+	if fx.rim then Tint(fx.rim, rim) end
+	if fx.halo then Tint(fx.halo, glow) end
+	fx.wave:SetVertexColor(glow[1], glow[2], glow[3])
+	fx.flash:SetVertexColor(flash[1], flash[2], flash[3])
+	for _, mote in ipairs(fx.sparks) do mote:SetVertexColor(spark[1], spark[2], spark[3]) end
+end
+
 -- The same look on a socket of someone else's (Alerts.lua): a frame with .icon, lit until it
--- calls Fade or Douse. It is animated here with the bar's own.
-ns.ProcGlow.Light = function(frame) Light(frame, GetTime()) end
+-- calls Fade or Douse, in color ({ r, g, b }; nil: ice blue). Animated here with the bar's own.
+ns.ProcGlow.Light = function(frame, color)
+	Light(frame, GetTime())
+	local fx = frame.sanctuaryProc
+	if fx and fx.color ~= color then
+		fx.color = color
+		Recolor(fx, color)
+	end
+end
 ns.ProcGlow.Fade = function(frame) Fade(frame, GetTime()) end
 ns.ProcGlow.Douse = Douse
 

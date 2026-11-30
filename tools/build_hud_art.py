@@ -46,7 +46,7 @@ noted next to each file.
   aura-wisps-a/b.png 256x256 globe aura flame licks off the rim, two phases crossfaded
   aura-ring.png  512x512   globe aura shockwave ring on the rim, hollow, swelled for the flashes
   (animated_liquid and globe_aura need numpy and scipy; `build_hud_art.py globe_aura` runs one step)
-  menu-flyout.png 512x256  the menu flyout's buttons: menu plates with gold icons, 6 columns of 40x66, rows normal/hover/pressed
+  menu-flyout.png 1024x256 the menu flyout's buttons: menu plates with gold icons, 6 columns of 40x66, rows normal/hover/pressed
   unit-fill(-white).png 512x16  the red health fill and its neutral copy (StatusBar textures)
   cast-fill.png  512x16    D3's orange progress fill (2DUIControls), the target cast bar
   cast-fill-white.png 512x16  the same fill in grey with a white core, tinted per swing timer bar
@@ -821,7 +821,7 @@ def tab_icon(icon: int, hull: bool = False) -> Image.Image:
 # The flyout's buttons (Lua: ns.Art.FLYOUT_CELLS): the same menu plates with gold icons.
 # Panels a client lacks are left out in Lua; their cells stay in the atlas.
 FLYOUT_ICONS = ["spellbook", "professions", "collections", "achievements", "groupfinder", "pvp",
-                "legacy", "currency", "reputation", "fishing", "cooking", "mining"]
+                "legacy", "currency", "reputation", "fishing", "cooking", "mining", "forge"]
 
 
 def journal_fish() -> Image.Image:
@@ -842,6 +842,12 @@ def rockbottom_pick() -> Image.Image:
     return build_journal_art.pick_icon(26)
 
 
+def forge_hammers() -> Image.Image:
+    """The Forge's crossed hammers, in the menu icons' embossed gold."""
+    import build_forge_art
+    return build_forge_art.hammers_icon(26)
+
+
 def menu_flyout() -> None:
     sheet = load("2DUIBottomBar")
     icons = {
@@ -857,8 +863,10 @@ def menu_flyout() -> None:
         "fishing": journal_fish(),  # the angler's journal (FishingJournal.lua)
         "cooking": cookbook_pot(),  # the Cookbook (Cookbook.lua)
         "mining": rockbottom_pick(),  # Rock Bottom (Mining.lua)
+        "forge": forge_hammers(),  # the Forge (Forge.lua)
     }
-    atlas = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
+    # 1024 wide since the Forge's plate made 13 (ns.Art.FLYOUT_W).
+    atlas = Image.new("RGBA", (1024, 256), (0, 0, 0, 0))
     for i, key in enumerate(FLYOUT_ICONS):
         for row, cx in enumerate(MENU_CELLS[0][1:]):
             plate = sheet.crop((cx - CELL_W // 2, 58, cx + CELL_W // 2, 58 + CELL_H))
