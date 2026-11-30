@@ -8,7 +8,10 @@ Per class:
   suggest  curated below (CURATED): the moments worth an alert, by kind, with what the Forge
            fills in for you (a debuff's usual length, a reaction's outcomes and stance). Lengths
            are the top rank's. An ID the client doesn't have, or one it names differently, is
-           dropped at runtime and the entry falls back to its name.
+           dropped at runtime and the entry falls back to its name. Forever reworked the talent
+           trees, so at runtime an entry shows only if it is one of the class's trainable spells
+           or a talent the client lists (`from`: the talent that grants a proc of another name);
+           ID 0 means "by name only".
 
 Run: python3 tools/build_alert_spells.py <WhatsTraining dir>   (default: the Forever install's)
 The weekly routine (tools/alert-spells-sources.md) runs it against a fresh clone.
@@ -30,7 +33,7 @@ CLASSES = ["Warrior", "Rogue", "Hunter", "Mage", "Warlock", "Priest", "Shaman", 
 R = lambda name, id, note, **kw: dict(kind="reaction", name=name, id=id, note=note, secs=5, **kw)
 U = lambda name, id, note: dict(kind="usable", name=name, id=id, note=note)
 C = lambda name, id, secs, note, **kw: dict(kind="cast", name=name, id=id, secs=secs, note=note, **kw)
-B = lambda name, id, note: dict(kind="buff", name=name, id=id, note=note)
+B = lambda name, id, note, frm=None: dict(kind="buff", name=name, id=id, note=note, **({"from": frm} if frm else {}))
 
 CURATED = {
     "WARRIOR": [
@@ -74,7 +77,7 @@ CURATED = {
         C("Evasion", 5277, 15, "while it runs"),
         C("Sprint", 2983, 15, "while it runs"),
         B("Slice and Dice", 5171, "while it's on you"),
-        B("Remorseless", 14143, "after a kill"),
+        B("Remorseless", 14143, "after a kill", "Remorseless Attacks"),
         B("Cold Blood", 14177, "your next crit"),
     ],
     "HUNTER": [
@@ -90,7 +93,7 @@ CURATED = {
         C("Rapid Fire", 3045, 15, "while it runs"),
         C("Bestial Wrath", 19574, 18, "your pet enraged"),
         C("Deterrence", 19263, 10, "while it runs"),
-        B("Quick Shots", 6150, "faster shots"),
+        B("Quick Shots", 6150, "faster shots", "Improved Aspect of the Hawk"),
     ],
     "MAGE": [
         C("Polymorph", 118, 50, "sheeped", targetBound=True),
@@ -100,7 +103,7 @@ CURATED = {
         C("Ice Block", 11958, 10, "while it runs"),
         C("Evocation", 12051, 8, "channel"),
         C("Arcane Power", 12042, 15, "while it runs"),
-        B("Clearcasting", 12536, "a free spell"),
+        B("Clearcasting", 12536, "a free spell", "Arcane Concentration"),
         B("Presence of Mind", 12043, "an instant cast"),
         B("Combustion", 11129, "fire crits"),
     ],
@@ -117,7 +120,7 @@ CURATED = {
         C("Banish", 710, 30, "banished", targetBound=True),
         C("Howl of Terror", 5484, 15, "they flee"),
         C("Death Coil", 6789, 3, "horrified", targetBound=True),
-        B("Shadow Trance", 17941, "an instant Shadow Bolt"),
+        B("Shadow Trance", 17941, "an instant Shadow Bolt", "Nightfall"),
     ],
     "PRIEST": [
         C("Shadow Word: Pain", 589, 18, "the DoT", targetBound=True),
@@ -136,11 +139,12 @@ CURATED = {
         C("Flame Shock", 8050, 12, "the burn", targetBound=True),
         C("Frost Shock", 8056, 8, "slowed", targetBound=True),
         C("Stormstrike", 17364, 12, "nature damage up", targetBound=True),
-        B("Clearcasting", 16246, "cheaper spells"),
+        B("Clearcasting", 16246, "cheaper spells", "Elemental Focus"),
         B("Elemental Mastery", 16166, "your next spell crits"),
         B("Nature's Swiftness", 16188, "an instant cast"),
         B("Flurry", 16257, "faster swings after a crit"),
         B("Lightning Shield", 324, "while it's up"),
+        B("Maelstrom Weapon", 53817, "stacks toward an instant spell"),
     ],
     "PALADIN": [
         U("Hammer of Wrath", 24275, "your target is low"),
@@ -172,7 +176,7 @@ CURATED = {
         C("Dash", 1850, 15, "while it runs"),
         C("Tiger's Fury", 5217, 6, "while it runs"),
         C("Frenzied Regeneration", 22842, 10, "rage to health"),
-        B("Clearcasting", 16870, "a free spell"),
+        B("Clearcasting", 16870, "a free spell", "Omen of Clarity"),
         B("Nature's Grace", 16886, "a faster next cast"),
         B("Nature's Swiftness", 17116, "an instant cast"),
     ],
@@ -198,7 +202,7 @@ def lua(v, indent=""):
     if isinstance(v, list):
         return "{ " + ", ".join(lua(x) for x in v) + " }"
     if isinstance(v, dict):
-        order = ["kind", "name", "id", "secs", "note", "outcomes", "yours", "stance", "targetBound"]
+        order = ["kind", "name", "id", "secs", "note", "from", "outcomes", "yours", "stance", "targetBound"]
         keys = [k for k in order if k in v] + [k for k in v if k not in order]
         return "{ " + ", ".join(f"{k} = {lua(v[k])}" for k in keys) + " }"
     raise TypeError(v)

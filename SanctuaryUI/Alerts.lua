@@ -838,6 +838,7 @@ local function EffectsOn(a, rt, from, untilT)
 	local info = { color = ns.AlertFX.Color(a), label = rt.label or a.name, from = from, untilT = untilT }
 	for i, e in ipairs(a.show.effects) do
 		if ns.AlertFX.KINDS[e.kind] then
+			info.style = e.style
 			screen:Start(a.id, e.kind, info)
 		elseif e.kind == "globe" and ns.GlobeAura and ns.GlobeAura.SetExternal then
 			local g = GlobeEffect(a, rt, i, e)
@@ -1044,12 +1045,194 @@ end
 
 function ns.Alerts.UpdateMovers(unlocked)
 	if not holder then return end
-	local show = unlocked and Opt().enabled and true or false
+	holder.globalUnlocked = unlocked
+	local show = (unlocked or holder.placing) and Opt().enabled and true or false
 	if (holder.unlocked or false) ~= show then
 		holder.unlocked = show
 		ApplyBuffs()
 	end
 	ns.Alerts.mover:SetShown(show)
+end
+
+-- The Forge's "Move it": only this box's mover (not every frame's), the alerts previewing in
+-- it, until it is right-clicked; then the Forge opens again.
+function ns.Alerts.PlaceStart()
+	if not holder then return end
+	if InCombatLockdown() then
+		ns.Print("frames can't be moved in combat")
+		return false
+	end
+	holder.placing, holder.reopen = true, true
+	ns.Alerts.UpdateMovers(holder.globalUnlocked)
+	holder.done:Show()
+	ns.Print("drag the Skill alerts box where you want the sockets, then click Done (or press Escape)")
+	return true
+end
+
+-- Ends placing, however it's asked for: Done, Escape, right-click, combat, the Forge opening.
+-- quiet: don't open the Forge again (it is opening already, or combat started).
+function ns.Alerts.PlaceDone(quiet)
+	if not holder or not holder.placing then return end
+	holder.placing = nil
+	holder.done:Hide()
+	ns.Alerts.UpdateMovers(holder.globalUnlocked)
+	local reopen = holder.reopen
+	holder.reopen = nil
+	if reopen and not quiet and ns.Forge and ns.Forge.Open then ns.Forge.Open() end
+end
+
+function ns.Alerts.Placing()
+	return holder ~= nil and holder.placing == true
+end
+
+-- A dark red plate with a gilt edge and a title-font label: Done and the fit screen's buttons.
+local function PlateButton(name, parent, w, label)
+	local b = CreateFrame("Button", name, parent)
+	b:SetFrameStrata("DIALOG")
+	b:SetSize(w, 30)
+	local bg = b:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.32, 0.07, 0.05, 0.95)
+	local edge = b:CreateTexture(nil, "BORDER")
+	edge:SetPoint("TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	edge:SetColorTexture(0.6, 0.46, 0.22, 1)
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 0.7, 0.35, 0.18)
+	hl:SetBlendMode("ADD")
+	b.text = b:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(b.text, "title", 14, "")
+	b.text:SetPoint("CENTER")
+	b.text:SetTextColor(0.94, 0.84, 0.6)
+	b.text:SetText(label)
+	return b
+end
+
+-- The Forge's "Fit to me": a sigil where ground effects believe your feet are. Drag it onto
+-- your feet, wheel over it to size it, then Done. Only the ring takes the mouse: the wheel
+-- elsewhere still zooms, so you can watch it follow. Saved as Settings alerts.ground, measured
+-- at this distance (AlertFX.lua Ground turns it into any distance).
+local FIT_ID = "fit"
+local GROUND_DEFAULT = { feet = 1.95, scale = 1 }
+local fit
+
+local function Ground()
+	local opt = Opt()
+	if type(opt.ground) ~= "table" then opt.ground = {} end
+	local g = opt.ground
+	g.feet = tonumber(g.feet) or GROUND_DEFAULT.feet
+	g.scale = tonumber(g.scale) or GROUND_DEFAULT.scale
+	return g
+end
+
+local function Distance()
+	return ns.AlertFX.CameraDistance() or ns.AlertFX.REF_DISTANCE
+end
+
+local function FitSize(by)
+	local g = Ground()
+	g.scale = math.max(0.3, math.min(3, g.scale * by))
+end
+
+local function BuildFit()
+	fit = CreateFrame("Frame", "SanctuaryUIAlertsFit", UIParent)
+	fit:SetFrameStrata("DIALOG")
+	fit:SetSize(560, 96)
+	fit:SetPoint("TOP", UIParent, "TOP", 0, -120)
+	local bg = fit:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.05, 0.035, 0.025, 0.86)
+	local edge = fit:CreateTexture(nil, "BORDER")
+	edge:SetPoint("TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	edge:SetColorTexture(0.45, 0.33, 0.16, 0.9)
+	bg:SetDrawLayer("BACKGROUND", 1)
+	fit.text = fit:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(fit.text, "body", 14, "")
+	fit.text:SetPoint("TOP", 0, -12)
+	fit.text:SetWidth(530)
+	fit.text:SetTextColor(0.9, 0.82, 0.66)
+	local buttons = {
+		{ "SMALLER", function() FitSize(1 / 1.08) end },
+		{ "BIGGER", function() FitSize(1.08) end },
+		{ "RESET", function()
+			local g = Ground()
+			g.feet, g.scale = GROUND_DEFAULT.feet, GROUND_DEFAULT.scale
+		end },
+		{ "DONE", function() ns.Alerts.FitDone() end },
+	}
+	for i, b in ipairs(buttons) do
+		local button = PlateButton(nil, fit, 116, b[1])
+		button:SetPoint("BOTTOMLEFT", 14 + (i - 1) * 134, 12)
+		button:SetScript("OnClick", b[2])
+	end
+	-- Over the ring: drag it, wheel it. Follows the sigil wherever the camera puts it.
+	local grip = CreateFrame("Frame", nil, fit)
+	grip:SetFrameStrata("DIALOG")
+	grip:EnableMouse(true)
+	grip:EnableMouseWheel(true)
+	grip:SetScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" then return end
+		local _, y = GetCursorPosition()
+		local feet = ns.AlertFX.Ground(screen)
+		if not feet then return end
+		self.drag = { y = y / UIParent:GetEffectiveScale(), feet = feet }
+	end)
+	grip:SetScript("OnMouseUp", function(self) self.drag = nil end)
+	grip:SetScript("OnMouseWheel", function(_, delta) FitSize(delta > 0 and 1.08 or 1 / 1.08) end)
+	fit.grip = grip
+	fit:SetScript("OnUpdate", function()
+		local item = screen.items[FIT_ID .. ":sigil"]
+		local feet = ns.AlertFX.Ground(screen)
+		if grip.drag and feet then
+			local _, y = GetCursorPosition()
+			local to = grip.drag.feet + y / UIParent:GetEffectiveScale() - grip.drag.y
+			Ground().feet = math.max(0.05, -to * Distance() / screen:H())
+		end
+		if item and item.frame and feet then
+			grip:ClearAllPoints()
+			grip:SetAllPoints(item.frame)
+			grip:Show()
+			fit.text:SetText("Drag the ring onto your feet and wheel over it to size it. Zoom in and out to check it follows you, then Done.")
+		else
+			grip:Hide()
+			fit.text:SetText("First person: zoom out a little to see the ring.")
+		end
+	end)
+	fit:SetScript("OnHide", function() ns.Alerts.FitDone() end)
+	fit:Hide()
+	tinsert(UISpecialFrames, "SanctuaryUIAlertsFit")
+end
+
+function ns.Alerts.FitStart()
+	if not holder or not screen then return false end
+	if InCombatLockdown() then
+		ns.Print("fitting waits until combat ends")
+		return false
+	end
+	if not fit then BuildFit() end
+	Ground()
+	fit.fitting, fit.reopen = true, true
+	fit:Show()
+	screen:Start(FIT_ID, "sigil", { color = { 1, 0.78, 0.42 }, style = "runes" })
+	return true
+end
+
+-- quiet: don't open the Forge again (combat started, or it is opening already).
+function ns.Alerts.FitDone(quiet)
+	if not fit or not fit.fitting then return end
+	fit.fitting = nil
+	fit.grip.drag = nil
+	fit:Hide()
+	screen:StopAll(FIT_ID, true)
+	local reopen = fit.reopen
+	fit.reopen = nil
+	if reopen and not quiet and ns.Forge and ns.Forge.Open then ns.Forge.Open() end
+end
+
+function ns.Alerts.Fitting()
+	return fit ~= nil and fit.fitting == true
 end
 
 function ns.Alerts.ResetPosition()
@@ -1127,7 +1310,18 @@ function ns.Alerts.Init()
 	holder:EnableMouse(false)
 	holder:SetSize(64, 64)
 	ns.Alerts.holder = holder
-	ns.Alerts.mover = ns.MakeMover(holder, "Skill alerts", Opt, "Reset its position in /sanctuary > Skill alerts.")
+	ns.Alerts.mover = ns.MakeMover(holder, "Skill alerts", Opt, "Right-click when it's where you want it.")
+	ns.Alerts.mover:HookScript("OnMouseUp", function(_, button)
+		if button == "RightButton" then ns.Alerts.PlaceDone() end
+	end)
+	-- Done, under the box while it's being placed. Escape hides it too (UISpecialFrames).
+	local done = PlateButton("SanctuaryUIAlertsDone", UIParent, 120, "DONE")
+	done:SetPoint("TOP", holder, "BOTTOM", 0, -34)
+	done:SetScript("OnClick", function() ns.Alerts.PlaceDone() end)
+	done:SetScript("OnHide", function() ns.Alerts.PlaceDone() end)
+	done:Hide()
+	holder.done = done
+	tinsert(UISpecialFrames, "SanctuaryUIAlertsDone")
 	screen = ns.AlertFX.NewScreen(UIParent, holder)
 	screen.barGap = LABEL_SPACE + 8
 	local opt = Opt()
@@ -1148,7 +1342,7 @@ function ns.Alerts.Init()
 
 	local events = CreateFrame("Frame")
 	for _, event in ipairs({ "PLAYER_SWING", "COMBAT_TEXT_UPDATE", "PLAYER_TARGET_CHANGED", "PLAYER_DEAD",
-		"SPELLS_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+		"SPELLS_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
 		pcall(events.RegisterEvent, events, event)
 	end
 	pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "player", "target")
@@ -1177,6 +1371,10 @@ function ns.Alerts.Init()
 			end
 		elseif event == "PLAYER_DEAD" then
 			for _, a in ipairs(mine) do Close(a) end
+		elseif event == "PLAYER_REGEN_DISABLED" then
+			-- Frames can't move in combat: placing ends, the previews with it.
+			ns.Alerts.PlaceDone(true)
+			ns.Alerts.FitDone(true)
 		elseif event == "PLAYER_REGEN_ENABLED" then
 			if buffPending then ApplyBuffs() end
 		else

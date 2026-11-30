@@ -535,6 +535,10 @@ ns.DEFAULTS = {
 			moved = false,
 			mx = 0,
 			my = 0,
+			-- where ground effects (sigil, shockwave, pillar, orbit) sit on your screen: your
+			-- feet are feet / camera distance screen heights below the middle, sizes scale / distance
+			-- against 15 yards; "Fit to me" in the Forge measures both (AlertFX.lua Ground)
+			ground = { feet = 1.95, scale = 1 },
 		},
 
 		-- the minimap (Map.lua), what it marks (MapPins.lua) and the overlay map (MapOverlay.lua)

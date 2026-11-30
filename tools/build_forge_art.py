@@ -5,8 +5,9 @@
   (640, 0)    a 128px vignette (alpha rising to the edges), for the screen pulse
   (784, 0)    a 128px edge fade (alpha 1 at the top to 0), turned for each side of the screen
   (920, 0)    a 96x128 figure, "you" on the preview stage
-  (0, 160)    the gallery thumbnails, 128x96 each, 8 to a row (THUMBS, in order)
   (0, 560)    the HUD shrunk to 512x74, the preview stage's floor
+and Art/forge-gallery.png (1024x2048): the gallery's pictures, 256x192 each, 4 to a row
+(THUMBS, in order; tools/build_alert_fx.py adds its own at 27 and 32-35).
 
 Thumbnails are cut from the renders in mockups/ (globe looks, statues), and the screen effects
 are drawn by Chrome from mockups/forge-src (the concept's own pictures of them).
@@ -31,8 +32,7 @@ import build_journal_art as J  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 MOCK = ROOT / "mockups"
 OUT = ROOT / "SanctuaryUI" / "Art"
-TW, TH = 128, 96
-THUMB_Y = 160
+TW, TH = 256, 192 # gallery pictures, in Art/forge-gallery.png: 4 to a row from the top left
 
 # key, source, crop box in the source's pixels. Keys match Forge.lua's gallery. In the heals
 # sheet each label sits above its render; rows are in the sheet's 0.216-scale view.
@@ -121,16 +121,16 @@ def screen_pictures() -> dict[str, Image.Image]:
     exocet = uri(art.parent / "Media" / "exocet.ttf", "font/ttf")
     html = f"""<!doctype html><html><head><style>
 @font-face{{font-family:Exocet;src:url({exocet})}}
-body{{margin:0;background:#000}} .c{{position:absolute;width:144px;height:96px;overflow:hidden;background:#090807;transform:scale(2);transform-origin:0 0}}
+body{{margin:0;background:#000}} .c{{position:absolute;width:144px;height:96px;overflow:hidden;background:#090807;transform:scale(3);transform-origin:0 0}}
 </style></head><body><script>
 const IMG={__import__('json').dumps(imgs)};function img(k){{return IMG['i-'+k]}}
 {body} return s[k];}}
-const keys={keys};keys.forEach((k,i)=>{{const d=document.createElement('div');d.className='c';d.style.left='0px';d.style.top=(i*200)+'px';d.innerHTML=screenPic(k);document.body.appendChild(d)}});
+const keys={keys};keys.forEach((k,i)=>{{const d=document.createElement('div');d.className='c';d.style.left='0px';d.style.top=(i*300)+'px';d.innerHTML=screenPic(k);document.body.appendChild(d)}});
 </script></body></html>"""
     page = tmp / "p.html"
     page.write_text(html)
     shot = tmp / "shot.png"
-    subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=300,1420",
+    subprocess.run([chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--window-size=440,2120",
                     f"--screenshot={shot}", page.as_uri()], capture_output=True, timeout=60)
     if not shot.exists():
         return {}
@@ -138,8 +138,8 @@ const keys={keys};keys.forEach((k,i)=>{{const d=document.createElement('div');d.
     out = {}
     names = ["socket", "shout", "bar", "edge", "vignette", "sigil", "cursor"]
     for i, name in enumerate(names):
-        cell = sheet.crop((0, i * 200, 288, i * 200 + 192)).resize((TW + 16, TH), Image.LANCZOS)
-        out[name] = cell.crop((8, 0, 8 + TW, TH))
+        cell = sheet.crop((0, i * 300, 432, i * 300 + 288)).resize((TW + 32, TH), Image.LANCZOS)
+        out[name] = cell.crop((16, 0, 16 + TW, TH))
     return out
 
 
@@ -310,10 +310,11 @@ def main() -> None:
     atlas.alpha_composite(edge(), (784, 0))
     atlas.alpha_composite(figure(), (920, 0))
     screens = screen_pictures()
-    old = Image.open(OUT / "forge.png").convert("RGBA") if (OUT / "forge.png").exists() else None
+    old = Image.open(OUT / "forge-gallery.png").convert("RGBA") if (OUT / "forge-gallery.png").exists() else None
+    gallery = old.copy() if old is not None else Image.new("RGBA", (1024, 2048), (0, 0, 0, 0))
     for i, entry in enumerate(THUMBS):
         key = entry[0]
-        x, y = (i % 8) * TW, THUMB_Y + (i // 8) * TH
+        x, y = (i % 4) * TW, (i // 4) * TH
         if entry[1]:
             pic = cut(entry[1], entry[2] if len(entry) == 3 else (entry[2], entry[3]))
         elif key in screens:
@@ -322,7 +323,8 @@ def main() -> None:
             pic = old.crop((x, y, x + TW, y + TH))
         else:
             pic = Image.new("RGB", (TW, TH), (9, 8, 7))
-        atlas.paste(pic.convert("RGBA"), (x, y))
+        gallery.paste(pic.convert("RGBA"), (x, y))
+    gallery.save(OUT / "forge-gallery.png")
     hud = Image.open(MOCK / "hud-v5-eight-slots.png").convert("RGBA").resize((512, 74), Image.LANCZOS)
     atlas.alpha_composite(hud, (0, 560))
     atlas.save(OUT / "forge.png")

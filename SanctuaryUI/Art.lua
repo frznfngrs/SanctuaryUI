@@ -53,6 +53,16 @@ ns.Art.slots = {
 	runReport = { file = "run-report.png", lazy = true },
 	-- The Forge (Forge.lua, AlertFX.lua; tools/build_forge_art.py): header, gallery, screen fades.
 	forge = { file = "forge.png", lazy = true },
+	-- Skill alerts' ground and screen effects (AlertFX.lua; tools/build_alert_fx.py).
+	-- The sigil's styles: D3's own ground runes (tools/build_alert_d3fx.py), one file each.
+	alertSigilThorn = { file = "alert-sigil-thorn.png", lazy = true },
+	alertSigilNecro = { file = "alert-sigil-necro.png", lazy = true },
+	alertSigilRunes = { file = "alert-sigil-runes.png", lazy = true },
+	alertSigilPentagram = { file = "alert-sigil-pentagram.png", lazy = true },
+	alertGroundMask = { file = "alert-ground-mask.png", lazy = true }, -- where you stand, cut from ground effects
+	alertShock = { file = "alert-shock.png", lazy = true },
+	alertPillar = { file = "alert-pillar.png", lazy = true },
+	forgeGallery = { file = "forge-gallery.png", lazy = true }, -- the Forge's effect pictures, 256x192
 	mapMaskTorn = { file = "map-mask-torn.png", lazy = true },
 	mapMaskFade = { file = "map-mask-fade.png", lazy = true },
 	mapMaskRound = { file = "map-mask-round.png", lazy = true },

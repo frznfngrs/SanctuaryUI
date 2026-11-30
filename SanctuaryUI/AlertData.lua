@@ -94,14 +94,27 @@ D.EFFECTS = {
 	bar = { name = "Timer bar", desc = "a D3 bar draining", thumb = 24, tab = "screen" },
 	edge = { name = "Edge glow", desc = "the screen's edges pulse", thumb = 25, tab = "screen" },
 	vignette = { name = "Screen pulse", desc = "one heartbeat of colour", thumb = 26, tab = "screen" },
-	sigil = { name = "Sigil at your feet", desc = "a turning rune circle", thumb = 27, tab = "screen" },
+	sigil = { name = "Sigil", desc = "a rune circle turning on the ground at your feet", thumb = 27, tab = "screen" },
 	cursor = { name = "Ring on your cursor", desc = "follows the mouse", thumb = 28, tab = "screen" },
+	shockwave = { name = "Shockwave", desc = "a ring bursts out from you", thumb = 32, tab = "screen" },
+	pillar = { name = "Pillar of light", desc = "a column of light on you", thumb = 33, tab = "screen" },
+	orbit = { name = "Orbiting embers", desc = "motes circling you", thumb = 34, tab = "screen" },
 	barglow = { name = "Light its socket", desc = "the bar's proc light on the skill", thumb = 29, tab = "bars" },
 	globe = { name = "Globe look", tab = "console" },
 	statue = { name = "Statue", tab = "console" },
 }
-D.SCREEN_ORDER = { "socket", "shout", "bar", "edge", "vignette", "sigil", "cursor" }
+D.SCREEN_ORDER = { "socket", "shout", "bar", "edge", "vignette", "sigil", "shockwave", "pillar", "orbit", "cursor" }
 D.BUFF_EFFECTS = { socket = true, edge = true, shout = true }
+
+-- The sigil's styles: D3's own ground runes (tools/build_alert_d3fx.py).
+D.SIGIL_STYLES = {
+	{ key = "runes", name = "Rune ring", desc = "the Demon Hunter's trap rune", thumb = 37, slot = "alertSigilRunes" },
+	{ key = "thorn", name = "Thorn ring", desc = "Marked for Death's ring", thumb = 27, slot = "alertSigilThorn" },
+	{ key = "necro", name = "Necro sigil", desc = "the Necromancer's leech rune", thumb = 36, slot = "alertSigilNecro" },
+	{ key = "pentagram", name = "Pentagram", desc = "Diablo's shadow port", thumb = 38, slot = "alertSigilPentagram" },
+}
+D.SIGIL_BY_KEY = {}
+for _, st in ipairs(D.SIGIL_STYLES) do D.SIGIL_BY_KEY[st.key] = st end
 
 -- Globe looks (GlobeAura.lua draws them): look/choice as GlobeAura's LookOf reads them.
 D.LOOKS = {
@@ -258,6 +271,15 @@ function D.Fill(a)
 	end
 	-- The first version had a glow switch on the socket instead of a list of effects.
 	a.show.glow = nil
+	-- Sigils from before the styles: the rune ring. Effects since taken out (the lightning) go.
+	for i = #a.show.effects, 1, -1 do
+		local e = a.show.effects[i]
+		if type(e) ~= "table" or not D.EFFECTS[e.kind] then
+			table.remove(a.show.effects, i)
+		elseif e.kind == "sigil" and not e.style then
+			e.style = "runes"
+		end
+	end
 	return a
 end
 
@@ -301,7 +323,58 @@ end
 -- curated set of moments worth an alert; refreshed weekly). Checked against this client: an ID
 -- it lacks, or names differently, is dropped and the entry goes by its name.
 
-local suggestCache, rankCache = {}, {}
+local suggestCache, rankCache, trainCache = {}, {}, {}
+local talentList, talentNames
+
+-- Your class's talents as this client lists them (Forever reworked the trees, so no public list
+-- is right): { name, icon, rank, maxRank }, the ones you've taken first. nil without the API.
+function D.Talents()
+	if talentList then return talentList end
+	if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return nil end
+	local list = {}
+	local okTabs, tabs = pcall(GetNumTalentTabs)
+	for tab = 1, (okTabs and Plain(tabs) and tabs or 0) do
+		local okN, n = pcall(GetNumTalents, tab)
+		for i = 1, (okN and Plain(n) and n or 0) do
+			local ok, name, icon, _, _, rank, maxRank = pcall(GetTalentInfo, tab, i)
+			if ok and Plain(name) and type(name) == "string" and name ~= "" then
+				list[#list + 1] = { name = name, icon = Plain(icon) and icon or nil,
+					rank = Plain(rank) and rank or 0, maxRank = Plain(maxRank) and maxRank or 0 }
+			end
+		end
+	end
+	table.sort(list, function(x, y)
+		if (x.rank > 0) ~= (y.rank > 0) then return x.rank > 0 end
+		return x.name < y.name
+	end)
+	if #list == 0 then return nil end
+	talentList = list
+	talentNames = {}
+	for _, t in ipairs(list) do talentNames[t.name:lower()] = t end
+	return talentList
+end
+
+-- Read the talents and suggestions again (the Forge does on opening: points may have moved).
+function D.Refresh()
+	talentList, talentNames = nil, nil
+	wipe(suggestCache)
+end
+
+-- Whether a name is one of the class's trainable spells on Forever (WhatsTraining's Camelot lists,
+-- named by this client), any rank. Talent-granted ranks are in those lists too.
+local function Trainable(class, name)
+	local set = trainCache[class]
+	if not set then
+		set = {}
+		local data = ns.AlertSpells and ns.AlertSpells[class]
+		for _, id in ipairs(data and data.ids or {}) do
+			local n = SpellName(id)
+			if n then set[n:lower()] = true end
+		end
+		if next(set) then trainCache[class] = set end -- the client may not name them yet
+	end
+	return set[name:lower()] == true
+end
 
 -- A class's suggestions for one kind of alert: { name, id (nil if this client lacks it), icon,
 -- note, secs, outcomes, yours, stance, targetBound }.
@@ -310,8 +383,18 @@ function D.Suggestions(class, kind)
 	if suggestCache[key] then return suggestCache[key] end
 	local list = {}
 	local data = ns.AlertSpells and ns.AlertSpells[class]
+	D.Talents()
 	for _, s in ipairs(data and data.suggest or {}) do
-		if s.kind == kind then
+		-- Only what Forever's class has: a trainable spell, or a talent the client lists (for a
+		-- proc, the talent that grants it). Without the talent API, everything shows.
+		-- Never the suggestion's own ID as proof: the Forever client still names classic spells
+		-- whose talents it took out (Elemental Mastery).
+		local here = true
+		if talentNames then
+			here = Trainable(class, s.name) or talentNames[(s["from"] or s.name):lower()] ~= nil
+				or talentNames[s.name:lower()] ~= nil
+		end
+		if s.kind == kind and here then
 			local clientName = SpellName(s.id)
 			local ok = clientName ~= nil and clientName == s.name
 			local fn = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
@@ -322,7 +405,8 @@ function D.Suggestions(class, kind)
 			}
 		end
 	end
-	suggestCache[key] = list
+	-- Talents not loaded yet (early after login): show all, but ask again next time.
+	if talentNames or not GetTalentInfo then suggestCache[key] = list end
 	return list
 end
 
@@ -387,6 +471,8 @@ local function CleanEffect(raw)
 		e.look = OneOf(raw.look, D.LOOK_BY_KEY)
 		if not e.look then return nil end
 		e.globe = OneOf(raw.globe, GLOBE_SET) or "power"
+	elseif kind == "sigil" then
+		e.style = OneOf(raw.style, D.SIGIL_BY_KEY) or "runes"
 	elseif kind == "statue" then
 		e.statue = OneOf(raw.statue, D.STATUE_BY_KEY)
 		if not e.statue then return nil end
@@ -505,6 +591,9 @@ function D.EffectName(e)
 	if e.kind == "globe" then
 		local l = D.LOOK_BY_KEY[e.look]
 		return (l and l.name or e.look) .. " · " .. (D.GLOBE_NAMES[e.globe] or "globe")
+	elseif e.kind == "sigil" then
+		local st = D.SIGIL_BY_KEY[e.style or "runes"]
+		return "Sigil · " .. (st and st.name:lower() or "rune ring")
 	elseif e.kind == "statue" then
 		local s = D.STATUE_BY_KEY[e.statue]
 		return s and s.name or e.statue

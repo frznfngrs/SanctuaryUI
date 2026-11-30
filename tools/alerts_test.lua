@@ -16,7 +16,7 @@ function debugprofilestop() return os.clock() * 1000 end
 -- Frames: fields by rawget, any capitalised method a no-op unless defined here.
 local frames = {}
 local function NewFrame(kind, name, parent)
-	local f = { shown = true, scripts = {}, kind = kind, parent = parent }
+	local f = { shown = true, scripts = {}, kind = kind, parent = parent, name = name }
 	local methods = {
 		SetScript = function(self, k, fn) self.scripts[k] = fn end,
 		Show = function(self) self.shown = true end,
@@ -36,6 +36,7 @@ local function NewFrame(kind, name, parent)
 		SetTexture = function(self, t) self.texture = t end,
 		SetValue = function(self, v) self.value = v end,
 		GetHeight = function() return 768 end,
+		GetEffectiveScale = function() return 1 end,
 		GetWidth = function() return 1366 end,
 	}
 	if kind == "AuraContainer" then
@@ -54,6 +55,8 @@ local function NewFrame(kind, name, parent)
 end
 function CreateFrame(kind, name, parent) return NewFrame(kind, name, parent) end
 UIParent = NewFrame("Frame")
+UISpecialFrames = {}
+tinsert = table.insert
 C_XMLUtil = { GetTemplateInfo = function(name) if name == "CustomAuraContainerTemplate" then return {} end end }
 
 -- The real share libraries.
@@ -131,6 +134,9 @@ function UnitExists(unit) if unit == "pet" then return false end return hasTarge
 function UnitIsDead() return false end
 function UnitCanAttack() return true end
 function InCombatLockdown() return inCombat end
+local camZoom, cursorY = 15, 400
+function GetCameraZoom() return camZoom end
+function GetCursorPosition() return 600, cursorY end
 
 for _, file in ipairs({ "SanctuaryUI/AlertData.lua", "SanctuaryUI/AlertFX.lua", "SanctuaryUI/Alerts.lua" }) do
 	local f = assert(io.open(file))
@@ -367,6 +373,81 @@ Fire("PLAYER_ENTERING_WORLD")
 local hasRiposte = false
 for _, a in ipairs(list) do if a.template == "riposte" then hasRiposte = true end end
 Check(not hasRiposte, "a template turned off in the first version isn't seeded")
+
+-- 11. Move it: placing shows the previews, and every way out ends them.
+class = "WARRIOR"
+inCombat = false
+A.ApplySettings()
+local function Previewing()
+	for _, fr in ipairs(frames) do
+		if fr.parent == holder and fr.badge and fr.shown and not fr.fading then return true end
+	end
+	return false
+end
+for _, way in ipairs({ "done", "escape", "combat", "forge" }) do
+	A.PlaceStart()
+	for _ = 1, 40 do Tick(0.1) end
+	local on = Previewing()
+	if way == "done" then holder.done.scripts.OnClick(holder.done)
+	elseif way == "escape" then holder.done:Hide() holder.done.scripts.OnHide(holder.done)
+	elseif way == "combat" then Fire("PLAYER_REGEN_DISABLED")
+	else A.PlaceDone(true) end
+	for _ = 1, 20 do Tick(0.1) end
+	Check(on and not A.Placing() and not Previewing(), "Move it previews, and " .. way .. " stops it")
+end
+
+-- 12. Ground effects follow the camera's distance, and Fit to me sets where your feet are.
+inCombat = false
+db.alerts.ground = { feet = 1.95, scale = 1 }
+local reopened = 0
+SanctuaryUI.Forge = { Open = function() reopened = reopened + 1 end }
+local function Named(name)
+	for _, fr in ipairs(frames) do if fr.name == name then return fr end end
+end
+local before = #frames
+camZoom = 15
+Check(A.FitStart() == true, "Fit to me starts out of combat")
+Tick(0.1)
+local ring
+for i = before + 1, #frames do
+	if rawget(frames[i], "atY") then ring = frames[i] end
+end
+local fitFrame = Named("SanctuaryUIAlertsFit")
+local near = function(a, b) return a and math.abs(a - b) < 0.01 end
+Check(ring and near(ring.atY, -768 * 1.95 / 15), "at 15 yards the sigil sits where it always did")
+local w15 = ring and ring.atW
+camZoom = 30
+Tick(0.1)
+Check(ring and near(ring.atY, -768 * 1.95 / 30) and near(ring.atW, w15 / 2), "zoomed out twice as far, it sits half as low and half as big")
+camZoom = 0.5
+Tick(0.1)
+Check(ring and ring.alpha == 0, "in first person it hides")
+camZoom = 30
+Tick(0.1)
+local grip = fitFrame and fitFrame.grip
+cursorY = 400
+grip.scripts.OnMouseDown(grip, "LeftButton")
+local y0 = ring.atY
+cursorY = 350
+fitFrame.scripts.OnUpdate(fitFrame) -- the fit screen's own frame update reads the drag
+Tick(0.1)
+grip.scripts.OnMouseUp(grip)
+Check(near(ring.atY, y0 - 50) and db.alerts.ground.feet > 1.95, "dragging the ring down moves your feet down")
+grip.scripts.OnMouseWheel(grip, 1)
+Check(near(db.alerts.ground.scale, 1.08), "the wheel over it sizes it")
+camZoom = 15
+Tick(0.1)
+Check(near(ring.atY, (y0 - 50) * 2), "the fit holds at another zoom")
+fitFrame:Hide()
+fitFrame.scripts.OnHide(fitFrame)
+Tick(0.5)
+Check(not A.Fitting() and ring.shown == false and reopened == 1, "Escape ends fitting and opens the Forge again")
+A.FitStart()
+Fire("PLAYER_REGEN_DISABLED")
+Check(not A.Fitting() and reopened == 1, "combat ends fitting quietly")
+inCombat = true
+Check(A.FitStart() == false, "fitting waits for combat to end")
+inCombat = false
 
 print(failures == 0 and "all passed" or (failures .. " failed"))
 os.exit(failures == 0 and 0 or 1)

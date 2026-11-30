@@ -19,18 +19,20 @@ BINDING_NAME_SANCTUARYUIFORGE = "The Forge: skill alerts"
 -- window is drawn in the mockup's pixels (mockups/forge-concept.html) on a half-scale canvas,
 -- like the Run Report.
 
-local W, H = 1460, 960
+local W, H = 1460, 920
 local HALF = 0.5
 local BASE_SCALE = 1.6
 local MOST_OF_SCREEN = 0.92
 local HEAD_H = 156
+-- The D3 header drawn at this share of its size: the window's top stays slim.
+local HEAD_SCALE = 0.62
+local HEAD_EFF = math.floor(HEAD_H * HEAD_SCALE)
 local ATLAS = 1024
-local THUMB_W, THUMB_H, THUMB_Y = 128, 96, 160
 
 local LEFT_X, LEFT_W = 30, 330
 local MID_X, MID_W = 384, 610
 local RIGHT_X, RIGHT_W = 1018, 412
-local TOP = 180
+local TOP = HEAD_EFF + 24
 local ROW_H, ROW_PITCH, ROWS = 60, 66, 6
 local RECIPE_H, RECIPE_PITCH, RECIPES = 40, 44, 4
 local STAGE_W, STAGE_H = 412, 540
@@ -118,13 +120,14 @@ local function Heading(parent, x, y, word, note)
 	return h
 end
 
+-- A gallery picture: Art/forge-gallery.png, 1024x2048, 256x192 each, 4 to a row.
 local function Thumb(tex, index)
-	if not (ns.Art.Require("forge") and ns.Art.Apply(tex, "forge")) then
+	if not (ns.Art.Require("forgeGallery") and ns.Art.Apply(tex, "forgeGallery")) then
 		tex:SetColorTexture(0.05, 0.045, 0.04, 1)
 		return
 	end
-	local x, y = (index % 8) * THUMB_W, THUMB_Y + math.floor(index / 8) * THUMB_H
-	tex:SetTexCoord(x / ATLAS, (x + THUMB_W) / ATLAS, y / ATLAS, (y + THUMB_H) / ATLAS)
+	local x, y = (index % 4) * 256, math.floor(index / 4) * 192
+	tex:SetTexCoord(x / 1024, (x + 256) / 1024, y / 2048, (y + 192) / 2048)
 end
 
 local function AtlasPiece(tex, x0, y0, x1, y1)
@@ -376,7 +379,8 @@ end
 
 -- What the alert's colour and words reach, as names for the hint ("the socket's glow, Fury").
 local TAKES_COLOR = { socket = "the socket's glow", shout = "the shout", bar = "the bar", edge = "the edge glow",
-	vignette = "the screen pulse", sigil = "the sigil", cursor = "the cursor ring" }
+	vignette = "the screen pulse", sigil = "the sigil", cursor = "the cursor ring", shockwave = "the shockwave",
+	pillar = "the pillar", orbit = "the embers" }
 local TAKES_WORDS = { socket = "the socket", shout = "the shout", bar = "the bar" }
 
 local function Reach(a, map)
@@ -738,11 +742,8 @@ local function BuildMiddle()
 		self.hint:SetShown(self:GetText() == "")
 		if not user then return end
 		ui.spellFilter = self:GetText()
-		local a = Current()
-		if a and a.trigger.kind ~= "buff" then
-			ui.scroll = 0
-			F.RenderDrawer()
-		end
+		ui.scroll = 0
+		F.RenderDrawer()
 	end)
 	drawer.search:SetScript("OnEnterPressed", function(self)
 		local a = Current()
@@ -1148,7 +1149,9 @@ local function DrawSpell(a)
 		if s:GetText() ~= want then s:SetText(want) end
 	end
 	s.hint:SetShown(s:GetText() == "")
-	local filter = buff and "" or (ui.spellFilter or ""):lower()
+	-- What's typed narrows the lists (for buffs, only while typing: the box holds the chosen ones).
+	local filter = (buff and not s:HasFocus()) and "" or (ui.spellFilter or ""):lower()
+	if buff then filter = filter:match("([^,]*)$"):gsub("^%s+", "") end
 	local y = 88
 
 	-- Suggested for your class, for this kind of alert.
@@ -1161,6 +1164,30 @@ local function DrawSpell(a)
 	if #list > 0 then
 		Label(("SUGGESTED FOR %s"):format((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class or ""):upper()), 16, y)
 		y = Pills(list, 16, y + 20) + 4
+	end
+
+	-- Your class's talents as Forever has them (the client's own list): for buffs the ones
+	-- you've taken, for anything the ones matching what's typed.
+	local talents = D.Talents()
+	if talents and (buff or filter ~= "") then
+		local tl = {}
+		for _, t in ipairs(talents) do
+			local match = filter ~= "" and t.name:lower():find(filter, 1, true)
+			if (match or (filter == "" and t.rank > 0)) and #tl < 16 then
+				tl[#tl + 1] = { label = t.name, icon = t.icon, on = D.SpellLabel(a) == t.name, click = function()
+					a.spell, a.spellID = t.name, nil
+					if a.name == "New alert" or a.name == "" then a.name = t.name end
+					ui.spellFilter = ""
+					drawer.search:ClearFocus()
+					ui.open = NextStep(a, "spell")
+					Changed()
+				end }
+			end
+		end
+		if #tl > 0 then
+			Label(filter ~= "" and "TALENTS" or "YOUR TALENTS", 16, y)
+			y = Pills(tl, 16, y + 20) + 4
+		end
 	end
 
 	if buff then
@@ -1303,8 +1330,28 @@ local function GalleryItems(a)
 	if ui.tab == "screen" then
 		for _, kind in ipairs(D.SCREEN_ORDER) do
 			local info = D.EFFECTS[kind]
-			items[#items + 1] = { name = info.name, desc = info.desc, thumb = info.thumb, has = HasEffect(a, kind),
-				toggle = Toggle({ kind = kind }), blocked = buff and not D.BUFF_EFFECTS[kind] }
+			if kind == "sigil" then
+				-- One card per style; an alert wears one sigil, so picking another swaps it.
+				for _, st in ipairs(D.SIGIL_STYLES) do
+					local has = HasEffect(a, "sigil", { "style", st.key })
+					items[#items + 1] = { name = "Sigil: " .. st.name, desc = "a rune circle turning on the ground at your feet (" .. st.desc .. ")",
+						thumb = st.thumb, has = has, blocked = buff, toggle = function()
+							local other = HasEffect(a, "sigil")
+							if has then
+								table.remove(a.show.effects, has)
+							elseif other then
+								a.show.effects[other].style = st.key
+							elseif #a.show.effects < 8 then
+								a.show.effects[#a.show.effects + 1] = { kind = "sigil", style = st.key }
+							end
+							ui.effect = nil
+							Changed()
+						end }
+				end
+			else
+				items[#items + 1] = { name = info.name, desc = info.desc, thumb = info.thumb, has = HasEffect(a, kind),
+					toggle = Toggle({ kind = kind }), blocked = buff and not D.BUFF_EFFECTS[kind] }
+			end
 		end
 	elseif ui.tab == "console" then
 		for _, l in ipairs(D.LOOKS) do
@@ -1336,9 +1383,10 @@ local function DrawShow(a)
 		x = x + c:GetWidth() + 6
 	end
 	local items = GalleryItems(a)
-	local cols, gap = 5, 8
+	-- Six to a row, picture and name; what each does is in its tooltip.
+	local cols, gap = 6, 7
 	local cw = (MID_W - 32 - (cols - 1) * gap) / cols
-	local ch = cw * 0.75 + 42
+	local ch = cw * 0.75 + 24
 	local drawerH = ui.drawerH or 400
 	local rowsFit = math.max(1, math.floor((drawerH - 56 - 56) / (ch + gap)))
 	local rowCount = math.ceil(#items / cols)
@@ -1356,17 +1404,12 @@ local function DrawShow(a)
 			c.name:ClearAllPoints()
 			c.name:SetPoint("TOPLEFT", c.pic, "BOTTOMLEFT", 7, -4)
 			c.name:SetPoint("RIGHT", -4, 0)
-			c.name:SetHeight(18)
+			c.name:SetHeight(20)
 			c.name:SetWidth(cw - 10)
+			ns.Fonts.Set(c.name, "body", 14, "")
 			if c.name.SetWordWrap then c.name:SetWordWrap(false) end
 			c.name:SetText(it.name)
-			c.desc:ClearAllPoints()
-			c.desc:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, 0)
-			c.desc:SetPoint("RIGHT", -4, 0)
-			c.desc:SetHeight(20)
-			c.desc:SetWidth(cw - 10)
-			if c.desc.SetWordWrap then c.desc:SetWordWrap(false) end
-			c.desc:SetText(it.desc or "")
+			c.desc:Hide()
 			c.check:SetShown(it.has ~= nil)
 			c.border:SetColor(it.has and 0.94 or 0.23, it.has and 0.84 or 0.18, it.has and 0.6 or 0.13)
 			c.shade:SetShown(it.blocked)
@@ -1375,8 +1418,7 @@ local function DrawShow(a)
 			if it.blocked then
 				Tip(c, it.name, "Buff alerts are shown by the game itself, so they can only wear a socket, an edge glow and a shout.")
 			else
-				c:SetScript("OnEnter", nil)
-				c:SetScript("OnLeave", nil)
+				Tip(c, it.name, (it.desc and (it.desc:gsub("^%l", string.upper) .. ".") or "") .. (it.has and "\nClick to take it off." or "\nClick to add it."))
 			end
 		end
 	end
@@ -1542,7 +1584,7 @@ local function BuildRight()
 		stage.insets[side] = inset
 	end
 
-	local bw = (STAGE_W - 16) / 3
+	local bw = (STAGE_W - 24) / 4
 	stage.play = RedButton(canvas, bw, 38, "PLAY IT", function() ui.playFrom = GetTime() end)
 	At(stage.play, RIGHT_X, TOP + 34 + STAGE_H + 12)
 	stage.real = RedButton(canvas, bw, 38, "ON MY SCREEN", function()
@@ -1552,11 +1594,29 @@ local function BuildRight()
 	At(stage.real, RIGHT_X + bw + 8, TOP + 34 + STAGE_H + 12)
 	Tip(stage.real, "On my screen", "Plays this alert for real for a few seconds: on your screen, your globes, statues and bars.")
 	stage.move = RedButton(canvas, bw, 38, "MOVE IT", function()
-		if ns.SetLocked then ns.SetLocked(false) end
+		-- Just the alert sockets' box, with the Forge out of the way until it's placed.
+		if ns.Alerts.PlaceStart and ns.Alerts.PlaceStart() then frame:Hide() end
 	end, true)
 	At(stage.move, RIGHT_X + 2 * (bw + 8), TOP + 34 + STAGE_H + 12)
-	Tip(stage.move, "Move it", "Unlocks your frames: drag the Skill alerts mover where you want the sockets.")
-	for _, b in ipairs({ stage.play, stage.real, stage.move }) do ns.Fonts.Set(b.text, "title", 13, "") end
+	Tip(stage.move, "Move it", "Shows the Skill alerts box on your screen: drag it where you want the sockets, then click Done (or press Escape) to come back here. Ground effects stay at your feet: Fit to me places those.")
+	stage.fit = RedButton(canvas, bw, 38, "FIT TO ME", function()
+		if ns.Alerts.FitStart and ns.Alerts.FitStart() then frame:Hide() end
+	end, true)
+	At(stage.fit, RIGHT_X + 3 * (bw + 8), TOP + 34 + STAGE_H + 12)
+	Tip(stage.fit, "Fit to me", "Puts a ring where ground effects (sigil, shockwave, pillar, orbit) think your feet are: drag it onto your feet and wheel over it to size it. They follow your zoom from then on. Steep camera angles throw them off a little: the game doesn't tell addons the camera's tilt.")
+	-- Four to a row: each word shrinks until it fits inside its button (ON MY SCREEN is the long
+	-- one). Again on every open: the face may not have loaded yet, or the Fonts page changed it.
+	function stage.FitWords()
+		for _, b in ipairs({ stage.play, stage.real, stage.move, stage.fit }) do
+			local size = 13
+			ns.Fonts.Set(b.text, "title", size, "")
+			while size > 9 and (b.text:GetStringWidth() or 0) > bw - 14 do
+				size = size - 1
+				ns.Fonts.Set(b.text, "title", size, "")
+			end
+		end
+	end
+	stage.FitWords()
 
 	stage.truth = Text(canvas, "body", 14, MUTED)
 	At(stage.truth, RIGHT_X, TOP + 34 + STAGE_H + 64, RIGHT_W, 150)
@@ -1617,7 +1677,10 @@ local function StageUpdate(now)
 		local untilT = Timed(a) and ui.playFrom + secs or nil
 		local info = { color = ns.AlertFX.Color(a), label = label, from = ui.playFrom, untilT = untilT }
 		for _, e in ipairs(a.show.effects) do
-			if ns.AlertFX.KINDS[e.kind] then stage.screen:Start(a.id, e.kind, info) end
+			if ns.AlertFX.KINDS[e.kind] then
+				info.style = e.style
+				stage.screen:Start(a.id, e.kind, info)
+			end
 		end
 		if HasEffect(a, "socket") then
 			sock.icon:SetTexture(IconOf(a))
@@ -1803,12 +1866,13 @@ local function Build()
 	line:SetPoint("TOPLEFT", 3, -13)
 	line:SetPoint("BOTTOMRIGHT", -3, 3)
 	local TW, TH = 560, 270
-	local bodyH = H - 140 - 12
+	local BODY_Y = HEAD_EFF - 16
+	local bodyH = H - BODY_Y - 12
 	for ty = 0, math.ceil(bodyH / TH) - 1 do
 		for tx = 0, math.ceil((W - 24) / TW) - 1 do
 			local w, h = math.min(TW, W - 24 - tx * TW), math.min(TH, bodyH - ty * TH)
 			local t = canvas:CreateTexture(nil, "BACKGROUND", nil, -6)
-			t:SetPoint("TOPLEFT", 12 + tx * TW, -(140 + ty * TH))
+			t:SetPoint("TOPLEFT", 12 + tx * TW, -(BODY_Y + ty * TH))
 			t:SetSize(w, h)
 			if ns.Art.Apply(t, "bagFrame") then
 				local x0, x1, y0, y1 = 14, 14 + w, 170, 170 + h
@@ -1823,14 +1887,16 @@ local function Build()
 	-- Column rules.
 	for _, x in ipairs({ MID_X - 14, RIGHT_X - 14 }) do
 		local r = Fill(canvas, 0.17, 0.14, 0.1, 1, "BACKGROUND", -5)
-		r:SetPoint("TOPLEFT", x, -(HEAD_H + 10))
-		r:SetSize(1, H - HEAD_H - 24)
+		r:SetPoint("TOPLEFT", x, -(HEAD_EFF + 10))
+		r:SetSize(1, H - HEAD_EFF - 24)
 	end
 
 	-- The header: D3's, with crossed hammers in the medallion.
 	local head = CreateFrame("Frame", nil, canvas)
+	head:SetScale(HEAD_SCALE)
 	head:SetPoint("TOPLEFT")
-	head:SetSize(W, HEAD_H)
+	local HW = W / HEAD_SCALE -- the header's own width, in its own (scaled) pixels
+	head:SetSize(HW, HEAD_H)
 	head:SetFrameLevel(canvas:GetFrameLevel() + 4)
 	head:EnableMouse(true)
 	head:RegisterForDrag("LeftButton")
@@ -1842,17 +1908,17 @@ local function Build()
 		Opt().forgePos = { point = point or "CENTER", x = x or 0, y = y or 0, moved = true }
 	end)
 	if ns.RunReport and ns.RunReport.LayHeader then
-		ns.RunReport.LayHeader(head, W, ns.Art.Path("forge") and "forge" or "bagFrame")
+		ns.RunReport.LayHeader(head, HW, ns.Art.Path("forge") and "forge" or "bagFrame")
 	end
-	local left = Text(head, "title", 34, GOLD2, "RIGHT")
-	left:SetPoint("RIGHT", head, "TOPLEFT", W / 2 - 110, -82)
+	local left = Text(head, "title", 50, GOLD2, "RIGHT")
+	left:SetPoint("RIGHT", head, "TOPLEFT", HW / 2 - 110, -82)
 	left:SetText("THE FORGE")
-	local right = Text(head, "title", 30, CREAM, "LEFT")
-	right:SetPoint("LEFT", head, "TOPLEFT", W / 2 + 110, -82)
+	local right = Text(head, "title", 44, CREAM, "LEFT")
+	right:SetPoint("LEFT", head, "TOPLEFT", HW / 2 + 110, -82)
 	right:SetText("SKILL ALERTS")
 	local close = CreateFrame("Button", nil, head)
-	close:SetSize(38, 38)
-	close:SetPoint("TOPRIGHT", -10, -6)
+	close:SetSize(54, 54)
+	close:SetPoint("TOPRIGHT", -14, -10)
 	local glow = close:CreateTexture(nil, "HIGHLIGHT")
 	glow:SetAllPoints()
 	glow:SetColorTexture(1, 0.6, 0.3, 0.25)
@@ -1908,6 +1974,10 @@ function F.Open(id)
 		return
 	end
 	if not frame then Build() end
+	if stage.FitWords then stage.FitWords() end
+	if ns.Alerts.Placing and ns.Alerts.Placing() then ns.Alerts.PlaceDone(true) end
+	if ns.Alerts.Fitting and ns.Alerts.Fitting() then ns.Alerts.FitDone(true) end
+	if D.Refresh then D.Refresh() end
 	if id then ui.selected = id end
 	Position()
 	frame:Show()

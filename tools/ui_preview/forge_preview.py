@@ -75,7 +75,10 @@ ns.db.global = {}
 SPELLS = { [7384] = "Overpower", [6572] = "Revenge", [5308] = "Execute", [34428] = "Victory Rush", [7386] = "Sunder Armor",
 	[1160] = "Demoralizing Shout", [2687] = "Bloodrage", [2457] = "Battle Stance", [71] = "Defensive Stance", [2458] = "Berserker Stance",
 	[1680] = "Whirlwind", [1715] = "Hamstring", [100] = "Charge", [772] = "Rend", [78] = "Heroic Strike", [6673] = "Battle Shout",
-	[6552] = "Pummel", [23881] = "Bloodthirst", [1719] = "Recklessness", [12536] = "Clearcasting", [136066] = "Poison" }
+	[6552] = "Pummel", [23881] = "Bloodthirst", [1719] = "Recklessness", [12536] = "Clearcasting", [136066] = "Poison",
+	-- Classic records the Forever client still names though the talent is gone (Elemental Mastery
+	-- was one): a suggestion's own ID mustn't count as proof it's on Forever.
+	[12975] = "Last Stand", [12880] = "Enrage" }
 local byName = {}
 for id, n in pairs(SPELLS) do byName[n] = byName[n] or id end
 C_Spell = {
@@ -92,6 +95,12 @@ function GetNumShapeshiftForms() return 3 end
 local FORMS = { 2457, 71, 2458 }
 function GetShapeshiftFormInfo(i) return "icon:" .. FORMS[i], i == 3, true, FORMS[i] end
 function GetShapeshiftForm() return 3 end
+-- A made-up Forever warrior tree: Flurry and Sweeping Strikes taken, Death Wish not; no Enrage,
+-- Last Stand or Shield Wall talent (as if Forever had moved them).
+local TALENTS = { { "Flurry", 3, 5 }, { "Sweeping Strikes", 1, 1 }, { "Death Wish", 0, 1 }, { "Improved Overpower", 2, 2 }, { "Anger Management", 0, 1 } }
+function GetNumTalentTabs() return 1 end
+function GetNumTalents() return #TALENTS end
+function GetTalentInfo(_, i) local t = TALENTS[i] return t[1], "icon:1680", 1, 1, t[2], t[3] end
 function IsInGroup() return false end
 function UnitExists() return false end
 function UnitIsDead() return false end
@@ -130,7 +139,7 @@ FORGE = ns.Forge.Debug()
 ''')
 
 
-def shot(name, setup="", play=None, after=""):
+def shot(name, setup="", play=None, after="", post=""):
     lua.execute(setup + '''
     local d = FORGE
     d.ui.playFrom = nil
@@ -146,6 +155,8 @@ def shot(name, setup="", play=None, after=""):
         d.ui.playFrom = d.stage.startedAt
         for i = 1, 3 do tick(d.frame) end
         ''')
+    if post:
+        lua.execute(post)
     lua.execute('''
     HIDDEN = {}
     for _, w in ipairs(ALL) do
@@ -165,6 +176,19 @@ lua.execute("SanctuaryUI.Forge.New()")
 shot("forge-new.png")
 shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cast" a.trigger.outcomes = { ["player:BLOCK"] = true }')
 shot("forge-export.png", after='SanctuaryUI.Forge.ShowShare("export")')
+shot("forge-buffs.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "buff" a.spell = ""')
+# The stage playing the new ground and screen effects (ADD glows drawn as plain overlays here).
+lua.execute('''
+local list = PROFILE.alerts.list
+local a = list[1]
+a.show.effects = { { kind = "sigil" }, { kind = "pillar" }, { kind = "orbit" }, { kind = "lightning" }, { kind = "shockwave" } }
+a.show.color = "holy"
+SanctuaryUI.Alerts.ApplySettings()
+FORGE.ui.selected = a.id
+''')
+shot("forge-stage-fx.png", 'FORGE.ui.open = "show" FORGE.ui.tab = "screen"', play=0.45,
+     post="for _, w in ipairs(ALL) do if w.blend == 'ADD' then w.blend = 'ADDX' end end")
+lua.execute("for _, w in ipairs(ALL) do if w.blend == 'ADDX' then w.blend = 'ADD' end end")
 e, p = lua.eval("ERRORS"), lua.eval("PRINTED")
 errs = [e[i] for i in range(1, len(e) + 1)]
 logs = [p[i] for i in range(1, len(p) + 1) if "forge" in str(p[i]).lower() or "error" in str(p[i]).lower()]
@@ -261,6 +285,15 @@ CLICK("A buff lands on you")
 local kinds = {}
 for _, e in ipairs(r.show.effects) do kinds[#kinds + 1] = e.kind end
 CHECK(r.trigger.kind == "buff" and table.concat(kinds, ",") == "edge", "turning it into a buff alert keeps only what the game can run: " .. table.concat(kinds, ","))
+-- Suggestions follow Forever's talents (the client's list): Death Wish and Sweeping Strikes are
+-- talents here, Last Stand and Shield Wall's talents aren't, Enrage has no talent.
+local names = {}
+for _, sg in ipairs(SanctuaryUI.AlertData.Suggestions("WARRIOR", "cast")) do names[sg.name] = true end
+CHECK(names["Death Wish"] and names["Sweeping Strikes"] and names["Sunder Armor"], "talent and trainable suggestions show")
+CHECK(not names["Last Stand"], "a suggestion whose talent Forever doesn't list is left out")
+local buffs = {}
+for _, sg in ipairs(SanctuaryUI.AlertData.Suggestions("WARRIOR", "buff")) do buffs[sg.name] = true end
+CHECK(buffs["Flurry"] and not buffs["Enrage"] and buffs["Battle Shout"], "procs: Flurry (a talent) yes, Enrage (no talent here) no, Battle Shout (trained) yes")
 -- Round trip through the share panel.
 F.ShowShare("export")
 local text = D and nil
@@ -272,7 +305,9 @@ local text = ns.AlertData.Encode({ list[1], list[2] })
 local got = ns.AlertData.Decode(text)
 local desc = {}
 for _, e in ipairs(got and got[1].show.effects or {}) do desc[#desc + 1] = e.kind .. ":" .. tostring(e.look) end
-CHECK(got and #got == 2 and got[1].show.effects[3] and got[1].show.effects[3].look == "fury", "export and import keep the effects: " .. (got and got[1].name or "?") .. " " .. table.concat(desc, ","))
+local want = {}
+for _, e in ipairs(list[1].show.effects) do want[#want + 1] = e.kind .. ":" .. tostring(e.look) end
+CHECK(got and #got == 2 and table.concat(desc, ",") == table.concat(want, ","), "export and import keep the effects: " .. (got and got[1].name or "?") .. " " .. table.concat(desc, ","))
 ''')
 f = lua.eval("FAILS")
 print("FORGE FLOW:", "all passed" if len(f) == 0 else f"{len(f)} failed")

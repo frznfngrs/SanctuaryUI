@@ -11,7 +11,11 @@ local FX = ns.AlertFX
 --   bar       D3's thin progress bar draining under the alert socket, the time at its end
 --   edge      the screen's four edges glowing and breathing in the alert's colour
 --   vignette  one heartbeat of colour from the edges inward
---   sigil     a rune circle turning flat on the ground under you
+--   sigil     a D3 ground rune (four styles) turning on the ground under you: its texture
+--             coordinates turn inside a squashed frame, so it spins flat at any speed
+--   shockwave a ring of light and dust thrown out across the floor, once
+--   pillar    a column of light on you, its streaks running down
+--   orbit     embers circling you, dimmer and smaller on the far side
 --   cursor    a ring of light following the mouse
 -- The alert socket itself is Alerts.lua's (it can be moved); globe looks, the statues and the
 -- bar socket's light are other modules' (Alerts.lua turns them on).
@@ -22,7 +26,12 @@ local EDGE = { 784, 0, 912, 128 }
 local SHOUT_Y, SHOUT_SIZE, SHOUT_FOR = 0.30, 0.052, 2.6
 local BAR_PITCH = 22 -- art pixels between stacked bars
 local BAR_WIDTH = 260
-local SIGIL_Y, SIGIL_W, SIGIL_SQUASH = -0.10, 0.24, 0.36
+-- Where you stand: your character's feet, as a share of the screen's height below its middle.
+local FEET_Y = -0.13
+local SIGIL_W, SIGIL_TURN = 0.42, 8 -- its width; seconds a turn
+local SHOCK_W, SHOCK_FOR = 0.62, 0.9
+local PILLAR_W, PILLAR_FPS = 0.17, 16
+local ORBIT_RX, ORBIT_RY, ORBIT_Y, ORBIT_MOTES, ORBIT_SPEED = 0.12, 0.035, -0.05, 7, 2.2
 local EDGE_DEPTH = 0.13
 local CURSOR_SIZE = 0.075
 local FADE = 0.3
@@ -122,22 +131,77 @@ function BUILD.vignette(S)
 	return f
 end
 
+-- A flipbook cell: sheet slot, the cell's top left and size in a 1024 x 2048 sheet.
+local SHEET_W, SHEET_H = 1024, 2048
+local function Cell(tex, x, y, w, h)
+	tex:SetTexCoord(x / SHEET_W, (x + w) / SHEET_W, y / SHEET_H, (y + h) / SHEET_H)
+end
+
+local function Sheet(tex, slot)
+	if ns.Art.Require(slot) and ns.Art.Apply(tex, slot) then
+		tex:SetBlendMode("ADD")
+		return true
+	end
+	tex:SetColorTexture(1, 1, 1, 0.1)
+	return false
+end
+
+-- Two textures crossfaded between neighbouring frames, so slow turns don't step.
+local function Pair(f, slot)
+	f.a = f:CreateTexture(nil, "ARTWORK")
+	f.b = f:CreateTexture(nil, "ARTWORK", nil, 1)
+	for _, t in ipairs({ f.a, f.b }) do
+		t:SetAllPoints()
+		Sheet(t, slot)
+	end
+end
+
+-- Addon art draws over the world, so a ring on the ground would cross your legs: a mask fixed
+-- to the frame (Art/alert-ground-mask.png) fades its far half where you stand.
+local function GroundMask(f, tex)
+	if not (f.CreateMaskTexture and ns.Art.Require("alertGroundMask") and ns.Art.Path("alertGroundMask")) then return end
+	pcall(function()
+		local mask = f:CreateMaskTexture()
+		mask:SetTexture(ns.Art.Path("alertGroundMask"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(f)
+		tex:AddMaskTexture(mask)
+	end)
+end
+
 function BUILD.sigil(S)
 	local f = CreateFrame("Frame", nil, S.parent)
 	f.tex = f:CreateTexture(nil, "ARTWORK")
 	f.tex:SetAllPoints()
-	if not ns.Art.Apply(f.tex, "auraRing") then f.tex:SetColorTexture(1, 1, 1, 0.2) end
 	f.tex:SetBlendMode("ADD")
-	f.angle = 0
+	GroundMask(f, f.tex)
 	return f
 end
 
-function BUILD.cursor(S)
+function BUILD.shockwave(S)
 	local f = CreateFrame("Frame", nil, S.parent)
-	f.tex = f:CreateTexture(nil, "OVERLAY")
+	f.tex = f:CreateTexture(nil, "ARTWORK")
 	f.tex:SetAllPoints()
-	if not ns.Art.Apply(f.tex, "auraRing") then f.tex:SetColorTexture(1, 1, 1, 0.2) end
-	f.tex:SetBlendMode("ADD")
+	Sheet(f.tex, "alertShock")
+	GroundMask(f, f.tex)
+	return f
+end
+
+function BUILD.pillar(S)
+	local f = CreateFrame("Frame", nil, S.parent)
+	Pair(f, "alertPillar")
+	return f
+end
+
+function BUILD.orbit(S)
+	local f = CreateFrame("Frame", nil, S.parent)
+	f:SetAllPoints(S.parent)
+	f.motes = {}
+	for i = 1, ORBIT_MOTES do
+		local m = f:CreateTexture(nil, "OVERLAY")
+		if not ns.Art.Apply(m, "mote") then m:SetColorTexture(1, 1, 1, 0.6) end
+		m:SetBlendMode("ADD")
+		f.motes[i] = m
+	end
 	return f
 end
 
@@ -190,20 +254,75 @@ function PLACE.vignette(S, f, item)
 	f.tex:SetVertexColor(c[1], c[2], c[3])
 end
 
-function PLACE.sigil(S, f, item)
-	local H = S:H()
-	f:ClearAllPoints()
-	f:SetPoint("CENTER", S.parent, "CENTER", 0, H * SIGIL_Y)
-	f:SetSize(H * SIGIL_W, H * SIGIL_W * SIGIL_SQUASH)
-	local c = item.color
-	f.tex:SetVertexColor(c[1], c[2], c[3])
+-- Where your feet are and how big things look there, as the camera sees them now: feetY (UI
+-- units from the screen's middle) and k (size against the default), or nil in first person.
+-- On your screen both follow the camera's distance: feet sit ground.feet / distance screen
+-- heights below the middle (the camera aims at your middle), and things shrink as 1 / distance.
+-- "Fit to me" (Alerts.lua) measures ground.feet and ground.scale. On the Forge's stage, fixed.
+local REF_DISTANCE = 15
+FX.REF_DISTANCE = REF_DISTANCE
+
+function FX.CameraDistance()
+	local ok, d = pcall(GetCameraZoom)
+	if ok and type(d) == "number" and not ns.Secret(d) then return d end
+	return nil
 end
 
-function PLACE.cursor(S, f, item)
-	local s = S:H() * CURSOR_SIZE
-	f:SetSize(s, s)
-	local c = item.color
-	f.tex:SetVertexColor(c[1], c[2], c[3])
+local function Ground(S)
+	local H = S:H()
+	if S.parent ~= UIParent then return H * FEET_Y, 1 end
+	local g = ns.DB().alerts.ground or {}
+	local d = FX.CameraDistance() or REF_DISTANCE
+	if d < 1.2 then return nil end
+	d = math.max(d, 1.5)
+	return -H * (g.feet or -FEET_Y * REF_DISTANCE) / d, (g.scale or 1) * REF_DISTANCE / d
+end
+FX.Ground = Ground
+
+-- Sizes and places a ground effect for this frame; false when there's no ground to show it on.
+local function Feet(S, f, w, h, anchor, below)
+	local feet, k = Ground(S)
+	if not feet then return false end
+	local y = feet - (below or 0) * k
+	if f.atY ~= y or f.atW ~= w * k or f.atH ~= h * k then -- only when the camera moved
+		f.atY, f.atW, f.atH = y, w * k, h * k
+		f:ClearAllPoints()
+		f:SetPoint(anchor or "CENTER", S.parent, "CENTER", 0, y)
+		f:SetSize(w * k, h * k)
+	end
+	return true, k
+end
+
+local function Color(texs, c, k)
+	k = k or 1
+	for _, t in ipairs(texs) do t:SetVertexColor(c[1] * k, c[2] * k, c[3] * k) end
+end
+
+function PLACE.sigil(S, f, item)
+	local st = ns.AlertData.SIGIL_BY_KEY[item.style or "runes"] or ns.AlertData.SIGIL_STYLES[1]
+	if f.style ~= st.key then
+		f.style = st.key
+		-- Clamped to black: the texture turns inside its frame, and nothing may wrap in.
+		if ns.Art.Require(st.slot) and ns.Art.Path(st.slot) then
+			f.tex:SetTexture(ns.Art.Path(st.slot), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		else
+			f.tex:SetColorTexture(1, 1, 1, 0.1)
+		end
+		f.tex:SetBlendMode("ADD")
+	end
+	Color({ f.tex }, item.color)
+end
+
+function PLACE.shockwave(S, f, item)
+	Color({ f.tex }, item.color)
+end
+
+function PLACE.pillar(S, f, item)
+	Color({ f.a, f.b }, item.color)
+end
+
+function PLACE.orbit(S, f, item)
+	Color(f.motes, item.color)
 end
 
 ---------------------------------------------------------------------------
@@ -222,7 +341,7 @@ function Screen:Start(id, kind, info)
 	if not item.frame then item.frame = BUILD[kind](self) end
 	local fresh = not item.on
 	item.on, item.stopping = true, nil
-	item.color, item.label = info.color, info.label or ""
+	item.color, item.label, item.style = info.color, info.label or "", info.style
 	item.from, item.untilT = info.from or now, info.untilT
 	if fresh then
 		item.start = now
@@ -305,26 +424,78 @@ function ANIMATE.vignette(S, f, item, now)
 	return a
 end
 
-function ANIMATE.sigil(S, f, item, now)
-	local dt = now - (item.last or now)
-	item.last = now
-	f.angle = (f.angle + dt * 1.1) % (2 * math.pi)
-	f.tex:SetRotation(f.angle)
-	local fade = math.min(1, (now - item.start) / 0.3)
-	return fade * (0.75 + 0.25 * math.sin(now * 3))
+-- Frame pos (fractional) of a loop of n frames into the pair, crossfaded.
+local function Crossfade(f, pos, n, cellOf)
+	local i = math.floor(pos) % n
+	local k = pos - math.floor(pos)
+	cellOf(f.a, i)
+	cellOf(f.b, (i + 1) % n)
+	f.a:SetAlpha(1 - k)
+	f.b:SetAlpha(k)
 end
 
-function ANIMATE.cursor(S, f, item, now)
-	f:ClearAllPoints()
-	if S.parent == UIParent and GetCursorPosition then
-		local x, y = GetCursorPosition()
-		local scale = UIParent:GetEffectiveScale()
-		f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
-	else
-		f:SetPoint("CENTER", S.parent, "CENTER", S:H() * 0.32, S:H() * 0.12)
+-- The sheets (tools/build_alert_fx.py): the shockwave 2 x 8 cells of 512x256, the pillar 4 x 4
+-- of 256x512, both 1024x2048. (The sigils are single textures, turned: tools/build_alert_d3fx.py.)
+local function ShockCell(tex, i) Cell(tex, (i % 2) * 512, math.floor(i / 2) * 256, 512, 256) end
+local function PillarCell(tex, i) Cell(tex, (i % 4) * 256, math.floor(i / 4) * 512, 256, 512) end
+
+-- The texture's coordinates turned by angle about its middle: the circle spins flat inside its
+-- squashed frame, so it stays on the ground.
+local function Turn(tex, angle)
+	local c, s = math.cos(angle), math.sin(angle)
+	local function P(x, y) return 0.5 + x * c - y * s, 0.5 + x * s + y * c end
+	local ulx, uly = P(-0.5, -0.5)
+	local llx, lly = P(-0.5, 0.5)
+	local urx, ury = P(0.5, -0.5)
+	local lrx, lry = P(0.5, 0.5)
+	tex:SetTexCoord(ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
+function ANIMATE.sigil(S, f, item, now)
+	local w = S:H() * SIGIL_W
+	if not Feet(S, f, w, w * 0.45) then return 0 end
+	local t = now - item.start
+	Turn(f.tex, t / SIGIL_TURN * 2 * math.pi)
+	local fade = math.min(1, t / 0.4)
+	return fade * (0.85 + 0.15 * math.sin(now * 2.4))
+end
+
+function ANIMATE.shockwave(S, f, item, now)
+	local t = now - item.start
+	if t >= SHOCK_FOR then return false end
+	local w = S:H() * SHOCK_W
+	if not Feet(S, f, w, w / 2) then return 0 end
+	ShockCell(f.tex, math.min(15, math.floor(t / SHOCK_FOR * 16)))
+	return 1
+end
+
+function ANIMATE.pillar(S, f, item, now)
+	-- The pool at the column's foot sits on your feet.
+	local w = S:H() * PILLAR_W
+	if not Feet(S, f, w, w * 2, "BOTTOM", w * 0.16) then return 0 end
+	local t = now - item.start
+	Crossfade(f, t * PILLAR_FPS, 16, PillarCell)
+	return math.min(1, t / 0.35)
+end
+
+function ANIMATE.orbit(S, f, item, now)
+	local H = S:H()
+	local feet, k = Ground(S)
+	if not feet then return 0 end
+	local mid = feet + (ORBIT_Y - FEET_Y) * H * k -- your middle, above your feet
+	local t = now - item.start
+	for i, m in ipairs(f.motes) do
+		local a = t * ORBIT_SPEED + i * 2 * math.pi / #f.motes
+		local near = math.sin(a) -- 1 in front of you, -1 behind
+		local size = H * (0.022 + 0.012 * near) * k
+		m:ClearAllPoints()
+		m:SetPoint("CENTER", S.parent, "CENTER", H * ORBIT_RX * k * math.cos(a), mid - H * ORBIT_RY * k * near)
+		m:SetSize(size, size)
+		-- Behind you (the far side, crossing your middle) it all but vanishes.
+		local hidden = near < 0 and math.abs(math.cos(a)) < 0.3
+		m:SetAlpha(hidden and 0.08 or (0.55 + 0.45 * near))
 	end
-	local fade = math.min(1, (now - item.start) / 0.2)
-	return fade * (0.6 + 0.4 * math.sin(now * 8))
+	return math.min(1, t / 0.3)
 end
 
 function Screen:Update(now)
@@ -365,7 +536,8 @@ function Screen:Relayout()
 	end
 end
 
-FX.KINDS = { shout = true, bar = true, edge = true, vignette = true, sigil = true, cursor = true }
+FX.KINDS = { shout = true, bar = true, edge = true, vignette = true, sigil = true, cursor = true,
+	shockwave = true, pillar = true, orbit = true }
 
 -- The alert's colour as r, g, b.
 function FX.Color(a)

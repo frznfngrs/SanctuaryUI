@@ -15,6 +15,18 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.2", date = "29 November 2026",
+		notes = {
+			{ "New effects in the Forge",
+				"Diablo's own ground runes as sigils (rune ring, thorn ring, necro sigil, pentagram), a shockwave, a pillar of light and orbiting embers. They sit under you, behind your legs, at any zoom: Fit to me sets them on your feet once.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "Forever's talents",
+				"Suggestions follow your class's talents as Forever has them, and classic-only ones like Elemental Mastery stay out. The buff list shows your talents: Maelstrom Weapon and the like." },
+			{ "Tidier Forge",
+				"A slimmer header, twelve effects in view, sharper pictures, and Move it places just the alert box (Done or Escape when it's right)." },
+		},
+	},
+	{
 		version = "0.39.1", date = "29 November 2026",
 		notes = {
 			{ "Suggestions in the Forge",
