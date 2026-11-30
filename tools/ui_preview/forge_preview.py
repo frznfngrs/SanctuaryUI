@@ -1,0 +1,259 @@
+"""Offline look at the Forge (Forge.lua): the real Lua in lupa against wow.lua, drawn with the
+addon's own art and fonts. Spell icons are D3 stand-ins (the game draws WoW's).
+
+Shots: the Overpower alert with the effect gallery, the globes tab, a new alert's first step, the
+spellbook, the conditions, the sounds, and the export panel; plus the preview stage mid-play.
+Run: PYTHONPATH=~/.cache/sanctuary-preview-py ~/.venv/bin/python tools/ui_preview/forge_preview.py [out_dir]
+"""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "shots")
+sys.argv = [sys.argv[0], OUT]
+src = open(os.path.join(HERE, "render.py")).read()
+exec(compile(src[:src.index("def errors():")], "render.py", "exec"))
+os.makedirs(OUT, exist_ok=True)
+
+# Stand-in spell icons: D3's buff icons, by spell ID.
+ICONS = Image.open(os.path.join(HERE, "..", "..", "art-src", "hud", "2DUIBuffIcons.png")).convert("RGBA")
+ICON_AT = {7384: (1, 3), 6572: (2, 4), 5308: (0, 19), 34428: (1, 7), 7386: (1, 8), 1160: (1, 21), 2687: (0, 17),
+           12536: (0, 28), 2457: (0, 30), 71: (2, 5), 2458: (0, 24), 1680: (0, 9), 1715: (1, 9), 100: (1, 4),
+           772: (0, 7), 78: (1, 6), 6673: (1, 10), 6552: (1, 11), 23881: (0, 18), 1719: (0, 24), 136066: (0, 6)}
+_art = art
+
+
+def art(path):
+    p = str(path)
+    if p.startswith("icon:"):
+        rc = ICON_AT.get(int(p[5:]), (2, 8))
+        return ICONS.crop((rc[1] * 64, rc[0] * 64, rc[1] * 64 + 64, rc[0] * 64 + 64))
+    return _art(path)
+
+
+lua.execute(r'''
+local ns = SanctuaryUI
+local proto = getmetatable(UIParent)
+local old = proto.__index
+local function Fit(self)
+	local f = self.fill
+	if not f then return end
+	local lo, hi, v = self.min or 0, self.max or 1, self.value or 0
+	local frac = (hi > lo) and math.max(0, math.min(1, (v - lo) / (hi - lo))) or 0
+	f.points = { { "TOPLEFT", self, "TOPLEFT", 0, 0 } }
+	f.w, f.h = math.max(0.01, (self.w or 0) * frac), self.h or 0
+end
+local extra = {
+	SetStatusBarTexture = function(self, p) self.fill = self.fill or self:CreateTexture(nil, "ARTWORK") self.fill.tex = p Fit(self) end,
+	GetStatusBarTexture = function(self) return self.fill end,
+	SetStatusBarColor = function(self, r, g, b, a) if self.fill then self.fill.vcolor = { r, g, b, a or 1 } end end,
+	SetMinMaxValues = function(self, a, b) self.min, self.max = a, b Fit(self) end,
+	SetValue = function(self, v) self.value = v Fit(self) end,
+	SetSize = function(self, w, h) self.w, self.h = w, h Fit(self) end,
+	SetText = function(self, t)
+		if self.kind == "FontString" and not self.font then error("FontString:SetText(): Font not set", 2) end
+		return old(self, "SetText")(self, t)
+	end,
+	GetAlpha = function(self) return self.alpha or 1 end,
+	GetParent = function(self) return self.parent end,
+	HasFocus = function() return false end,
+	IsForbidden = function() return false end,
+	GetEffectiveScale = function(self) local s, w = 1, self while w do s = s * (w.scale or 1) w = w.parent end return s end,
+	RegisterUnitEvent = function(self, e) self.ev[e] = true end,
+}
+proto.__index = function(t, k)
+	if extra[k] then return extra[k] end
+	return old(t, k)
+end
+ns.Fonts.Set = function(fs, role, size) fs:SetFont(role, size) end
+ns.Secret = function() return false end
+ns.ProcGlow = { Light = function() end, Fade = function() end, Douse = function() end, LitOnBar = function() return false end, Force = function() end }
+ns.MakeMover = function() return CreateFrame("Frame") end
+ns.MovedPoint = function() return 0, 0 end
+ns.Refresh = function() end
+ns.ResizeAuraButtons = function() end
+ns.DB = function() return PROFILE end
+ns.db.global = {}
+SPELLS = { [7384] = "Overpower", [6572] = "Revenge", [5308] = "Execute", [34428] = "Victory Rush", [7386] = "Sunder Armor",
+	[1160] = "Demoralizing Shout", [2687] = "Bloodrage", [2457] = "Battle Stance", [71] = "Defensive Stance", [2458] = "Berserker Stance",
+	[1680] = "Whirlwind", [1715] = "Hamstring", [100] = "Charge", [772] = "Rend", [78] = "Heroic Strike", [6673] = "Battle Shout",
+	[6552] = "Pummel", [23881] = "Bloodthirst", [1719] = "Recklessness", [12536] = "Clearcasting", [136066] = "Poison" }
+local byName = {}
+for id, n in pairs(SPELLS) do byName[n] = byName[n] or id end
+C_Spell = {
+	GetSpellName = function(id) return SPELLS[id] end,
+	GetSpellTexture = function(s) local id = type(s) == "number" and s or byName[s] return id and ("icon:" .. id) end,
+	IsSpellUsable = function() return false, false end,
+	GetSpellInfo = function(n) return byName[n] and {} or nil end,
+}
+function GetSpellTexture(s) return C_Spell.GetSpellTexture(s) end
+function UnitClass() return "Warrior", "WARRIOR" end
+function IsPlayerSpell(id) return SPELLS[id] ~= nil end
+function IsSpellKnown(id) return SPELLS[id] ~= nil end
+function GetNumShapeshiftForms() return 3 end
+local FORMS = { 2457, 71, 2458 }
+function GetShapeshiftFormInfo(i) return "icon:" .. FORMS[i], i == 3, true, FORMS[i] end
+function GetShapeshiftForm() return 3 end
+function IsInGroup() return false end
+function UnitExists() return false end
+function UnitIsDead() return false end
+function UnitCanAttack() return false end
+Enum.SpellBookSpellBank = { Player = 0 }
+local BOOK = { 7384, 6572, 5308, 34428, 7386, 1160, 2687, 1680, 1715, 100, 772, 78, 6673, 6552, 23881, 1719, 2457, 71, 2458 }
+C_SpellBook = {
+	GetNumSpellBookSkillLines = function() return 1 end,
+	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end,
+	GetSpellBookItemInfo = function(i) local id = BOOK[i] return { name = SPELLS[id], iconID = "icon:" .. id, spellID = id, isPassive = false } end,
+}
+C_XMLUtil = { GetTemplateInfo = function() return nil end }
+''')
+lua.execute("strmatch, strsub, strbyte, strchar, strfind, strlen, strrep, strformat = string.match, string.sub, string.byte, string.char, string.find, string.len, string.rep, string.format tremove, tconcat, floor = table.remove, table.concat, math.floor")
+for lib in ("LibStub/LibStub.lua", "AceSerializer-3.0/AceSerializer-3.0.lua", "LibDeflate/LibDeflate.lua"):
+    lua.execute(f'dofile("{SRC}/libs/{lib}")')
+for f in ("AlertData", "AlertFX", "Alerts", "Forge"):
+    load(f"{SRC}/{f}.lua")
+lua.execute(r'''
+local ns = SanctuaryUI
+ns.Pods = {}
+ns.Alerts.Init()
+local list = PROFILE.alerts.list
+local D = ns.AlertData
+for _, key in ipairs({ "execute", "sunder", "bloodrage" }) do
+	local a = D.New(key, "WARRIOR", list)
+	list[#list + 1] = a
+end
+list[1].show.effects = { { kind = "socket" }, { kind = "edge" }, { kind = "globe", look = "fury", globe = "health" } }
+list[1].show.sound = "chime"
+list[2].only.combat = "combat"
+list[4].on = false
+ns.Alerts.ApplySettings()
+ns.Forge.Open(list[1].id)
+FORGE = ns.Forge.Debug()
+''')
+
+
+def shot(name, setup="", play=None, after=""):
+    lua.execute(setup + '''
+    local d = FORGE
+    d.ui.playFrom = nil
+    SanctuaryUI.Forge.Debug().frame:Hide() SanctuaryUI.Forge.Debug().frame:Show()
+    ''')
+    lua.execute("SanctuaryUI.Forge.Open() " + after)
+    if play is not None:
+        lua.execute(f'''
+        local d = FORGE
+        d.ui.playFrom = GetTime() - {play}
+        local tick = d.frame.scripts.OnUpdate
+        tick(d.frame)
+        d.ui.playFrom = d.stage.startedAt
+        for i = 1, 3 do tick(d.frame) end
+        ''')
+    lua.execute('''
+    HIDDEN = {}
+    for _, w in ipairs(ALL) do
+        if w.shown and w.alpha == 0 then w.shown = false HIDDEN[#HIDDEN + 1] = w end
+    end
+    ''')
+    draw(os.path.join(OUT, name), "SanctuaryUIForge", K=1.0, pad=10)
+    lua.execute("for _, w in ipairs(HIDDEN) do w.shown = true end")
+    print("wrote", name)
+
+
+shot("forge-show.png", 'FORGE.ui.open = "show" FORGE.ui.tab = "screen"', play=1.0)
+shot("forge-globes.png", 'FORGE.ui.open = "show" FORGE.ui.tab = "console"', play=1.0)
+shot("forge-only.png", 'FORGE.ui.open = "only"')
+shot("forge-sound.png", 'FORGE.ui.open = "sound"')
+lua.execute("SanctuaryUI.Forge.New()")
+shot("forge-new.png")
+shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "reaction" a.trigger.outcomes = { ["player:BLOCK"] = true }')
+shot("forge-export.png", after='SanctuaryUI.Forge.ShowShare("export")')
+e, p = lua.eval("ERRORS"), lua.eval("PRINTED")
+errs = [e[i] for i in range(1, len(e) + 1)]
+logs = [p[i] for i in range(1, len(p) + 1) if "forge" in str(p[i]).lower() or "error" in str(p[i]).lower()]
+print("errors:", errs[:10], "logs:", logs[:10])
+
+# ---- clicking through a new alert, as a player would, and what it saves
+lua.execute(r'''
+local ns = SanctuaryUI
+local F = ns.Forge
+local function visible(w) while w do if not w.shown then return false end w = w.parent end return true end
+local function inside(w, root)
+	if not root then return true end
+	while w do if w == root then return true end w = w.parent end
+	return false
+end
+function CLICK(text, where)
+	local root = where == "drawer" and FORGE.frame.drawer or where == "left" and nil
+	for _, w in ipairs(ALL) do
+		if w.kind == "FontString" and w.text == text and visible(w) and inside(w, root) then
+			local b = w.parent
+			while b and not (b.scripts and b.scripts.OnClick) do b = b.parent end
+			if b then b.scripts.OnClick(b) return true end
+		end
+	end
+	error("nothing to click says " .. text .. " (drawer: " .. tostring(FORGE.ui.open) .. ")")
+end
+FAILS = {}
+function CHECK(ok, what) io.write((ok and "ok   " or "FAIL ") .. what .. "\n") if not ok then FAILS[#FAILS + 1] = what end end
+SanctuaryUI.Forge.Open()
+local before = #PROFILE.alerts.list
+F.New()
+local list = PROFILE.alerts.list
+local a = list[#list]
+CHECK(#list == before + 1 and a.trigger.kind == "", "Forge a new alert adds a blank one")
+CLICK("Something happens in the fight")
+CHECK(a.trigger.kind == "reaction" and a.trigger.outcomes["target:DODGE"], "picking the moment fills it in (your target dodges)")
+CHECK(FORGE.ui.open == "spell", "and walks on to the spell")
+CLICK("Revenge", "drawer")
+CHECK(a.spell == "Revenge" and a.name == "Revenge", "a click in the spellbook names it")
+CHECK(FORGE.ui.open == "secs", "and walks on to how long")
+CLICK("8 seconds")
+CHECK(a.trigger.seconds == 8 and FORGE.ui.open == "show", "8 seconds, then the effects")
+CLICK("ON YOUR SCREEN", "drawer")
+CLICK("Shout", "drawer")
+CLICK("Edge glow", "drawer")
+CHECK(#a.show.effects == 3 and a.show.effects[2].kind == "shout" and a.show.effects[3].kind == "edge", "effects stack (socket, shout, edge)")
+CLICK("Big socket", "drawer")
+CHECK(#a.show.effects == 2 and a.show.effects[1].kind == "shout", "clicking one again takes it off")
+CLICK("GLOBES & STATUES")
+CLICK("Rime", "drawer")
+CHECK(a.show.effects[3] and a.show.effects[3].kind == "globe" and a.show.effects[3].look == "rime", "a globe look goes on")
+CLICK("health globe")
+CHECK(a.show.effects[3].globe == "health", "and onto the health globe")
+CLICK("any time")
+CLICK("In combat", "drawer")
+CLICK("In a dungeon or raid", "drawer")
+CHECK(a.only.combat == "combat" and a.only.place == "instance", "conditions")
+CLICK("None")
+CLICK("> War horn")
+CHECK(a.show.sound == "horn", "a sound")
+CLICK("your own attacks only")
+CHECK(a.trigger.yours == false, "the own-attacks word toggles")
+-- A recipe, one click (the left column's).
+local n = #list
+FORGE.ui.open = "when"
+F.Open()
+CLICK("Victory Rush")
+CHECK(#list == n + 1 and list[#list].template == "victoryRush", "a recipe adds a ready alert")
+-- A buff alert can't keep effects the game can't run.
+local r = list[#list - 1]
+FORGE.ui.selected = r.id
+FORGE.ui.open = "when"
+F.Open()
+CLICK("A buff lands on you")
+local kinds = {}
+for _, e in ipairs(r.show.effects) do kinds[#kinds + 1] = e.kind end
+CHECK(r.trigger.kind == "buff" and table.concat(kinds, ",") == "shout,edge", "turning it into a buff alert keeps only what the game can run: " .. table.concat(kinds, ","))
+-- Round trip through the share panel.
+F.ShowShare("export")
+local text = D and nil
+''')
+lua.execute(r'''
+local ns = SanctuaryUI
+local list = PROFILE.alerts.list
+local text = ns.AlertData.Encode({ list[1], list[2] })
+local got = ns.AlertData.Decode(text)
+local desc = {}
+for _, e in ipairs(got and got[1].show.effects or {}) do desc[#desc + 1] = e.kind .. ":" .. tostring(e.look) end
+CHECK(got and #got == 2 and got[1].show.effects[3] and got[1].show.effects[3].look == "fury", "export and import keep the effects: " .. (got and got[1].name or "?") .. " " .. table.concat(desc, ","))
+''')
+f = lua.eval("FAILS")
+print("FORGE FLOW:", "all passed" if len(f) == 0 else f"{len(f)} failed")

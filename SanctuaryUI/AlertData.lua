@@ -1,0 +1,530 @@
+SanctuaryUI = SanctuaryUI or {}
+local ns = SanctuaryUI
+ns.AlertData = ns.AlertData or {}
+local D = ns.AlertData
+
+-- Skill alerts, the data side: what an alert is, the recipes each class starts from, the
+-- effects an alert can show, the sentence that says what it does, and the strings alerts are
+-- shared with. The Forge (Forge.lua) edits these; Alerts.lua and AlertFX.lua play them.
+--
+-- An alert is plain data (no code, ever), so one pasted from someone else can only be a wrong
+-- setting, never a script. Clean() keeps only the fields below, of the right type and in range.
+--
+--   id, name, on, class (nil = any class), template (the recipe it came from), spell (a name or
+--   an ID; for buffs, several with commas), spellID (for the icon), trigger, only, show
+--   trigger.kind:
+--     usable    the game says you can press the skill (Execute, Victory Rush, Hammer of Wrath)
+--     reaction  for `seconds` after an outcome in the fight (Overpower after a dodge); `yours`
+--               counts your target's outcomes only when your own attack caused them; `stance`
+--               is the stance the skill needs (shown on the corner, and its usability trusted)
+--     cast      for `seconds` after you cast the spell; `targetBound` ends it on a new target
+--     buff      while the buff is on you, shown by the client itself (exact in combat), so
+--               only the effects in BUFF_EFFECTS, no conditions and no sound
+--   only: combat (any | combat | calm), stance (0 = any, or a stance/form's spell ID),
+--     target (any | enemy | boss), group (any | group | solo), place (any | instance | world)
+--   show: effects (a list, see EFFECTS), color (COLORS), icon (blank = the spell's), text
+--     (blank = the spell's name), timer, sound
+
+D.PREFIX = "!SUIA1!"
+local MAX_LEN = 512 * 1024
+local MAX_ALERTS = 60
+local MAX_EFFECTS = 8
+
+D.KINDS = { "reaction", "usable", "cast", "buff" }
+D.KIND_NAMES = {
+	usable = "A skill lights up",
+	reaction = "Something happens in the fight",
+	cast = "You cast a spell",
+	buff = "A buff lands on you",
+}
+D.KIND_HELP = {
+	usable = "The game says you can press it now: Execute, Victory Rush, Hammer of Wrath.",
+	reaction = "Your target dodges, you parry, you block... Overpower, Revenge, Riposte.",
+	cast = "A timer runs after it: Sunder Armor, a shout, a debuff you keep up.",
+	buff = "Clearcasting, Shadow Trance, Slice and Dice. Exact even in combat.",
+}
+-- What each kind is, in combat, on this client (the Forge's note under the preview).
+D.KIND_TRUTH = {
+	reaction = "Works in combat: the game tells us every dodge, parry and block. In a group only the ones your own swings and skills caused count.",
+	usable = "Works in combat: the game answers \"can I press this now?\" at any time.",
+	cast = "Works in combat: your own casts are always known. The time is the spell's usual length; the game hides the real debuff on your target.",
+	buff = "Exact in combat, with the real time left and stacks, because the game itself shows it. The catch: only a socket, an edge glow and a shout, and no sound or \"only if\".",
+}
+
+-- Melee outcomes UNIT_COMBAT reports in plain words, on you and your target.
+D.OUTCOMES = {
+	["target:DODGE"] = "Your target dodges",
+	["target:PARRY"] = "Your target parries",
+	["target:BLOCK"] = "Your target blocks",
+	["player:DODGE"] = "You dodge",
+	["player:PARRY"] = "You parry",
+	["player:BLOCK"] = "You block",
+}
+D.OUTCOME_ORDER = { "target:DODGE", "target:PARRY", "target:BLOCK", "player:DODGE", "player:PARRY", "player:BLOCK" }
+
+D.SOUNDS = {
+	none = false,
+	chime = { 12889, "ALARM_CLOCK_WARNING_3" },
+	warning = { 8959, "RAID_WARNING" },
+	bell = { 8960, "READY_CHECK" },
+	gong = { 8458, "PVP_THROUGH_QUEUE" },
+	horn = { 8459, "PVP_ENTER_QUEUE" },
+	anvil = { 3175, "UI_BLACKSMITHING_CRAFT" },
+}
+D.SOUND_NAMES = { none = "None", chime = "Chime", warning = "Raid warning", bell = "Ready check", gong = "Gong", horn = "War horn", anvil = "Anvil" }
+D.SOUND_ORDER = { "none", "chime", "warning", "bell", "gong", "horn", "anvil" }
+
+-- Colours an alert's effects take. tint: GlobeAura.lua's for globe looks.
+D.COLORS = {
+	ice = { 0.56, 0.82, 1.0, tint = "frost", name = "Ice" },
+	ember = { 1.0, 0.6, 0.25, tint = "fire", name = "Ember" },
+	blood = { 0.9, 0.2, 0.15, tint = "blood", name = "Blood" },
+	holy = { 1.0, 0.86, 0.5, tint = "holy", name = "Holy" },
+	fel = { 0.5, 1.0, 0.4, tint = "nature", name = "Fel" },
+	void = { 0.7, 0.48, 1.0, tint = "shadow", name = "Void" },
+	storm = { 0.45, 0.7, 1.0, tint = "storm", name = "Storm" },
+	steel = { 0.8, 0.84, 0.9, tint = "steel", name = "Steel" },
+}
+D.COLOR_ORDER = { "ice", "ember", "blood", "holy", "fel", "void", "storm", "steel" }
+
+-- The effects an alert can show. thumb: its picture's place in Art/forge.png's gallery.
+D.EFFECTS = {
+	socket = { name = "Big socket", desc = "over your head, with its time", thumb = 22, tab = "screen" },
+	shout = { name = "Shout", desc = "its name, in big letters", thumb = 23, tab = "screen" },
+	bar = { name = "Timer bar", desc = "a D3 bar draining", thumb = 24, tab = "screen" },
+	edge = { name = "Edge glow", desc = "the screen's edges pulse", thumb = 25, tab = "screen" },
+	vignette = { name = "Screen pulse", desc = "one heartbeat of colour", thumb = 26, tab = "screen" },
+	sigil = { name = "Sigil at your feet", desc = "a turning rune circle", thumb = 27, tab = "screen" },
+	cursor = { name = "Ring on your cursor", desc = "follows the mouse", thumb = 28, tab = "screen" },
+	barglow = { name = "Light its socket", desc = "the bar's proc light on the skill", thumb = 29, tab = "bars" },
+	globe = { name = "Globe look", tab = "console" },
+	statue = { name = "Statue", tab = "console" },
+}
+D.SCREEN_ORDER = { "socket", "shout", "bar", "edge", "vignette", "sigil", "cursor" }
+D.BUFF_EFFECTS = { socket = true, edge = true, shout = true }
+
+-- Globe looks (GlobeAura.lua draws them): look/choice as GlobeAura's LookOf reads them.
+D.LOOKS = {
+	{ key = "radiate", name = "Radiance", desc = "rays off the glass", thumb = 0, choice = "radiate" },
+	{ key = "storm", name = "Storm", desc = "arcs crawl on the globe", thumb = 1, storm = true },
+	{ key = "swirl", name = "Swirl", desc = "light wheels round it", thumb = 2, choice = "swirl" },
+	{ key = "fury", name = "Fury", desc = "the gargoyle wakes, a whirlpool", thumb = 3, choice = "fury", globe = "health" },
+	{ key = "pour", name = "Pour", desc = "light pours in", thumb = 4, choice = "pour" },
+	{ key = "inhale", name = "Inhale", desc = "rays drawn inward", thumb = 5, choice = "inhale" },
+	{ key = "upwell", name = "Upwell", desc = "the liquid glows and rises", thumb = 6, choice = "upwell" },
+	{ key = "shell", name = "Crystal shell", desc = "facets over the glass", thumb = 7, choice = "shell" },
+	{ key = "aegis", name = "Aegis", desc = "a golden rune band", thumb = 8, choice = "aegis" },
+	{ key = "rime", name = "Rime", desc = "frost grows in", thumb = 9, choice = "rime" },
+	{ key = "hex", name = "Hex ward", desc = "violet ward lines", thumb = 10, choice = "hex" },
+	{ key = "bulwark", name = "Bulwark", desc = "iron plates", thumb = 11, choice = "bulwark" },
+	{ key = "halo", name = "Halo", desc = "a ring of light above", thumb = 12, choice = "halo" },
+	{ key = "bloom", name = "Bloom", desc = "leaves drift up", thumb = 13, choice = "bloom" },
+	{ key = "vines", name = "Vines", desc = "a vine over the glass", thumb = 14, choice = "vines" },
+	{ key = "veil", name = "Veil", desc = "curtains of light", thumb = 15, choice = "veil" },
+	{ key = "rain", name = "Rain", desc = "drops ring the liquid", thumb = 16, choice = "rain" },
+	{ key = "pulse", name = "Pulse", desc = "a beat through the liquid", thumb = 17, choice = "pulse" },
+	{ key = "embers", name = "Embers", desc = "sparks rise", thumb = 18, choice = "embers" },
+}
+D.LOOK_BY_KEY = {}
+for _, l in ipairs(D.LOOKS) do D.LOOK_BY_KEY[l.key] = l end
+D.STATUES = {
+	{ key = "angel", name = "Angel's eyes", desc = "blue and wispy", thumb = 19 },
+	{ key = "gargoyle", name = "Gargoyle's eyes", desc = "red and burning", thumb = 20 },
+	{ key = "wings", name = "Angel's wings", desc = "golden light", thumb = 21 },
+}
+D.STATUE_BY_KEY = {}
+for _, s in ipairs(D.STATUES) do D.STATUE_BY_KEY[s.key] = s end
+D.GLOBE_NAMES = { health = "health globe", power = "resource globe" }
+
+D.COMBAT_NAMES = { any = "Any time", combat = "In combat", calm = "Out of combat" }
+D.TARGET_NAMES = { any = "Any target", enemy = "An enemy targeted", boss = "Your target is a boss" }
+D.GROUP_NAMES = { any = "Alone or grouped", group = "In a group", solo = "Alone" }
+D.PLACE_NAMES = { any = "Anywhere", instance = "In a dungeon or raid", world = "Out in the world" }
+
+-- Recipes: what "New alert" offers per class, ready to use. id: a spell to name it by (so it
+-- reads in your language); name: the English name if the id gives nothing. seed: added on a
+-- character's first visit, so a class has something useful before the Forge is ever opened.
+local S = function(kind, more) local t = { kind = kind } for k, v in pairs(more or {}) do t[k] = v end return t end
+D.TEMPLATES = {
+	{ key = "overpower", class = "WARRIOR", id = 7384, name = "Overpower", seed = true, note = "after your target dodges",
+		trigger = S("reaction", { outcomes = { ["target:DODGE"] = true }, yours = true, seconds = 5, stance = 2457 }),
+		effects = { { kind = "socket" }, { kind = "barglow" } }, color = "ice" },
+	{ key = "revenge", class = "WARRIOR", id = 6572, name = "Revenge", note = "after you block, dodge or parry",
+		trigger = S("reaction", { outcomes = { ["player:DODGE"] = true, ["player:PARRY"] = true, ["player:BLOCK"] = true }, seconds = 5, stance = 71 }),
+		effects = { { kind = "socket" } }, color = "steel" },
+	{ key = "execute", class = "WARRIOR", id = 5308, name = "Execute", note = "when your target is low",
+		trigger = S("usable"), effects = { { kind = "shout" }, { kind = "vignette" } }, color = "blood" },
+	{ key = "victoryRush", class = "WARRIOR", id = 34428, name = "Victory Rush", note = "after a killing blow",
+		trigger = S("usable"), effects = { { kind = "socket" } }, color = "holy" },
+	{ key = "sunder", class = "WARRIOR", id = 7386, name = "Sunder Armor", note = "a 30 s timer",
+		trigger = S("cast", { seconds = 30, targetBound = true }), effects = { { kind = "bar" } }, color = "ember" },
+	{ key = "demoShout", class = "WARRIOR", id = 1160, name = "Demoralizing Shout", note = "a 30 s timer",
+		trigger = S("cast", { seconds = 30 }), effects = { { kind = "bar" } }, color = "ember" },
+	{ key = "bloodrage", class = "WARRIOR", id = 2687, name = "Bloodrage", note = "the gargoyle wakes",
+		trigger = S("cast", { seconds = 10 }), effects = { { kind = "globe", look = "fury", globe = "health" } }, color = "blood" },
+	{ key = "riposte", class = "ROGUE", id = 14251, name = "Riposte", seed = true, note = "after you parry",
+		trigger = S("reaction", { outcomes = { ["player:PARRY"] = true }, seconds = 5 }),
+		effects = { { kind = "socket" }, { kind = "edge" } }, color = "ember" },
+	{ key = "sliceAndDice", class = "ROGUE", id = 5171, name = "Slice and Dice", note = "while it's on you",
+		trigger = S("buff"), effects = { { kind = "socket" } }, color = "holy" },
+	{ key = "counterattack", class = "HUNTER", id = 19306, name = "Counterattack", seed = true, note = "after you parry",
+		trigger = S("reaction", { outcomes = { ["player:PARRY"] = true }, seconds = 5 }), effects = { { kind = "socket" } }, color = "ember" },
+	{ key = "mongooseBite", class = "HUNTER", id = 1495, name = "Mongoose Bite", seed = true, note = "after your target dodges",
+		trigger = S("reaction", { outcomes = { ["target:DODGE"] = true }, yours = true, seconds = 5 }), effects = { { kind = "socket" } }, color = "fel" },
+	{ key = "quickShots", class = "HUNTER", id = 6150, name = "Quick Shots", note = "while it's on you",
+		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "ember" },
+	{ key = "clearcastingMage", class = "MAGE", id = 12536, name = "Clearcasting", seed = true, note = "a free spell",
+		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "ice" },
+	{ key = "shadowTrance", class = "WARLOCK", id = 17941, name = "Shadow Trance", seed = true, note = "an instant Shadow Bolt",
+		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "void" },
+	{ key = "clearcastingDruid", class = "DRUID", id = 16870, name = "Clearcasting", seed = true, note = "a free spell",
+		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "fel" },
+	{ key = "clearcastingShaman", class = "SHAMAN", id = 16246, name = "Clearcasting", note = "cheaper spells",
+		trigger = S("buff"), effects = { { kind = "socket" } }, color = "storm" },
+	{ key = "hammerOfWrath", class = "PALADIN", id = 24275, name = "Hammer of Wrath", note = "when your target is low",
+		trigger = S("usable"), effects = { { kind = "shout" }, { kind = "socket" } }, color = "holy" },
+	{ key = "surgeOfLight", class = "PRIEST", name = "Surge of Light", note = "a free Smite or Flash Heal",
+		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "holy" },
+}
+local byKey = {}
+for _, t in ipairs(D.TEMPLATES) do byKey[t.key] = t end
+D.TEMPLATE_BY_KEY = byKey
+
+local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return GetSpellInfo and (GetSpellInfo(id)) end
+
+local function Plain(v)
+	return v ~= nil and not (ns.Secret and ns.Secret(v))
+end
+
+local function SpellName(id)
+	if type(id) ~= "number" then return nil end
+	local ok, name = pcall(GetSpellName, id)
+	return ok and Plain(name) and type(name) == "string" and name ~= "" and name or nil
+end
+D.SpellName = SpellName
+
+function D.TemplateName(t)
+	return SpellName(t.id) or t.name
+end
+
+local function Copy(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in pairs(v) do out[k] = Copy(x) end
+	return out
+end
+D.Copy = Copy
+
+local function NewID(list)
+	local used = {}
+	for _, a in ipairs(list or {}) do used[a.id or ""] = true end
+	local n = #(list or {}) + 1
+	while used["a" .. n] do n = n + 1 end
+	return "a" .. n
+end
+D.NewID = NewID
+
+-- Every field an alert can have, with the value a missing one means.
+local function Blank(kind)
+	return {
+		on = true,
+		name = "",
+		spell = "",
+		trigger = {
+			kind = kind or "usable",
+			outcomes = {},
+			yours = true,
+			seconds = 5,
+			stance = 0,
+			power = false,
+			targetBound = false,
+		},
+		only = { combat = "any", stance = 0, target = "any", group = "any", place = "any" },
+		show = { effects = { { kind = "socket" } }, color = "ice", icon = "", text = "", timer = true, sound = "none" },
+	}
+end
+
+-- Fills what an alert lacks (an older one, an import) so readers never meet a nil.
+function D.Fill(a)
+	local blank = Blank(a.trigger and a.trigger.kind)
+	for k, v in pairs(blank) do
+		if a[k] == nil then
+			a[k] = Copy(v)
+		elseif type(v) == "table" and type(a[k]) == "table" then
+			for k2, v2 in pairs(v) do
+				if a[k][k2] == nil then a[k][k2] = Copy(v2) end
+			end
+		end
+	end
+	-- The first version had a glow switch on the socket instead of a list of effects.
+	a.show.glow = nil
+	return a
+end
+
+-- A new alert from a recipe key, or blank of a kind ("blank:reaction", or "blank" for none yet).
+function D.New(from, class, list)
+	local a
+	local kind = type(from) == "string" and from:match("^blank:?(%a*)$")
+	if kind then
+		a = Blank(kind ~= "" and kind or nil)
+		if kind == "" then a.trigger.kind = "" end -- the Forge asks for it first
+		a.class = class
+		a.name = "New alert"
+		if kind == "reaction" then a.trigger.outcomes = { ["target:DODGE"] = true } end
+		if kind == "cast" then a.trigger.seconds = 10 end
+	else
+		local t = byKey[from]
+		if not t then return nil end
+		a = Blank(t.trigger.kind)
+		for k, v in pairs(t.trigger) do a.trigger[k] = Copy(v) end
+		a.class = t.class
+		a.template = t.key
+		local name = D.TemplateName(t)
+		a.name = name
+		a.spell = name
+		a.spellID = t.id
+		a.show.effects = Copy(t.effects or { { kind = "socket" } })
+		a.show.color = t.color or "ice"
+	end
+	a.id = NewID(list)
+	return a
+end
+
+-- Whether an effect can go on an alert of this kind (buff alerts: only what the client runs).
+function D.EffectAllowed(a, kind)
+	if a.trigger.kind == "buff" then return D.BUFF_EFFECTS[kind] == true end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Cleaning untrusted alerts (imports, profiles from elsewhere).
+
+local function Str(v, max)
+	if type(v) ~= "string" then return nil end
+	-- No escape sequences: colour codes, links and textures stay out of pasted text.
+	v = v:gsub("|", "/")
+	return v:sub(1, max)
+end
+
+local function Bool(v)
+	if type(v) == "boolean" then return v end
+	return nil
+end
+
+local function Num(v, lo, hi)
+	if type(v) ~= "number" or v ~= v then return nil end
+	return math.max(lo, math.min(hi, v))
+end
+
+local function OneOf(v, set)
+	if type(v) == "string" and set[v] ~= nil then return v end
+	return nil
+end
+
+local KIND_SET = { [""] = true } -- "": a new alert whose moment isn't picked yet
+for _, k in ipairs(D.KINDS) do KIND_SET[k] = true end
+local GLOBE_SET = { health = true, power = true }
+
+local function CleanEffect(raw)
+	if type(raw) ~= "table" then return nil end
+	local kind = OneOf(raw.kind, D.EFFECTS)
+	if not kind then return nil end
+	local e = { kind = kind }
+	if kind == "globe" then
+		e.look = OneOf(raw.look, D.LOOK_BY_KEY)
+		if not e.look then return nil end
+		e.globe = OneOf(raw.globe, GLOBE_SET) or "power"
+	elseif kind == "statue" then
+		e.statue = OneOf(raw.statue, D.STATUE_BY_KEY)
+		if not e.statue then return nil end
+	end
+	return e
+end
+
+-- A cleaned copy of one alert, or nil if it isn't one.
+function D.Clean(raw)
+	if type(raw) ~= "table" or type(raw.trigger) ~= "table" then return nil end
+	local kind = OneOf(raw.trigger.kind, KIND_SET)
+	if not kind then return nil end
+	local a = Blank(kind)
+	a.id = Str(raw.id, 24)
+	a.name = Str(raw.name, 48) or ""
+	a.on = Bool(raw.on) ~= false
+	a.class = type(raw.class) == "string" and raw.class:match("^%u+$") and raw.class:sub(1, 16) or nil
+	a.template = type(raw.template) == "string" and byKey[raw.template] and raw.template or nil
+	a.spell = Str(raw.spell, 200) or ""
+	a.spellID = Num(raw.spellID, 1, 10000000)
+	if a.spellID then a.spellID = math.floor(a.spellID) end
+
+	local t = raw.trigger
+	if type(t.outcomes) == "table" then
+		for key in pairs(D.OUTCOMES) do
+			if t.outcomes[key] == true then a.trigger.outcomes[key] = true end
+		end
+	end
+	local yours = Bool(t.yours)
+	if yours ~= nil then a.trigger.yours = yours end
+	a.trigger.seconds = Num(t.seconds, 0.5, 600) or a.trigger.seconds
+	a.trigger.stance = math.floor(Num(t.stance, 0, 10000000) or 0)
+	a.trigger.power = Bool(t.power) or false
+	a.trigger.targetBound = Bool(t.targetBound) or false
+
+	if type(raw.only) == "table" then
+		a.only.combat = OneOf(raw.only.combat, D.COMBAT_NAMES) or "any"
+		a.only.stance = math.floor(Num(raw.only.stance, 0, 10000000) or 0)
+		a.only.target = OneOf(raw.only.target, D.TARGET_NAMES) or "any"
+		a.only.group = OneOf(raw.only.group, D.GROUP_NAMES) or "any"
+		a.only.place = OneOf(raw.only.place, D.PLACE_NAMES) or "any"
+	end
+	if type(raw.show) == "table" then
+		a.show.icon = Str(raw.show.icon, 200) or ""
+		a.show.text = Str(raw.show.text, 48) or ""
+		local timer = Bool(raw.show.timer)
+		if timer ~= nil then a.show.timer = timer end
+		a.show.sound = OneOf(raw.show.sound, D.SOUND_NAMES) or "none"
+		a.show.color = OneOf(raw.show.color, D.COLORS) or "ice"
+		if type(raw.show.effects) == "table" then
+			a.show.effects = {}
+			for _, e in ipairs(raw.show.effects) do
+				local clean = CleanEffect(e)
+				if clean and #a.show.effects < MAX_EFFECTS and D.EffectAllowed(a, clean.kind) then
+					a.show.effects[#a.show.effects + 1] = clean
+				end
+			end
+		elseif raw.show.glow == false then
+			a.show.effects = { { kind = "socket" } }
+		end
+	end
+	return a
+end
+
+-- Cleans a whole list (a profile's, after import): bad entries go, IDs stay unique.
+function D.CleanList(list)
+	if type(list) ~= "table" then return {} end
+	local out, seen = {}, {}
+	for _, raw in ipairs(list) do
+		local a = D.Clean(raw)
+		if a and #out < MAX_ALERTS then
+			if not a.id or seen[a.id] then a.id = NewID(out) end
+			seen[a.id] = true
+			out[#out + 1] = a
+		end
+	end
+	return out
+end
+
+---------------------------------------------------------------------------
+-- Words.
+
+local function Lower(s)
+	return (s:gsub("^%u", string.lower))
+end
+
+function D.Seconds(n)
+	if n == math.floor(n) then return ("%d s"):format(n) end
+	return ("%.1f s"):format(n)
+end
+
+-- The name the alert is about: the spell's name, its ID's name, or what was typed.
+function D.SpellLabel(a)
+	local text = a.spell or ""
+	local id = tonumber(text)
+	if id then return SpellName(id) or ("spell " .. id) end
+	text = text:gsub("^%s+", ""):gsub("%s+$", "")
+	if text == "" then return nil end
+	return text
+end
+
+-- What sets an alert off, in a few words ("your target dodges (your own attacks)").
+function D.WhenWords(a)
+	local t = a.trigger
+	if t.kind == "reaction" then
+		local parts = {}
+		for _, key in ipairs(D.OUTCOME_ORDER) do
+			if t.outcomes[key] then parts[#parts + 1] = Lower(D.OUTCOMES[key]) end
+		end
+		return #parts > 0 and table.concat(parts, " or ") or nil
+	end
+	return t.kind ~= "" and D.KIND_NAMES[t.kind] and Lower(D.KIND_NAMES[t.kind]) or nil
+end
+
+function D.EffectName(e)
+	if e.kind == "globe" then
+		local l = D.LOOK_BY_KEY[e.look]
+		return (l and l.name or e.look) .. " · " .. (D.GLOBE_NAMES[e.globe] or "globe")
+	elseif e.kind == "statue" then
+		local s = D.STATUE_BY_KEY[e.statue]
+		return s and s.name or e.statue
+	end
+	local info = D.EFFECTS[e.kind]
+	return info and info.name or e.kind
+end
+
+-- One line for the list: what it does.
+function D.Sentence(a)
+	local spell = D.SpellLabel(a) or "(no spell yet)"
+	local t = a.trigger
+	if t.kind == "reaction" then
+		return ("%s for %s after %s%s"):format(spell, D.Seconds(t.seconds), D.WhenWords(a) or "(nothing picked)",
+			(t.yours and (t.outcomes["target:DODGE"] or t.outcomes["target:PARRY"] or t.outcomes["target:BLOCK"])) and " (yours)" or "")
+	elseif t.kind == "usable" then
+		return ("When %s can be pressed"):format(spell)
+	elseif t.kind == "cast" then
+		return ("For %s after %s"):format(D.Seconds(t.seconds), spell)
+	elseif t.kind == "buff" then
+		return ("While %s is on you"):format(spell)
+	end
+	return "Pick a moment"
+end
+
+---------------------------------------------------------------------------
+-- Share strings: "!SUIA1!" then the alerts, AceSerializer'd, deflated, printable.
+
+local function Libs()
+	local ser = LibStub and LibStub("AceSerializer-3.0", true)
+	local deflate = LibStub and LibStub("LibDeflate", true)
+	return ser, deflate
+end
+
+function D.Encode(alerts)
+	local ser, deflate = Libs()
+	if not ser or not deflate then return nil, "The export libraries didn't load." end
+	local list = {}
+	for _, a in ipairs(alerts) do
+		local c = Copy(a)
+		c.id = nil -- the importer gives each its own
+		list[#list + 1] = c
+	end
+	local packed = deflate:CompressDeflate(ser:Serialize({ v = 1, alerts = list }), { level = 9 })
+	return D.PREFIX .. deflate:EncodeForPrint(packed)
+end
+
+-- The alerts in a pasted string, cleaned, or nil and why.
+function D.Decode(text)
+	if type(text) ~= "string" then return nil, "Nothing pasted." end
+	text = text:gsub("%s", "")
+	if text == "" then return nil, "Nothing pasted." end
+	if #text > MAX_LEN then return nil, "That is far too long to be a list of alerts." end
+	if text:sub(1, #D.PREFIX) ~= D.PREFIX then
+		if text:sub(1, 6) == "!SUI1!" then
+			return nil, "That's a whole profile: import it under Setup > Import / Export."
+		end
+		return nil, "That isn't a SanctuaryUI alert string (it should start with " .. D.PREFIX .. ")."
+	end
+	local ser, deflate = Libs()
+	if not ser or not deflate then return nil, "The import libraries didn't load." end
+	local packed = deflate:DecodeForPrint(text:sub(#D.PREFIX + 1))
+	local raw = packed and deflate:DecompressDeflate(packed)
+	if not raw then return nil, "The string is damaged or cut short: copy all of it again." end
+	local ok, payload = ser:Deserialize(raw)
+	if not ok or type(payload) ~= "table" or type(payload.alerts) ~= "table" then
+		return nil, "The string is damaged: its alerts couldn't be read."
+	end
+	local list = {}
+	for _, raw in ipairs(payload.alerts) do
+		local a = D.Clean(raw)
+		if a and #list < MAX_ALERTS then list[#list + 1] = a end
+	end
+	if #list == 0 then return nil, "There are no alerts this version can use in that string." end
+	return list
+end

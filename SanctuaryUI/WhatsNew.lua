@@ -15,6 +15,18 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.0", date = "29 November 2026",
+		notes = {
+			{ "The Forge: skill alerts",
+				"Make your own alerts, WeakAuras-style, as a sentence: when your target dodges, show Overpower. Recipes for your class, a live preview, /forge to open.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "Effects to stack",
+				"Big sockets, shouts, timer bars, edge glows, a rune circle at your feet, the globe looks, the statues' eyes and wings, or the skill's own button lit." },
+			{ "Share alerts",
+				"Export and Import in the Forge pass alerts as a line of text. They're only settings: nothing in them can run." },
+		},
+	},
+	{
 		version = "0.38.0", date = "28 November 2026",
 		notes = {
 			{ "A globe for your pet",

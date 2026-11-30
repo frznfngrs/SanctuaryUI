@@ -297,7 +297,8 @@ end
 -- draws goes through here; what is about the game (is it a real shield) uses effect.look.
 local function LookOf(effect)
 	local looks = Opt().looks
-	local choice = looks and looks[effect.key]
+	-- An alert's effect (ns.GlobeAura.SetExternal) names its look itself.
+	local choice = (looks and looks[effect.key]) or effect.choice
 	if effect.look == "flare" then
 		if choice == "burst" or (choice and HEAL_SLOTS[choice]) then return "flare", choice end
 		return "flare", effect.heal or "burst"
@@ -2946,17 +2947,31 @@ end
 
 local function Enabled(effect)
 	local opt = Opt()
-	return opt.enabled and opt.effects[effect.key]
+	return effect.external or (opt.enabled and opt.effects[effect.key])
+end
+
+-- Effects other modules switch on and off (Alerts.lua). They are about no cast or buff, so they
+-- stay out of Watch.lua's list (its readings would end them); each carries its own state in
+-- effect.st and is always enabled. Kept on the module's table: this file is at Lua's limit of
+-- 200 locals.
+ns.GlobeAura.externals = {}
+function ns.GlobeAura.All()
+	local ext = ns.GlobeAura.externals
+	if #ext == 0 then return ns.Watch.EFFECTS end
+	local all = {}
+	for _, e in ipairs(ns.Watch.EFFECTS) do all[#all + 1] = e end
+	for _, e in ipairs(ext) do all[#all + 1] = e end
+	return all
 end
 
 -- The effects one look on one globe shows: up, enabled, strongest first, at most STACK.
 local function Choose(g, look)
 	local list = {}
 	local knownShield = false
-	for _, effect in ipairs(ns.Watch.EFFECTS) do
+	for _, effect in ipairs(ns.GlobeAura.All()) do
 		if #list >= STACK then break end
 		if LookOf(effect) == look and Enabled(effect) and GlobeFor(effect.globe) == g then
-			local st = ns.Watch.State(effect.key)
+			local st = effect.st or ns.Watch.State(effect.key)
 			-- The shield from anyone follows the same absorb as a known shield: one is enough.
 			local redundant = effect.kind == "absorb" and knownShield
 			if st and st.up and not redundant then
@@ -3463,7 +3478,7 @@ local function PrepareStorm()
 	local wanted = Opt().renderedStorm ~= false
 	if wanted then
 		wanted = false
-		for _, effect in ipairs(ns.Watch.EFFECTS) do
+		for _, effect in ipairs(ns.GlobeAura.All()) do
 			if effect.storm and Enabled(effect) and (effect.class == class or effect.class == "ANY") and LookOf(effect) == "radiate" then
 				wanted = true
 				break
@@ -3511,7 +3526,7 @@ local warmed = {}
 local function PrepareStyles()
 	local want = {}
 	local _, class = UnitClass("player")
-	for _, effect in ipairs(ns.Watch.EFFECTS) do
+	for _, effect in ipairs(ns.GlobeAura.All()) do
 		if Enabled(effect) and (effect.class == class or effect.class == "ANY") then
 			local look, style = LookOf(effect)
 			local g = look == "surge" and style ~= "swirl" and GlobeFor(effect.globe)
@@ -3536,7 +3551,7 @@ local function PrepareStyles()
 	end
 	-- The same for one-off heals.
 	local healWant = {}
-	for _, effect in ipairs(ns.Watch.EFFECTS) do
+	for _, effect in ipairs(ns.GlobeAura.All()) do
 		if effect.look == "flare" and Enabled(effect) and (effect.class == class or effect.class == "ANY") then
 			local _, heal = LookOf(effect)
 			if heal ~= "burst" then
@@ -3565,7 +3580,7 @@ local function PrepareStyles()
 			shieldWant[name][g] = true
 		end
 	end
-	for _, effect in ipairs(ns.Watch.EFFECTS) do
+	for _, effect in ipairs(ns.GlobeAura.All()) do
 		if Enabled(effect) and (effect.class == class or effect.class == "ANY") then
 			local look, style = LookOf(effect)
 			local g = look == "shell" and GlobeFor(effect.globe)
@@ -3628,6 +3643,47 @@ local function PrepareStyles()
 		if not shieldWant[name] and warmed[name] then
 			warmed[name] = nil
 			ForgetWarm(slots)
+		end
+	end
+end
+
+-- An alert's globe effect on or off (Alerts.lua). effect: { key, look ("radiate", "surge" or
+-- "shell"), choice (the look's own name: fury, rime...), storm, globe ("health" or "power"),
+-- tint, strength }. seconds: how long it lasts, for the last seconds' blink (nil: until off).
+function ns.GlobeAura.SetExternal(effect, up, seconds)
+	if not driver then return end
+	local ext, known = ns.GlobeAura.externals, false
+	for _, e in ipairs(ext) do
+		if e == effect then known = true end
+	end
+	if not known then
+		if not up then return end
+		effect.external, effect.class = true, "ANY"
+		effect.st = effect.st or { up = false, since = 0 }
+		ext[#ext + 1] = effect
+		PrepareStyles()
+	end
+	local st, now = effect.st, GetTime()
+	local was = st.up
+	st.up = up and true or false
+	if up then
+		st.start, st.length, st.source = now, seconds, "cast"
+		st.expires = seconds and now + seconds or nil
+		if not was then st.since = now end
+	end
+	local g = GlobeFor(effect.globe)
+	local look = LookOf(effect)
+	if g and g.looks[look] then Refresh(g, look, up and (was and "refreshed" or "cast") or "gone", effect.key) end
+	Wake()
+end
+
+-- Forget an alert's effect (deleted, or its look changed).
+function ns.GlobeAura.DropExternal(effect)
+	local ext = ns.GlobeAura.externals
+	for i = #ext, 1, -1 do
+		if ext[i] == effect then
+			if effect.st and effect.st.up then ns.GlobeAura.SetExternal(effect, false) end
+			table.remove(ext, i)
 		end
 	end
 end

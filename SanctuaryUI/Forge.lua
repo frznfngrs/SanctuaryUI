@@ -1,0 +1,1823 @@
+SanctuaryUI = SanctuaryUI or {}
+local ns = SanctuaryUI
+ns.Forge = ns.Forge or {}
+local F = ns.Forge
+
+-- The Forge: where skill alerts are made (/forge). D3's window, in three columns:
+--
+--   left    your alerts (on/off gem, icon, what each does), Forge a new alert, the recipes for
+--           your class (one click adds one), Import and Export
+--   middle  the alert as a sentence of gold words: WHEN / OPENS / ONLY IF / SHOW / PLAY. A word
+--           opens its drawer underneath: the moments, your spellbook, how long, the conditions,
+--           the sounds, and the gallery of effects (on your screen, globes and statues, your
+--           bars). A new alert walks through them in order.
+--   right   a preview on a shrunk copy of your screen that plays on every change, the real thing
+--           on your screen, and what this kind of alert can and can't do on this client
+--
+-- Alerts are AlertData.lua's records in the profile; Alerts.lua and AlertFX.lua play them. The
+-- window is drawn in the mockup's pixels (mockups/forge-concept.html) on a half-scale canvas,
+-- like the Run Report.
+
+local W, H = 1460, 960
+local HALF = 0.5
+local BASE_SCALE = 1.6
+local MOST_OF_SCREEN = 0.92
+local HEAD_H = 156
+local ATLAS = 1024
+local THUMB_W, THUMB_H, THUMB_Y = 128, 96, 160
+
+local LEFT_X, LEFT_W = 30, 330
+local MID_X, MID_W = 384, 610
+local RIGHT_X, RIGHT_W = 1018, 412
+local TOP = 180
+local ROW_H, ROW_PITCH, ROWS = 60, 66, 6
+local RECIPE_H, RECIPE_PITCH, RECIPES = 40, 44, 4
+local STAGE_W, STAGE_H = 412, 540
+local REAL_H = 768 -- the screen height the stage stands for, in UI units
+local CHIP_H, LINE_PITCH = 36, 43
+local KW_W = 118
+
+local GOLD = { 0.85, 0.72, 0.42 }
+local GOLD2 = { 0.94, 0.84, 0.6 }
+local CREAM = { 0.94, 0.89, 0.78 }
+local MUTED = { 0.64, 0.58, 0.49 }
+local DIM = { 0.43, 0.39, 0.32 }
+local BRONZE = { 0.48, 0.35, 0.18 }
+local LINE = { 0.17, 0.14, 0.1 }
+local RED = { 1, 0.38, 0.32 }
+
+local D -- ns.AlertData
+local frame, canvas
+local ui = { open = "show", tab = "screen", listTop = 0, recipeTop = 0, spellFilter = "" }
+
+local function Opt() return ns.DB().alerts end
+
+local function Secret(v) return ns.Secret(v) end
+
+---------------------------------------------------------------------------
+-- Building blocks.
+
+local function Text(parent, role, size, color, justify)
+	local fs = parent:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(fs, role, size, "")
+	fs:SetJustifyH(justify or "LEFT")
+	fs:SetJustifyV("MIDDLE")
+	local c = color or CREAM
+	fs:SetTextColor(c[1], c[2], c[3])
+	if fs.SetWordWrap then fs:SetWordWrap(true) end
+	return fs
+end
+
+local function At(region, x, y, w, h)
+	region:ClearAllPoints()
+	region:SetPoint("TOPLEFT", canvas, "TOPLEFT", x, -y)
+	if w then region:SetWidth(w) end
+	if h then region:SetHeight(h) end
+	return region
+end
+
+local function Fill(parent, r, g, b, a, layer, sub)
+	local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+	t:SetColorTexture(r, g, b, a or 1)
+	return t
+end
+
+-- A 1-pixel frame of lines round a region, recoloured with SetColor.
+local function Border(parent, color, layer)
+	local b = {}
+	for i = 1, 4 do b[i] = Fill(parent, 0, 0, 0, 1, layer or "BORDER") end
+	b[1]:SetPoint("TOPLEFT") b[1]:SetPoint("TOPRIGHT") b[1]:SetHeight(1)
+	b[2]:SetPoint("BOTTOMLEFT") b[2]:SetPoint("BOTTOMRIGHT") b[2]:SetHeight(1)
+	b[3]:SetPoint("TOPLEFT") b[3]:SetPoint("BOTTOMLEFT") b[3]:SetWidth(1)
+	b[4]:SetPoint("TOPRIGHT") b[4]:SetPoint("BOTTOMRIGHT") b[4]:SetWidth(1)
+	function b.SetColor(_, r, g, bb, a)
+		for i = 1, 4 do b[i]:SetColorTexture(r, g, bb, a or 1) end
+	end
+	b:SetColor((color or BRONZE)[1], (color or BRONZE)[2], (color or BRONZE)[3])
+	return b
+end
+
+local function Panel(parent, dark)
+	local p = CreateFrame("Frame", nil, parent)
+	p.bg = Fill(p, 0, 0, 0, dark or 0.32)
+	p.bg:SetAllPoints()
+	p.border = Border(p, LINE)
+	return p
+end
+
+local function Heading(parent, x, y, word, note)
+	local h = At(Text(parent, "title", 17, GOLD), x, y)
+	h:SetText(word)
+	if note then
+		local n = Text(parent, "body", 14, MUTED)
+		n:SetPoint("LEFT", h, "RIGHT", 12, -1)
+		n:SetText(note)
+		h.note = n
+	end
+	return h
+end
+
+local function Thumb(tex, index)
+	if not (ns.Art.Require("forge") and ns.Art.Apply(tex, "forge")) then
+		tex:SetColorTexture(0.05, 0.045, 0.04, 1)
+		return
+	end
+	local x, y = (index % 8) * THUMB_W, THUMB_Y + math.floor(index / 8) * THUMB_H
+	tex:SetTexCoord(x / ATLAS, (x + THUMB_W) / ATLAS, y / ATLAS, (y + THUMB_H) / ATLAS)
+end
+
+local function AtlasPiece(tex, x0, y0, x1, y1)
+	if ns.Art.Require("forge") and ns.Art.Apply(tex, "forge") then
+		tex:SetTexCoord(x0 / ATLAS, x1 / ATLAS, y0 / ATLAS, y1 / ATLAS)
+		return true
+	end
+	return false
+end
+
+-- The stone socket with an icon in it.
+local function Socket(parent, size)
+	local s = CreateFrame("Frame", nil, parent)
+	s:SetSize(size, size)
+	s.socket = s:CreateTexture(nil, "BACKGROUND")
+	if ns.Art.Apply(s.socket, "socket") then
+		s.socket:SetTexCoord(unpack(ns.Art.SOCKET_TEXCOORD))
+	else
+		s.socket:SetColorTexture(0.05, 0.05, 0.05, 0.9)
+	end
+	local inset = ns.Art.SOCKET_INSET
+	local fw, fh = size / (1 - inset.left - inset.right), size / (1 - inset.top - inset.bottom)
+	s.socket:SetPoint("TOPLEFT", -fw * inset.left, fh * inset.top)
+	s.socket:SetPoint("BOTTOMRIGHT", fw * inset.right, -fh * inset.bottom)
+	s.icon = s:CreateTexture(nil, "ARTWORK")
+	s.icon:SetAllPoints()
+	s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	return s
+end
+
+local function Gem(parent, size)
+	local g = parent:CreateTexture(nil, "ARTWORK")
+	g:SetSize(size, size)
+	if ns.Art.Apply(g, "mote") then
+		g:SetBlendMode("ADD")
+	else
+		g:SetColorTexture(1, 0.8, 0.3, 1)
+	end
+	function g.Lit(_, on)
+		if on then g:SetVertexColor(1, 0.78, 0.3) g:SetAlpha(1) else g:SetVertexColor(0.5, 0.5, 0.5) g:SetAlpha(0.35) end
+	end
+	return g
+end
+
+-- A D3 button: dark red, a bronze line, its word in the title face.
+local function RedButton(parent, w, h, word, onClick, dark)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w, h)
+	b.top = Fill(b, dark and 0.16 or 0.36, dark and 0.13 or 0.08, dark and 0.1 or 0.06, 1)
+	b.top:SetPoint("TOPLEFT") b.top:SetPoint("TOPRIGHT") b.top:SetHeight(h / 2)
+	b.bottom = Fill(b, dark and 0.08 or 0.19, dark and 0.065 or 0.03, dark and 0.05 or 0.02, 1)
+	b.bottom:SetPoint("BOTTOMLEFT") b.bottom:SetPoint("BOTTOMRIGHT") b.bottom:SetHeight(h / 2)
+	b.border = Border(b, { 0.54, 0.41, 0.2 })
+	b.text = Text(b, "title", 15, GOLD2, "CENTER")
+	b.text:SetPoint("CENTER")
+	b.text:SetText(word)
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 0.7, 0.35, 0.12)
+	hl:SetBlendMode("ADD")
+	b:SetScript("OnClick", onClick)
+	return b
+end
+
+-- A gold word in the sentence (and the drawers' smaller pills). state: "normal", "open",
+-- "ghost" (dashed: a choice not made), "need" (waiting for you), "on" (a pill that's picked).
+local function Chip(parent, size)
+	local c = CreateFrame("Button", nil, parent)
+	c.size = size or 19
+	c.bg = Fill(c, 0.1, 0.08, 0.06, 1)
+	c.bg:SetAllPoints()
+	c.border = Border(c, BRONZE)
+	c.glow = c:CreateTexture(nil, "BACKGROUND", nil, -1)
+	c.glow:SetPoint("TOPLEFT", -6, 6)
+	c.glow:SetPoint("BOTTOMRIGHT", 6, -6)
+	if ns.Art.Apply(c.glow, "buttonGlow") then c.glow:SetBlendMode("ADD") else c.glow:SetColorTexture(1, 0.8, 0.4, 0.2) end
+	c.glow:Hide()
+	c.icon = c:CreateTexture(nil, "ARTWORK")
+	c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	c.text = Text(c, "body", c.size, GOLD2)
+	local hl = c:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 0.75, 0.4, 0.1)
+	hl:SetBlendMode("ADD")
+	return c
+end
+
+local function DressChip(c, label, icon, state, h, role)
+	h = h or CHIP_H
+	c:SetHeight(h)
+	-- Pooled: whatever face and tooltip it had last time go.
+	ns.Fonts.Set(c.text, role or "body", c.size, "")
+	c:SetScript("OnEnter", nil)
+	c:SetScript("OnLeave", nil)
+	local pad = math.floor(h * 0.3)
+	c.text:SetText(label)
+	c.text:ClearAllPoints()
+	if icon then
+		c.icon:SetTexture(icon)
+		c.icon:SetSize(h - 12, h - 12)
+		c.icon:ClearAllPoints()
+		c.icon:SetPoint("LEFT", 6, 0)
+		c.icon:Show()
+		c.text:SetPoint("LEFT", c.icon, "RIGHT", 7, 0)
+	else
+		c.icon:Hide()
+		c.text:SetPoint("LEFT", pad, 0)
+	end
+	local w = (c.text:GetStringWidth() or 40) + pad * 2 + (icon and (h - 12 + 7 + 6 - pad) or 0)
+	c:SetWidth(math.ceil(w))
+	state = state or "normal"
+	c.state = state
+	local tc = (state == "ghost") and DIM or (state == "need" and { 0.95, 0.76, 0.48 }) or GOLD2
+	if state == "pill" then tc = MUTED end
+	c.text:SetTextColor(tc[1], tc[2], tc[3])
+	if state == "open" or state == "on" then
+		c.border:SetColor(0.94, 0.84, 0.6)
+		c.bg:SetColorTexture(0.17, 0.12, 0.07, 1)
+	elseif state == "ghost" then
+		c.border:SetColor(0.3, 0.25, 0.18)
+		c.bg:SetColorTexture(0.05, 0.04, 0.03, 0.6)
+	elseif state == "pill" then
+		c.border:SetColor(0.23, 0.19, 0.14)
+		c.bg:SetColorTexture(0.05, 0.04, 0.03, 1)
+	else
+		c.border:SetColor(BRONZE[1], BRONZE[2], BRONZE[3])
+		c.bg:SetColorTexture(0.1, 0.08, 0.06, 1)
+	end
+	c.glow:SetShown(state == "open" or state == "need")
+	c.glow:SetVertexColor(1, 0.78, 0.4)
+	c.glow:SetAlpha(state == "need" and 0.5 or 0.35)
+end
+
+-- Pools: frames made once and handed out again on each draw.
+local function Pool(make)
+	return { free = 1, items = {}, make = make }
+end
+
+local function Take(pool, parent)
+	local item = pool.items[pool.free]
+	if not item then
+		item = pool.make(parent)
+		pool.items[pool.free] = item
+	end
+	pool.free = pool.free + 1
+	item:Show()
+	return item
+end
+
+local function Reset(pool)
+	for i = 1, #pool.items do pool.items[i]:Hide() end
+	pool.free = 1
+end
+
+local function Tip(widget, title, text)
+	widget:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(title, 1, 0.82, 0.5)
+		if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+		GameTooltip:Show()
+	end)
+	widget:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+---------------------------------------------------------------------------
+-- The alerts.
+
+local function MyClass()
+	local _, class = UnitClass("player")
+	return class
+end
+
+local function Mine()
+	return ns.Alerts.Mine()
+end
+
+local function Current()
+	for _, a in ipairs(Mine()) do
+		if a.id == ui.selected then return a end
+	end
+	local first = Mine()[1]
+	ui.selected = first and first.id or nil
+	return first
+end
+
+local Render -- below
+
+-- Saved: the engine takes the change now, the window draws it, the preview replays.
+local function Changed(noReplay)
+	if ns.Alerts.ApplySettings then ns.Alerts.ApplySettings() end
+	if not noReplay then ui.playFrom = GetTime() end
+	Render()
+end
+
+local function SpellIcon(spell)
+	if spell == nil or spell == "" then return nil end
+	local fn = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+	local ok, icon = pcall(fn, tonumber(spell) or spell)
+	return ok and icon and not Secret(icon) and icon or nil
+end
+
+local function IconOf(a)
+	return (ns.Alerts.IconOf and ns.Alerts.IconOf(a)) or 134400
+end
+
+local function Add(a)
+	local list = Opt().list
+	a.id = D.NewID(list)
+	list[#list + 1] = a
+	ui.selected = a.id
+	return a
+end
+
+local function Remove(id)
+	local list = Opt().list
+	for i, a in ipairs(list) do
+		if a.id == id then
+			table.remove(list, i)
+			break
+		end
+	end
+	ui.selected = nil
+end
+
+local function HasEffect(a, kind, extra)
+	for i, e in ipairs(a.show.effects) do
+		if e.kind == kind and (not extra or e[extra[1]] == extra[2]) then return i end
+	end
+	return nil
+end
+
+local function Timed(a)
+	return a.trigger.kind == "reaction" or a.trigger.kind == "cast"
+end
+
+-- The drawer to go to after this one, while a new alert is being walked through.
+local function NextStep(a, from)
+	if from == "when" then return (a.spell == "" or a.spell == nil) and "spell" or (Timed(a) and "secs" or "show") end
+	if from == "spell" then return Timed(a) and "secs" or "show" end
+	if from == "secs" then return "show" end
+	return ui.open
+end
+
+---------------------------------------------------------------------------
+-- The left column: your alerts and the recipes.
+
+local rows, recipeRows = {}, {}
+
+local function MakeRow(parent, h, small)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(LEFT_W, h)
+	r.bg = Fill(r, 0.03, 0.025, 0.02, 0.75)
+	r.bg:SetAllPoints()
+	r.border = Border(r, { 0.17, 0.14, 0.1 })
+	r.socket = Socket(r, small and 28 or 40)
+	r.socket:SetPoint("LEFT", small and 10 or 30, 0)
+	if not small then
+		r.gem = CreateFrame("Button", nil, r)
+		r.gem:SetSize(22, 22)
+		r.gem:SetPoint("LEFT", 4, 0)
+		r.gem.tex = Gem(r.gem, 22)
+		r.gem.tex:SetAllPoints()
+		Tip(r.gem, "On or off")
+	end
+	r.name = Text(r, "body", small and 16 or 18, CREAM)
+	r.name:SetPoint("TOPLEFT", r.socket, "TOPRIGHT", 12, small and 2 or 1)
+	r.name:SetPoint("RIGHT", -24, 0)
+	r.name:SetWidth(LEFT_W - (small and 74 or 104))
+	r.name:SetHeight(small and 18 or 21)
+	r.desc = Text(r, "body", small and 12 or 13, MUTED)
+	r.desc:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+	r.desc:SetPoint("RIGHT", -10, 0)
+	r.desc:SetWidth(LEFT_W - (small and 60 or 90))
+	r.desc:SetHeight(small and 15 or 32)
+	r.desc:SetJustifyV("TOP")
+	if small then
+		r.plus = Text(r, "title", 22, GOLD, "CENTER")
+		r.plus:SetPoint("RIGHT", -8, 0)
+		r.plus:SetText("+")
+	end
+	local hl = r:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 0.75, 0.4, 0.06)
+	hl:SetBlendMode("ADD")
+	r.pointer = r:CreateTexture(nil, "OVERLAY")
+	r.pointer:SetSize(10, 14)
+	r.pointer:SetPoint("RIGHT", r, "LEFT", -2, 0)
+	r.pointer:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+	r.pointer:Hide()
+	return r
+end
+
+local function BuildLeft()
+	frame.forgeNew = RedButton(canvas, LEFT_W, 46, "FORGE A NEW ALERT", function() F.New() end)
+	At(frame.forgeNew, LEFT_X, TOP)
+	frame.listHead = Heading(canvas, LEFT_X, TOP + 68, "YOUR ALERTS", "")
+	for i = 1, ROWS do
+		local r = MakeRow(canvas, ROW_H)
+		At(r, LEFT_X, TOP + 100 + (i - 1) * ROW_PITCH)
+		r:SetScript("OnClick", function(self)
+			if self.alert then
+				ui.selected = self.alert.id
+				ui.open = "show"
+				ui.playFrom = GetTime()
+				Render()
+			end
+		end)
+		r.gem:SetScript("OnClick", function()
+			local a = r.alert
+			if a then
+				a.on = not a.on
+				Changed(true)
+			end
+		end)
+		r:EnableMouseWheel(true)
+		r:SetScript("OnMouseWheel", function(_, delta) F.ScrollList(-delta) end)
+		rows[i] = r
+	end
+	frame.listMore = Text(canvas, "body", 13, DIM, "CENTER")
+	At(frame.listMore, LEFT_X, TOP + 100 + ROWS * ROW_PITCH - 4, LEFT_W, 16)
+	frame.empty = Text(canvas, "body", 15, MUTED)
+	At(frame.empty, LEFT_X + 6, TOP + 110, LEFT_W - 12, 60)
+	frame.empty:SetText("No alerts for your class yet. Forge one, or add a recipe below.")
+
+	local recipeY = TOP + 100 + ROWS * ROW_PITCH + 22
+	frame.recipeHead = Heading(canvas, LEFT_X, recipeY, "RECIPES", "ready-made, one click")
+	for i = 1, RECIPES do
+		local r = MakeRow(canvas, RECIPE_H, true)
+		At(r, LEFT_X, recipeY + 32 + (i - 1) * RECIPE_PITCH)
+		r:SetScript("OnClick", function(self)
+			if not self.recipe then return end
+			local a = D.New(self.recipe.key, MyClass(), Opt().list)
+			if a then
+				Add(a)
+				ui.open = "show"
+				Changed()
+			end
+		end)
+		r:EnableMouseWheel(true)
+		r:SetScript("OnMouseWheel", function(_, delta) F.ScrollRecipes(-delta) end)
+		recipeRows[i] = r
+	end
+	frame.import = RedButton(canvas, (LEFT_W - 10) / 2, 38, "IMPORT", function() F.ShowShare("import") end, true)
+	At(frame.import, LEFT_X, H - 58)
+	frame.export = RedButton(canvas, (LEFT_W - 10) / 2, 38, "EXPORT", function() F.ShowShare("export") end, true)
+	At(frame.export, LEFT_X + (LEFT_W + 10) / 2, H - 58)
+end
+
+local function Recipes()
+	local list = {}
+	for _, t in ipairs(D.TEMPLATES) do
+		if t.class == MyClass() then list[#list + 1] = t end
+	end
+	return list
+end
+
+function F.ScrollList(step)
+	ui.listTop = math.max(0, math.min(#Mine() - ROWS, ui.listTop + step))
+	Render()
+end
+
+function F.ScrollRecipes(step)
+	ui.recipeTop = math.max(0, math.min(#Recipes() - RECIPES, ui.recipeTop + step))
+	Render()
+end
+
+local function RenderLeft()
+	local list = Mine()
+	local class = MyClass()
+	frame.listHead.note:SetText(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class or "")
+	ui.listTop = math.max(0, math.min(ui.listTop, #list - ROWS))
+	for i, r in ipairs(rows) do
+		local a = list[ui.listTop + i]
+		r.alert = a
+		r:SetShown(a ~= nil)
+		if a then
+			local sel = a.id == ui.selected
+			r.socket.icon:SetTexture(IconOf(a))
+			r.name:SetText(a.name ~= "" and a.name or "(no name)")
+			r.desc:SetText(D.Sentence(a))
+			r.gem.tex:Lit(a.on)
+			r.border:SetColor(sel and 0.61 or 0.17, sel and 0.48 or 0.14, sel and 0.24 or 0.1)
+			r.bg:SetColorTexture(sel and 0.14 or 0.03, sel and 0.1 or 0.025, sel and 0.05 or 0.02, 0.8)
+			r.pointer:SetShown(sel)
+			r.name:SetTextColor(a.on and CREAM[1] or MUTED[1], a.on and CREAM[2] or MUTED[2], a.on and CREAM[3] or MUTED[3])
+		end
+	end
+	local hidden = #list - ROWS
+	frame.listMore:SetText(hidden > 0 and ("scroll for %d more"):format(hidden) or "")
+	frame.empty:SetShown(#list == 0)
+
+	local recipes = Recipes()
+	ui.recipeTop = math.max(0, math.min(ui.recipeTop, #recipes - RECIPES))
+	frame.recipeHead:SetShown(#recipes > 0)
+	frame.recipeHead.note:SetShown(#recipes > 0)
+	for i, r in ipairs(recipeRows) do
+		local t = recipes[ui.recipeTop + i]
+		r.recipe = t
+		r:SetShown(t ~= nil)
+		if t then
+			r.socket.icon:SetTexture(SpellIcon(t.id) or SpellIcon(t.name) or 134400)
+			r.name:SetText(D.TemplateName(t))
+			r.desc:SetText(t.note or "")
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- The middle: the alert's name, its sentence, and the drawer.
+
+local chips = nil -- Pool, made in BuildMiddle
+local drawer = {}
+
+local function BuildMiddle()
+	frame.title = Text(canvas, "title", 34, GOLD2)
+	At(frame.title, MID_X, TOP - 2, MID_W - 220, 44)
+	frame.rename = CreateFrame("Button", nil, canvas)
+	frame.rename:SetAllPoints(frame.title)
+	Tip(frame.rename, "Rename", "Click to give this alert a name of its own.")
+	frame.nameBox = CreateFrame("EditBox", nil, canvas)
+	At(frame.nameBox, MID_X, TOP + 2, MID_W - 220, 36)
+	frame.nameBox:SetAutoFocus(false)
+	frame.nameBox:SetMaxLetters(48)
+	ns.Fonts.Set(frame.nameBox, "body", 24, "")
+	frame.nameBox:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+	local nb = Fill(frame.nameBox, 0.02, 0.02, 0.015, 1)
+	nb:SetAllPoints()
+	Border(frame.nameBox, BRONZE)
+	frame.nameBox:SetTextInsets(8, 8, 0, 0)
+	frame.nameBox:Hide()
+	frame.rename:SetScript("OnClick", function()
+		local a = Current()
+		if not a then return end
+		frame.nameBox:SetText(a.name or "")
+		frame.nameBox:Show()
+		frame.nameBox:SetFocus()
+		frame.nameBox:HighlightText()
+	end)
+	local function Done(self, save)
+		local a = Current()
+		if save and a then
+			local text = self:GetText():gsub("|", "/"):gsub("^%s+", ""):gsub("%s+$", "")
+			if text ~= "" then a.name = text end
+		end
+		self:ClearFocus()
+		self:Hide()
+		Changed(true)
+	end
+	frame.nameBox:SetScript("OnEnterPressed", function(self) Done(self, true) end)
+	frame.nameBox:SetScript("OnEscapePressed", function(self) Done(self, false) end)
+	frame.nameBox:SetScript("OnEditFocusLost", function(self) if self:IsShown() then Done(self, true) end end)
+
+	frame.onOff = RedButton(canvas, 64, 32, "ON", function()
+		local a = Current()
+		if a then
+			a.on = not a.on
+			Changed(true)
+		end
+	end, true)
+	At(frame.onOff, MID_X + MID_W - 210, TOP + 6)
+	frame.copy = RedButton(canvas, 66, 32, "COPY", function()
+		local a = Current()
+		if not a then return end
+		local c = D.Copy(a)
+		c.name = (a.name ~= "" and a.name or "Alert") .. " (copy)"
+		Add(c)
+		Changed()
+	end, true)
+	At(frame.copy, MID_X + MID_W - 140, TOP + 6)
+	Tip(frame.copy, "Copy", "A second alert just like this one, to change.")
+	frame.delete = RedButton(canvas, 66, 32, "DELETE", function()
+		local a = Current()
+		if a then StaticPopup_Show("SANCTUARYUI_FORGE_DELETE", a.name ~= "" and a.name or "this alert") end
+	end, true)
+	At(frame.delete, MID_X + MID_W - 66, TOP + 6)
+
+	frame.sentence = Panel(canvas, 0.3)
+	At(frame.sentence, MID_X, TOP + 52, MID_W, 250)
+	chips = Pool(function(parent) return Chip(parent) end)
+	frame.keywords = {}
+	for i = 1, 6 do
+		local kw = Text(frame.sentence, "title", 15, GOLD)
+		kw:SetSize(KW_W, CHIP_H)
+		frame.keywords[i] = kw
+	end
+	frame.words = Pool(function(parent) return Text(parent, "body", 19, MUTED) end)
+	frame.hint = Text(canvas, "body", 14, MUTED)
+
+	frame.drawer = Panel(canvas, 0.55)
+	frame.drawer.border:SetColor(0.42, 0.33, 0.16)
+	frame.drawerTitle = Text(frame.drawer, "title", 15, GOLD)
+	frame.drawerTitle:SetPoint("TOPLEFT", 16, -14)
+	frame.drawerTitle:SetHeight(18)
+	drawer.pills = Pool(function(parent) return Chip(parent, 15) end)
+	drawer.labels = Pool(function(parent) return Text(parent, "title", 13, MUTED) end)
+	drawer.notes = Pool(function(parent) return Text(parent, "body", 14, MUTED) end)
+	drawer.cards = Pool(function(parent)
+		local c = CreateFrame("Button", nil, parent)
+		c.bg = Fill(c, 0.03, 0.025, 0.02, 1)
+		c.bg:SetAllPoints()
+		c.border = Border(c, { 0.23, 0.18, 0.13 })
+		c.pic = c:CreateTexture(nil, "ARTWORK")
+		c.pic:SetPoint("TOPLEFT", 1, -1)
+		c.pic:SetPoint("TOPRIGHT", -1, -1)
+		c.name = Text(c, "body", 15, CREAM)
+		c.desc = Text(c, "body", 12, MUTED)
+		c.check = Gem(c, 24)
+		c.check:SetPoint("TOPRIGHT", -2, -2)
+		c.shade = Fill(c, 0, 0, 0, 0.6, "OVERLAY")
+		c.shade:SetAllPoints()
+		c.tag = Text(c, "title", 11, { 0.79, 0.69, 0.54 }, "CENTER")
+		c.tag:SetPoint("TOPLEFT", 6, -6)
+		local hl = c:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 0.75, 0.4, 0.08)
+		hl:SetBlendMode("ADD")
+		return c
+	end)
+	drawer.triggers = Pool(function(parent)
+		local t = CreateFrame("Button", nil, parent)
+		t.bg = Fill(t, 0.03, 0.025, 0.02, 1)
+		t.bg:SetAllPoints()
+		t.border = Border(t, { 0.23, 0.18, 0.13 })
+		t.socket = Socket(t, 40)
+		t.socket:SetPoint("TOPLEFT", 12, -12)
+		t.name = Text(t, "body", 18, CREAM)
+		t.name:SetPoint("TOPLEFT", t.socket, "TOPRIGHT", 12, 2)
+		t.name:SetPoint("RIGHT", -10, 0)
+		t.name:SetHeight(22)
+		t.desc = Text(t, "body", 13, MUTED)
+		t.desc:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -2)
+		t.desc:SetPoint("RIGHT", -10, 0)
+		t.desc:SetHeight(36)
+		t.desc:SetJustifyV("TOP")
+		t.tag = Text(t, "title", 11, { 0.79, 0.69, 0.54 }, "RIGHT")
+		t.tag:SetPoint("TOPRIGHT", -8, -8)
+		local hl = t:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 0.75, 0.4, 0.07)
+		hl:SetBlendMode("ADD")
+		return t
+	end)
+	drawer.spells = Pool(function(parent)
+		local s = CreateFrame("Button", nil, parent)
+		s:SetSize(140, 40)
+		s.bg = Fill(s, 0.03, 0.025, 0.02, 1)
+		s.bg:SetAllPoints()
+		s.border = Border(s, { 0.17, 0.14, 0.1 })
+		s.socket = Socket(s, 28)
+		s.socket:SetPoint("LEFT", 6, 0)
+		s.name = Text(s, "body", 14, CREAM)
+		s.name:SetPoint("LEFT", s.socket, "RIGHT", 8, 0)
+		s.name:SetPoint("RIGHT", -4, 0)
+		s.name:SetHeight(36)
+		local hl = s:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 0.75, 0.4, 0.08)
+		hl:SetBlendMode("ADD")
+		return s
+	end)
+	drawer.search = CreateFrame("EditBox", nil, frame.drawer)
+	drawer.search:SetAutoFocus(false)
+	drawer.search:SetHeight(34)
+	ns.Fonts.Set(drawer.search, "body", 17, "")
+	drawer.search:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+	drawer.search:SetTextInsets(10, 10, 0, 0)
+	local sb = Fill(drawer.search, 0.02, 0.02, 0.015, 1)
+	sb:SetAllPoints()
+	Border(drawer.search, { 0.29, 0.24, 0.16 })
+	drawer.search.hint = Text(drawer.search, "body", 16, DIM)
+	drawer.search.hint:SetPoint("LEFT", 10, 0)
+	drawer.search:SetScript("OnTextChanged", function(self, user)
+		self.hint:SetShown(self:GetText() == "")
+		if user then
+			ui.spellFilter = self:GetText()
+			ui.spellTop = 0
+			F.RenderDrawer()
+		end
+	end)
+	drawer.search:SetScript("OnEnterPressed", function(self)
+		local a = Current()
+		local text = self:GetText():gsub("|", "/"):gsub("^%s+", ""):gsub("%s+$", "")
+		if a and text ~= "" then
+			a.spell, a.spellID = text, tonumber(text)
+			if a.name == "New alert" or a.name == "" then a.name = D.SpellLabel(a) or text end
+			ui.open = NextStep(a, "spell")
+			self:ClearFocus()
+			Changed()
+		end
+	end)
+	drawer.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	drawer.search:Hide()
+	drawer.words = CreateFrame("EditBox", nil, frame.drawer)
+	drawer.words:SetAutoFocus(false)
+	drawer.words:SetHeight(30)
+	drawer.words:SetMaxLetters(48)
+	ns.Fonts.Set(drawer.words, "body", 15, "")
+	drawer.words:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+	drawer.words:SetTextInsets(8, 8, 0, 0)
+	local wb = Fill(drawer.words, 0.02, 0.02, 0.015, 1)
+	wb:SetAllPoints()
+	Border(drawer.words, { 0.29, 0.24, 0.16 })
+	drawer.words:SetScript("OnEnterPressed", function(self)
+		local a = Current()
+		if a then
+			a.show.text = self:GetText():gsub("|", "/")
+			self:ClearFocus()
+			Changed()
+		end
+	end)
+	drawer.words:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	drawer.words:Hide()
+	frame.drawer:EnableMouseWheel(true)
+	frame.drawer:SetScript("OnMouseWheel", function(_, delta)
+		ui.scroll = math.max(0, (ui.scroll or 0) - delta)
+		F.RenderDrawer()
+	end)
+end
+
+-- Lays out the sentence: a keyword, then its words and chips, wrapping inside the box.
+local function SentenceLine(i, y, kw, parts)
+	local box = frame.sentence
+	local label = frame.keywords[i]
+	label:ClearAllPoints()
+	label:SetPoint("TOPLEFT", box, "TOPLEFT", 16, -y)
+	label:SetText(kw)
+	label:Show()
+	local x, maxX = 16 + KW_W, MID_W - 14
+	for _, p in ipairs(parts) do
+		local w
+		local item
+		if p.word then
+			item = Take(frame.words, box)
+			ns.Fonts.Set(item, "body", p.small and 15 or 19, "")
+			item:SetText(p.word)
+			item:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
+			w = (item:GetStringWidth() or 30) + 2
+			if p.small then
+				item:SetWidth(maxX - x)
+				w = maxX - x
+			end
+		else
+			item = Take(chips, box)
+			DressChip(item, p.label, p.icon, p.state)
+			item:SetScript("OnClick", p.click)
+			w = item:GetWidth()
+		end
+		if x + w > maxX and x > 16 + KW_W then
+			x, y = 16 + KW_W, y + LINE_PITCH
+		end
+		item:ClearAllPoints()
+		item:SetPoint("TOPLEFT", box, "TOPLEFT", x, -y)
+		if p.word then item:SetHeight(CHIP_H) end
+		x = x + w + 8
+	end
+	return y + LINE_PITCH
+end
+
+local function OpenDrawer(key)
+	return function()
+		ui.open = key
+		ui.scroll = 0
+		Render()
+	end
+end
+
+local CONDITION_WORDS = {
+	combat = function(v) return v ~= "any" and D.COMBAT_NAMES[v] end,
+	target = function(v) return v ~= "any" and D.TARGET_NAMES[v] end,
+	group = function(v) return v ~= "any" and D.GROUP_NAMES[v] end,
+	place = function(v) return v ~= "any" and D.PLACE_NAMES[v] end,
+}
+
+local function RenderSentence(a)
+	Reset(chips)
+	Reset(frame.words)
+	for _, kw in ipairs(frame.keywords) do kw:Hide() end
+	local t = a.trigger
+	local open = ui.open
+	local function S(key) return open == key and "open" or "normal" end
+	local y, line = 14, 0
+	local function Line(kw, parts)
+		line = line + 1
+		y = SentenceLine(line, y, kw, parts)
+	end
+
+	-- WHEN
+	local when = {}
+	if t.kind == "" then
+		when[1] = { label = "pick a moment", state = "need", click = OpenDrawer("when") }
+	else
+		when[1] = { label = D.WhenWords(a) or "pick what", state = S("when"), click = OpenDrawer("when") }
+		if t.kind == "reaction" and (t.outcomes["target:DODGE"] or t.outcomes["target:PARRY"] or t.outcomes["target:BLOCK"]) then
+			when[2] = { label = t.yours and "your own attacks only" or "anyone's attacks", state = t.yours and "normal" or "ghost",
+				click = function() t.yours = not t.yours Changed() end }
+		end
+	end
+	Line("WHEN", when)
+
+	-- The spell, and how long
+	if t.kind ~= "" then
+		local spell = D.SpellLabel(a)
+		local parts = { { label = spell or "pick a spell", icon = spell and IconOf(a) or nil, state = spell and S("spell") or "need", click = OpenDrawer("spell") } }
+		if Timed(a) then
+			parts[#parts + 1] = { word = "for" }
+			parts[#parts + 1] = { label = D.Seconds(t.seconds):gsub(" s$", " seconds"), state = S("secs"), click = OpenDrawer("secs") }
+		end
+		if t.kind == "cast" then
+			parts[#parts + 1] = { label = t.targetBound and "until a new target" or "on any target", state = t.targetBound and "normal" or "ghost",
+				click = function() t.targetBound = not t.targetBound Changed() end }
+		elseif t.kind == "usable" then
+			parts[#parts + 1] = { label = t.power and "even short of power" or "with the power for it", state = t.power and "normal" or "ghost",
+				click = function() t.power = not t.power Changed() end }
+		end
+		local kw = ({ reaction = "OPENS", usable = "SKILL", cast = "CASTING", buff = "BUFF" })[t.kind]
+		Line(kw, parts)
+	end
+
+	-- ONLY IF
+	local only = {}
+	if t.kind == "buff" then
+		only[1] = { word = "the game shows buffs itself, so no conditions", small = true }
+	else
+		for _, key in ipairs({ "combat", "target", "group", "place" }) do
+			local words = CONDITION_WORDS[key](a.only[key])
+			if words then only[#only + 1] = { label = words:lower(), state = S("only"), click = OpenDrawer("only") } end
+		end
+		if a.only.stance and a.only.stance > 0 then
+			only[#only + 1] = { label = "in " .. (D.SpellName(a.only.stance) or "a stance"), state = S("only"), click = OpenDrawer("only") }
+		end
+		if #only == 0 then only[1] = { label = "any time", state = open == "only" and "open" or "ghost", click = OpenDrawer("only") } end
+	end
+	Line("ONLY IF", only)
+
+	-- SHOW
+	local show = {}
+	for i, e in ipairs(a.show.effects) do
+		show[#show + 1] = { label = D.EffectName(e), state = S("show"), click = function()
+			ui.open = "show"
+			ui.tab = D.EFFECTS[e.kind] and D.EFFECTS[e.kind].tab or "screen"
+			ui.effect = i
+			Render()
+		end }
+	end
+	show[#show + 1] = { label = "+ add an effect", state = "ghost", click = OpenDrawer("show") }
+	Line("SHOW", show)
+
+	-- PLAY
+	if t.kind == "buff" then
+		Line("PLAY", { { word = "buff alerts can't play sounds", small = true } })
+	else
+		Line("PLAY", { { label = D.SOUND_NAMES[a.show.sound] or "None", state = a.show.sound == "none" and (open == "sound" and "open" or "ghost") or S("sound"), click = OpenDrawer("sound") } })
+	end
+
+	frame.sentence:SetHeight(y + 4)
+	local hints = {
+		when = "What should it watch for? Pick one, and the rest of the sentence follows.",
+		spell = t.kind == "buff" and "Type the buff's name (or several, commas between) and press Enter." or "Which skill? Type to search your spellbook, or click one.",
+		secs = "How long it stays up after the moment.",
+		only = "Narrow it down, or leave it at any time.",
+		show = "Stack as many effects as you like. Each plays at once.",
+		sound = "One sound as it appears. Click to hear it.",
+	}
+	frame.hint:ClearAllPoints()
+	frame.hint:SetPoint("TOPLEFT", frame.sentence, "BOTTOMLEFT", 2, -6)
+	frame.hint:SetWidth(MID_W)
+	frame.hint:SetText(hints[ui.open] or "")
+	-- The drawer fills the rest of the column (its height worked out here: read back from the
+	-- frame it can still be last draw's).
+	local top = TOP + 52 + y + 4 + 32
+	ui.drawerH = H - 22 - top
+	frame.drawer:ClearAllPoints()
+	frame.drawer:SetPoint("TOPLEFT", canvas, "TOPLEFT", MID_X, -top)
+	frame.drawer:SetSize(MID_W, ui.drawerH)
+end
+
+---------------------------------------------------------------------------
+-- The drawers.
+
+local TRIGGER_CARDS = {
+	{ kind = "reaction", icon = 7384 },
+	{ kind = "usable", icon = 5308 },
+	{ kind = "cast", icon = 7386 },
+	{ kind = "buff", icon = 12536 },
+	{ later = "A buff is missing", desc = "Battle Shout fell off; no Inner Fire before the pull.", icon = 6673 },
+	{ later = "You are poisoned, cursed...", desc = "A debuff on you that can be cleansed.", icon = 136066 },
+	{ later = "Your target casts", desc = "Time to Pummel or Shield Bash.", icon = 6552 },
+	{ later = "In or out of range", desc = "Charge range; too far for melee.", icon = 100 },
+}
+
+-- Your spellbook's spells (not passives), one per name, as { name, icon, id }.
+local function Spellbook()
+	local out, seen = {}, {}
+	local function Put(name, icon, id)
+		if name and not Secret(name) and not seen[name] then
+			seen[name] = true
+			out[#out + 1] = { name = name, icon = icon, id = id }
+		end
+	end
+	if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and Enum and Enum.SpellBookSpellBank then
+		local bank = Enum.SpellBookSpellBank.Player
+		for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+			local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
+			if line and not line.shouldHide then
+				for j = line.itemIndexOffset + 1, line.itemIndexOffset + line.numSpellBookItems do
+					local ok, item = pcall(C_SpellBook.GetSpellBookItemInfo, j, bank)
+					if ok and item and not item.isPassive and item.spellID then Put(item.name, item.iconID, item.spellID) end
+				end
+			end
+		end
+	elseif GetNumSpellTabs then
+		for t = 1, GetNumSpellTabs() do
+			local _, _, offset, count = GetSpellTabInfo(t)
+			for i = offset + 1, offset + count do
+				local name = GetSpellBookItemName(i, "spell")
+				if name and not (IsPassiveSpell and IsPassiveSpell(i, "spell")) then
+					local _, id = GetSpellBookItemInfo(i, "spell")
+					Put(name, GetSpellBookItemTexture(i, "spell"), id)
+				end
+			end
+		end
+	end
+	table.sort(out, function(x, y) return x.name < y.name end)
+	return out
+end
+
+local function DrawerTitle(text)
+	frame.drawerTitle:SetText(text)
+end
+
+local function Label(text, x, y)
+	local l = Take(drawer.labels, frame.drawer)
+	l:ClearAllPoints()
+	l:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", x, -y)
+	l:SetText(text)
+	return l
+end
+
+local function Note(text, x, y, w)
+	local n = Take(drawer.notes, frame.drawer)
+	n:ClearAllPoints()
+	n:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", x, -y)
+	n:SetWidth(w or (MID_W - 32))
+	n:SetHeight(40)
+	n:SetJustifyV("TOP")
+	n:SetText(text)
+	return n
+end
+
+-- A row of pills from x, y; wraps. Returns the y under them.
+local function Pills(list, x, y, maxX)
+	local x0 = x
+	maxX = maxX or (MID_W - 16)
+	for _, p in ipairs(list) do
+		local c = Take(drawer.pills, frame.drawer)
+		DressChip(c, p.label, p.icon, p.on and "on" or "pill", 32)
+		c:SetScript("OnClick", p.click)
+		if x + c:GetWidth() > maxX and x > x0 then
+			x, y = x0, y + 40
+		end
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", x, -y)
+		x = x + c:GetWidth() + 8
+	end
+	return y + 40
+end
+
+local function DrawWhen(a)
+	DrawerTitle("WHAT SHOULD IT WATCH FOR?")
+	local cw, ch = (MID_W - 42) / 2, 70
+	for i, def in ipairs(TRIGGER_CARDS) do
+		local c = Take(drawer.triggers, frame.drawer)
+		c:SetSize(cw, ch)
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16 + ((i - 1) % 2) * (cw + 10), -(44 + math.floor((i - 1) / 2) * (ch + 8)))
+		c.socket.icon:SetTexture(SpellIcon(def.icon) or def.icon)
+		c.name:SetWidth(cw - 70)
+		c.desc:SetWidth(cw - 70)
+		local later = def.later ~= nil
+		c.name:SetText(later and def.later or D.KIND_NAMES[def.kind])
+		c.desc:SetText(later and def.desc or D.KIND_HELP[def.kind])
+		c.tag:SetText(later and "NEXT" or "")
+		c:SetAlpha(later and 0.5 or 1)
+		local on = a.trigger.kind == def.kind
+		c.border:SetColor(on and 0.94 or 0.23, on and 0.84 or 0.18, on and 0.6 or 0.13)
+		c:SetScript("OnClick", (not later) and function()
+			local t = a.trigger
+			if t.kind ~= def.kind then
+				t.kind = def.kind
+				if def.kind == "reaction" and not next(t.outcomes) then t.outcomes["target:DODGE"] = true end
+				if def.kind == "cast" and t.seconds == 5 then t.seconds = 10 end
+				if def.kind == "buff" then
+					-- Only what the client can run itself.
+					local keep = {}
+					for _, e in ipairs(a.show.effects) do
+						if D.EffectAllowed(a, e.kind) then keep[#keep + 1] = e end
+					end
+					if #keep == 0 then keep[1] = { kind = "socket" } end
+					a.show.effects = keep
+				end
+			end
+			ui.open = NextStep(a, "when")
+			Changed()
+		end or nil)
+	end
+	if a.trigger.kind == "reaction" then
+		local y = 44 + 4 * (ch + 8) + 6
+		Label("AFTER ANY OF THESE", 16, y)
+		local list = {}
+		for _, key in ipairs(D.OUTCOME_ORDER) do
+			list[#list + 1] = { label = D.OUTCOMES[key], on = a.trigger.outcomes[key], click = function()
+				a.trigger.outcomes[key] = (not a.trigger.outcomes[key]) or nil
+				Changed()
+			end }
+		end
+		Pills(list, 16, y + 22)
+	end
+end
+
+local function DrawSpell(a)
+	local buff = a.trigger.kind == "buff"
+	DrawerTitle(buff and "WHICH BUFFS?" or "YOUR SPELLBOOK")
+	local s = drawer.search
+	s:ClearAllPoints()
+	s:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16, -42)
+	s:SetPoint("RIGHT", frame.drawer, "RIGHT", -16, 0)
+	s:Show()
+	s.hint:SetText(buff and "Type buff names or spell IDs, commas between, then Enter" or "Type a name or a spell ID: the list narrows; Enter uses what you typed")
+	if s:GetText() ~= ui.spellFilter and not s:HasFocus() then s:SetText(ui.spellFilter or "") end
+	s.hint:SetShown(s:GetText() == "")
+	if buff then
+		local n, looking, unknown = ns.Alerts.BuffLookup(a)
+		local status
+		if (a.spell or "") == "" then status = "Name a buff above."
+		elseif looking > 0 then status = "Looking the names up (a few seconds)..."
+		elseif unknown > 0 then status = ("|cffff6060%d of the names matched no spell: check the spelling.|r"):format(unknown)
+		else status = ("Watching: %s (%d spell IDs, every rank)."):format(a.spell, n) end
+		Note(status, 16, 88)
+		Label("YOUR CLASS'S PROCS", 16, 132)
+		local list = {}
+		for _, t in ipairs(D.TEMPLATES) do
+			if t.class == MyClass() and t.trigger.kind == "buff" then
+				local name = D.TemplateName(t)
+				list[#list + 1] = { label = name, icon = SpellIcon(t.id), on = a.spell == name, click = function()
+					a.spell, a.spellID = name, t.id
+					if a.name == "New alert" or a.name == "" then a.name = name end
+					ui.open = NextStep(a, "spell")
+					Changed()
+				end }
+			end
+		end
+		if #list > 0 then Pills(list, 16, 154) else Note("None as recipes: type its name above.", 16, 154) end
+		return
+	end
+	local filter = (ui.spellFilter or ""):lower()
+	local book = {}
+	for _, sp in ipairs(Spellbook()) do
+		if filter == "" or sp.name:lower():find(filter, 1, true) then book[#book + 1] = sp end
+	end
+	local cols, cw = 4, (MID_W - 32 - 3 * 8) / 4
+	local per = cols * 6
+	ui.scroll = math.max(0, math.min(ui.scroll or 0, math.ceil(#book / cols) - 6))
+	for i = 1, math.min(per, #book - (ui.scroll or 0) * cols) do
+		local sp = book[(ui.scroll or 0) * cols + i]
+		local c = Take(drawer.spells, frame.drawer)
+		c:SetWidth(cw)
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16 + ((i - 1) % cols) * (cw + 8), -(88 + math.floor((i - 1) / cols) * 46))
+		c.socket.icon:SetTexture(sp.icon or 134400)
+		c.name:SetText(sp.name)
+		local on = D.SpellLabel(a) == sp.name
+		c.border:SetColor(on and 0.79 or 0.17, on and 0.63 or 0.14, on and 0.35 or 0.1)
+		c:SetScript("OnClick", function()
+			a.spell, a.spellID = sp.name, sp.id
+			if a.name == "New alert" or a.name == "" then a.name = sp.name end
+			ui.open = NextStep(a, "spell")
+			Changed()
+		end)
+	end
+	if #book == 0 then Note("Nothing in your spellbook by that name. Press Enter to use it anyway (a name or a spell ID).", 16, 92) end
+	if #book > per then Note(("Scroll for more (%d spells)."):format(#book), 16, 88 + 6 * 46 + 2) end
+end
+
+local function DrawSecs(a)
+	DrawerTitle("HOW LONG")
+	local list = {}
+	for _, n in ipairs({ 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60, 90, 120 }) do
+		list[#list + 1] = { label = n .. " seconds", on = a.trigger.seconds == n, click = function()
+			a.trigger.seconds = n
+			ui.open = NextStep(a, "secs")
+			Changed()
+		end }
+	end
+	local y = Pills(list, 16, 44)
+	Note(a.trigger.kind == "reaction" and "Overpower, Revenge, Riposte and their kind stay usable for 5 seconds."
+		or "A debuff's or shout's usual length. The game hides the real one on your target in combat.", 16, y + 6)
+end
+
+local function DrawOnly(a)
+	DrawerTitle("ONLY IF...")
+	if a.trigger.kind == "buff" then
+		Note("The game shows buff alerts itself, exactly, even in combat; the price is that the addon can't add conditions to them.", 16, 44)
+		return
+	end
+	local y = 44
+	local function Row(title, key, names, order)
+		Label(title, 16, y)
+		local list = {}
+		for _, v in ipairs(order) do
+			list[#list + 1] = { label = names[v], on = a.only[key] == v, click = function()
+				a.only[key] = v
+				Changed()
+			end }
+		end
+		y = Pills(list, 140, y - 6)
+	end
+	Row("COMBAT", "combat", D.COMBAT_NAMES, { "any", "combat", "calm" })
+	Row("TARGET", "target", D.TARGET_NAMES, { "any", "enemy", "boss" })
+	Row("GROUP", "group", D.GROUP_NAMES, { "any", "group", "solo" })
+	Row("WHERE", "place", D.PLACE_NAMES, { "any", "instance", "world" })
+	Label("STANCE", 16, y)
+	local list = { { label = "Any", on = (a.only.stance or 0) == 0, click = function() a.only.stance = 0 Changed() end } }
+	for i = 1, (GetNumShapeshiftForms and GetNumShapeshiftForms() or 0) do
+		local ok, icon, _, _, id = pcall(GetShapeshiftFormInfo, i)
+		if ok and id and not Secret(id) then
+			list[#list + 1] = { label = D.SpellName(id) or ("form " .. i), icon = icon, on = a.only.stance == id, click = function()
+				a.only.stance = id
+				Changed()
+			end }
+		end
+	end
+	Pills(list, 140, y - 6)
+end
+
+local function DrawSound(a)
+	DrawerTitle("A SOUND AS IT APPEARS")
+	if a.trigger.kind == "buff" then
+		Note("The game runs buff alerts itself, so they can't play a sound.", 16, 44)
+		return
+	end
+	local list = {}
+	for _, key in ipairs(D.SOUND_ORDER) do
+		list[#list + 1] = { label = key == "none" and "None" or ("> " .. D.SOUND_NAMES[key]), on = a.show.sound == key, click = function()
+			a.show.sound = key
+			local sound = D.SOUNDS[key]
+			if sound and PlaySound then
+				local kit = SOUNDKIT and SOUNDKIT[sound[2]] or sound[1]
+				if not pcall(PlaySound, kit, "SFX") then pcall(PlaySound, sound[1], "SFX") end
+			end
+			Changed(true)
+		end }
+	end
+	Pills(list, 16, 44)
+end
+
+-- The gallery's cards for the open tab: { key, name, desc, thumb, has, toggle, blocked }.
+local function GalleryItems(a)
+	local items = {}
+	local buff = a.trigger.kind == "buff"
+	local function Toggle(effect, match)
+		return function()
+			local i = HasEffect(a, effect.kind, match)
+			if i then
+				table.remove(a.show.effects, i)
+				ui.effect = nil
+			elseif #a.show.effects < 8 then
+				a.show.effects[#a.show.effects + 1] = effect
+				ui.effect = #a.show.effects
+			end
+			Changed()
+		end
+	end
+	if ui.tab == "screen" then
+		for _, kind in ipairs(D.SCREEN_ORDER) do
+			local info = D.EFFECTS[kind]
+			items[#items + 1] = { name = info.name, desc = info.desc, thumb = info.thumb, has = HasEffect(a, kind),
+				toggle = Toggle({ kind = kind }), blocked = buff and not D.BUFF_EFFECTS[kind] }
+		end
+	elseif ui.tab == "console" then
+		for _, l in ipairs(D.LOOKS) do
+			items[#items + 1] = { name = l.name, desc = l.desc, thumb = l.thumb, has = HasEffect(a, "globe", { "look", l.key }),
+				toggle = Toggle({ kind = "globe", look = l.key, globe = l.globe or (a.trigger.kind == "reaction" and "power" or "power") }, { "look", l.key }), blocked = buff }
+		end
+		for _, s in ipairs(D.STATUES) do
+			items[#items + 1] = { name = s.name, desc = s.desc, thumb = s.thumb, has = HasEffect(a, "statue", { "statue", s.key }),
+				toggle = Toggle({ kind = "statue", statue = s.key }, { "statue", s.key }), blocked = buff }
+		end
+	else
+		local info = D.EFFECTS.barglow
+		items[#items + 1] = { name = info.name, desc = info.desc, thumb = info.thumb, has = HasEffect(a, "barglow"),
+			toggle = Toggle({ kind = "barglow" }), blocked = buff }
+	end
+	return items
+end
+
+local function DrawShow(a)
+	DrawerTitle("")
+	local tabs = { { "screen", "ON YOUR SCREEN" }, { "console", "GLOBES & STATUES" }, { "bars", "YOUR BARS" } }
+	local x = 16
+	for _, t in ipairs(tabs) do
+		local c = Take(drawer.pills, frame.drawer)
+		DressChip(c, t[2], nil, ui.tab == t[1] and "on" or "pill", 32, "title")
+		c:SetScript("OnClick", function() ui.tab, ui.scroll = t[1], 0 F.RenderDrawer() end)
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", x, -14)
+		x = x + c:GetWidth() + 6
+	end
+	local items = GalleryItems(a)
+	local cols, gap = 5, 8
+	local cw = (MID_W - 32 - (cols - 1) * gap) / cols
+	local ch = cw * 0.75 + 42
+	local drawerH = ui.drawerH or 400
+	local rowsFit = math.max(1, math.floor((drawerH - 56 - 56) / (ch + gap)))
+	local rowCount = math.ceil(#items / cols)
+	ui.scroll = math.max(0, math.min(ui.scroll or 0, rowCount - rowsFit))
+	for i = 1, #items do
+		local row = math.floor((i - 1) / cols) - (ui.scroll or 0)
+		if row >= 0 and row < rowsFit then
+			local it = items[i]
+			local c = Take(drawer.cards, frame.drawer)
+			c:SetSize(cw, ch)
+			c:ClearAllPoints()
+			c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16 + ((i - 1) % cols) * (cw + gap), -(56 + row * (ch + gap)))
+			c.pic:SetHeight(cw * 0.75)
+			Thumb(c.pic, it.thumb)
+			c.name:ClearAllPoints()
+			c.name:SetPoint("TOPLEFT", c.pic, "BOTTOMLEFT", 7, -4)
+			c.name:SetPoint("RIGHT", -4, 0)
+			c.name:SetHeight(18)
+			c.name:SetWidth(cw - 10)
+			c.name:SetText(it.name)
+			c.desc:ClearAllPoints()
+			c.desc:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, 0)
+			c.desc:SetPoint("RIGHT", -4, 0)
+			c.desc:SetHeight(20)
+			c.desc:SetWidth(cw - 10)
+			if c.desc.SetWordWrap then c.desc:SetWordWrap(false) end
+			c.desc:SetText(it.desc or "")
+			c.check:SetShown(it.has ~= nil)
+			c.border:SetColor(it.has and 0.94 or 0.23, it.has and 0.84 or 0.18, it.has and 0.6 or 0.13)
+			c.shade:SetShown(it.blocked)
+			c.tag:SetText(it.blocked and "NOT FOR BUFFS" or "")
+			c:SetScript("OnClick", (not it.blocked) and it.toggle or nil)
+			if it.blocked then
+				Tip(c, it.name, "Buff alerts are shown by the game itself, so they can only wear a socket, an edge glow and a shout.")
+			else
+				c:SetScript("OnEnter", nil)
+				c:SetScript("OnLeave", nil)
+			end
+		end
+	end
+	if rowCount > rowsFit then
+		local below = #items - (ui.scroll + rowsFit) * cols
+		local n = Note(below > 0 and ("%d more: scroll"):format(below) or "scroll up", MID_W - 110, 22, 96)
+		n:SetJustifyH("RIGHT")
+		n:SetHeight(18)
+	end
+
+	-- The settings row: colour, then the chosen globe look's globe, else the words it shows.
+	local y = drawerH - 50
+	Label("COLOUR", 16, y + 8)
+	local sx = 90
+	for _, key in ipairs(D.COLOR_ORDER) do
+		local col = D.COLORS[key]
+		local c = Take(drawer.pills, frame.drawer)
+		DressChip(c, " ", nil, a.show.color == key and "on" or "pill", 26)
+		c:SetWidth(26)
+		c.bg:SetColorTexture(col[1], col[2], col[3], 1)
+		c:SetScript("OnClick", function() a.show.color = key Changed() end)
+		Tip(c, col.name)
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", sx, -(y + 2))
+		sx = sx + 31
+	end
+	sx = sx + 14
+	local e = ui.effect and a.show.effects[ui.effect]
+	if e and e.kind == "globe" then
+		Label("ON THE", sx, y + 8)
+		Pills({
+			{ label = "health globe", on = e.globe == "health", click = function() e.globe = "health" Changed() end },
+			{ label = "resource globe", on = e.globe ~= "health", click = function() e.globe = "power" Changed() end },
+		}, sx + 64, y)
+	else
+		Label("WORDS", sx, y + 8)
+		local w = drawer.words
+		w:ClearAllPoints()
+		w:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", sx + 62, -(y + 1))
+		w:SetWidth(MID_W - 16 - (sx + 62))
+		if not w:HasFocus() then w:SetText(a.show.text or "") end
+		w:Show()
+		Tip(w, "Words", "What the socket, shout and bar say. Blank: the spell's name. Enter saves.")
+	end
+end
+
+function F.RenderDrawer()
+	if not frame then return end
+	Reset(drawer.pills)
+	Reset(drawer.labels)
+	Reset(drawer.notes)
+	Reset(drawer.cards)
+	Reset(drawer.triggers)
+	Reset(drawer.spells)
+	drawer.search:Hide()
+	drawer.words:Hide()
+	local a = Current()
+	if not a then
+		DrawerTitle("")
+		return
+	end
+	local open = ui.open
+	if a.trigger.kind == "" then open = "when" end
+	if open == "when" then DrawWhen(a)
+	elseif open == "spell" then DrawSpell(a)
+	elseif open == "secs" then DrawSecs(a)
+	elseif open == "only" then DrawOnly(a)
+	elseif open == "sound" then DrawSound(a)
+	else DrawShow(a) end
+end
+
+---------------------------------------------------------------------------
+-- The preview stage: your screen, shrunk, playing the alert.
+
+local stage = {}
+
+local function BuildRight()
+	Heading(canvas, RIGHT_X, TOP, "PREVIEW", "plays here, or on your real screen")
+	local s = CreateFrame("Frame", nil, canvas)
+	At(s, RIGHT_X, TOP + 34, STAGE_W, STAGE_H)
+	if s.SetClipsChildren then s:SetClipsChildren(true) end
+	stage.frame = s
+	local base = Fill(s, 0.16, 0.13, 0.1, 1)
+	base:SetAllPoints()
+	local shade = s:CreateTexture(nil, "BACKGROUND", nil, 1)
+	shade:SetAllPoints()
+	if AtlasPiece(shade, 640, 0, 768, 128) then shade:SetVertexColor(0, 0, 0) shade:SetAlpha(0.85) else shade:Hide() end
+	local ground = Fill(s, 0.1, 0.08, 0.06, 0.6, "BACKGROUND", 2)
+	ground:SetPoint("TOPLEFT", 0, -STAGE_H * 0.58)
+	ground:SetPoint("BOTTOMRIGHT")
+	Border(s, { 0.23, 0.18, 0.13 }, "OVERLAY")
+	local hero = s:CreateTexture(nil, "ARTWORK")
+	hero:SetSize(72, 96)
+	hero:SetPoint("CENTER", s, "CENTER", 0, -STAGE_H * 0.04)
+	if not AtlasPiece(hero, 920, 0, 1016, 128) then hero:SetColorTexture(0.05, 0.04, 0.03, 1) end
+	local you = Text(s, "body", 13, DIM, "CENTER")
+	you:SetPoint("TOP", hero, "BOTTOM", 0, -2)
+	you:SetText("you")
+	local pin = Text(s, "body", 12, DIM)
+	pin:SetPoint("TOPLEFT", 8, -6)
+	pin:SetText("your screen, shrunk")
+	local hud = s:CreateTexture(nil, "ARTWORK", nil, 2)
+	hud:SetPoint("BOTTOMLEFT")
+	hud:SetPoint("BOTTOMRIGHT")
+	hud:SetHeight(STAGE_W * 74 / 512)
+	if not AtlasPiece(hud, 0, 560, 512, 634) then hud:SetColorTexture(0.08, 0.07, 0.06, 1) end
+
+	-- The alert socket where the real one sits (its default place: 150 over the screen's middle).
+	local k = STAGE_H / REAL_H
+	stage.k = k
+	local sock = Socket(s, 64 * k)
+	sock:SetPoint("CENTER", s, "CENTER", 0, 150 * k)
+	sock:SetFrameLevel(s:GetFrameLevel() + 6)
+	sock.cooldown = CreateFrame("Cooldown", nil, sock, "CooldownFrameTemplate")
+	sock.cooldown:SetAllPoints()
+	sock.cooldown:SetReverse(true)
+	if sock.cooldown.SetDrawBling then sock.cooldown:SetDrawBling(false) end
+	if sock.cooldown.SetHideCountdownNumbers then sock.cooldown:SetHideCountdownNumbers(true) end
+	sock.label = Text(sock, "title", 11, { 0.8, 0.93, 1 }, "CENTER")
+	sock.label:SetPoint("TOP", sock, "BOTTOM", 0, -4)
+	sock.label:SetWidth(200)
+	sock.badge = Socket(sock, 22)
+	sock.badge:SetPoint("CENTER", sock, "BOTTOMRIGHT", -2, 2)
+	sock.badge:SetFrameLevel(sock:GetFrameLevel() + 4)
+	sock:Hide()
+	stage.socket = sock
+	stage.screen = ns.AlertFX.NewScreen(s, sock)
+	stage.screen.barScale = k * 0.9
+	stage.screen.barGap = 22
+
+	-- Globe and statue effects: their picture over the globe they play on.
+	stage.insets = {}
+	for _, side in ipairs({ "left", "right", "middle" }) do
+		local inset = CreateFrame("Frame", nil, s)
+		inset:SetSize(150, 130)
+		inset:SetFrameLevel(s:GetFrameLevel() + 8)
+		local pic = inset:CreateTexture(nil, "ARTWORK")
+		pic:SetPoint("TOPLEFT", 1, -1)
+		pic:SetPoint("TOPRIGHT", -1, -1)
+		pic:SetHeight(110)
+		inset.pic = pic
+		local cap = Fill(inset, 0.07, 0.05, 0.03, 1)
+		cap:SetPoint("BOTTOMLEFT") cap:SetPoint("BOTTOMRIGHT") cap:SetHeight(20)
+		inset.text = Text(inset, "body", 12, GOLD2)
+		inset.text:SetPoint("BOTTOMLEFT", 5, 2)
+		inset.text:SetPoint("RIGHT", -4, 0)
+		inset.text:SetHeight(18)
+		Border(inset, { 0.61, 0.48, 0.24 }, "OVERLAY")
+		local bottom = side == "middle" and 12 or 66
+		if side == "left" then inset:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 6, bottom)
+		elseif side == "right" then inset:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -6, bottom)
+		else inset:SetPoint("BOTTOM", s, "BOTTOM", 0, bottom + 54) end
+		inset:Hide()
+		stage.insets[side] = inset
+	end
+
+	local bw = (STAGE_W - 16) / 3
+	stage.play = RedButton(canvas, bw, 38, "PLAY IT", function() ui.playFrom = GetTime() end)
+	At(stage.play, RIGHT_X, TOP + 34 + STAGE_H + 12)
+	stage.real = RedButton(canvas, bw, 38, "ON MY SCREEN", function()
+		local a = Current()
+		if a then ns.Alerts.PreviewAlert(a.id) end
+	end, true)
+	At(stage.real, RIGHT_X + bw + 8, TOP + 34 + STAGE_H + 12)
+	Tip(stage.real, "On my screen", "Plays this alert for real for a few seconds: on your screen, your globes, statues and bars.")
+	stage.move = RedButton(canvas, bw, 38, "MOVE IT", function()
+		if ns.SetLocked then ns.SetLocked(false) end
+	end, true)
+	At(stage.move, RIGHT_X + 2 * (bw + 8), TOP + 34 + STAGE_H + 12)
+	Tip(stage.move, "Move it", "Unlocks your frames: drag the Skill alerts mover where you want the sockets.")
+	for _, b in ipairs({ stage.play, stage.real, stage.move }) do ns.Fonts.Set(b.text, "title", 13, "") end
+
+	stage.truth = Text(canvas, "body", 14, MUTED)
+	At(stage.truth, RIGHT_X, TOP + 34 + STAGE_H + 64, RIGHT_W, 150)
+	stage.truth:SetJustifyV("TOP")
+end
+
+local PREVIEW_ON = 5
+
+local function StageInsets(a, on)
+	for _, inset in pairs(stage.insets) do inset:Hide() end
+	if not on then return end
+	for _, e in ipairs(a.show.effects) do
+		local side, thumb, caption
+		if e.kind == "globe" then
+			local l = D.LOOK_BY_KEY[e.look]
+			side = e.globe == "health" and "left" or "right"
+			thumb, caption = l and l.thumb, D.EffectName(e)
+		elseif e.kind == "statue" then
+			local s = D.STATUE_BY_KEY[e.statue]
+			side = e.statue == "gargoyle" and "left" or "right"
+			thumb, caption = s and s.thumb, s and s.name
+		elseif e.kind == "barglow" then
+			side, thumb, caption = "middle", D.EFFECTS.barglow.thumb, "lights " .. (D.SpellLabel(a) or "it") .. " on your bars"
+		end
+		local inset = side and stage.insets[side]
+		if inset and thumb and not inset:IsShown() then
+			Thumb(inset.pic, thumb)
+			inset.text:SetText(caption or "")
+			inset:Show()
+		end
+	end
+end
+
+local function StageUpdate(now)
+	local a = Current()
+	local sock = stage.socket
+	if not a or not ui.playFrom then
+		sock:Hide()
+		stage.screen:StopAll(stage.playingID or "", true)
+		StageInsets(nil, false)
+		stage.screen:Update(now)
+		return
+	end
+	local t = now - ui.playFrom
+	local secs = Timed(a) and math.min(a.trigger.seconds, 8) or PREVIEW_ON
+	local on = t >= 0 and t < secs
+	-- Another alert picked, or this one changed (it replays from the start): begin again.
+	if stage.on and (stage.playingID ~= a.id or stage.startedAt ~= ui.playFrom) then
+		stage.screen:StopAll(stage.playingID, true)
+		if ns.ProcGlow.Douse then ns.ProcGlow.Douse(sock) end
+		sock:Hide()
+		StageInsets(nil, false)
+		stage.on = false
+	end
+	if on and not stage.on then
+		stage.on, stage.playingID, stage.startedAt = true, a.id, ui.playFrom
+		local label = (a.show.text ~= "" and a.show.text) or D.SpellLabel(a) or a.name
+		local untilT = Timed(a) and ui.playFrom + secs or nil
+		local info = { color = ns.AlertFX.Color(a), label = label, from = ui.playFrom, untilT = untilT }
+		for _, e in ipairs(a.show.effects) do
+			if ns.AlertFX.KINDS[e.kind] then stage.screen:Start(a.id, e.kind, info) end
+		end
+		if HasEffect(a, "socket") then
+			sock.icon:SetTexture(IconOf(a))
+			sock.label:SetText(label)
+			if untilT and a.show.timer then sock.cooldown:SetCooldown(ui.playFrom, secs) else sock.cooldown:Clear() end
+			local stanceIcon = a.trigger.kind == "reaction" and a.trigger.stance > 0 and SpellIcon(a.trigger.stance)
+			sock.badge:SetShown(stanceIcon and Opt().stanceHint and true or false)
+			if stanceIcon then sock.badge.icon:SetTexture(stanceIcon) end
+			sock:Show()
+			if ns.ProcGlow.Light then ns.ProcGlow.Light(sock) end
+		else
+			sock:Hide()
+		end
+		StageInsets(a, true)
+	elseif not on and stage.on then
+		stage.on = false
+		stage.screen:StopAll(a.id)
+		if ns.ProcGlow.Fade then ns.ProcGlow.Fade(sock) end
+		sock:Hide()
+		StageInsets(a, false)
+		-- Again after a pause, while the window is open.
+		ui.playFrom = now + 1.2
+	end
+	stage.screen:Update(now)
+end
+
+---------------------------------------------------------------------------
+-- Share: alert strings out and in.
+
+local share
+
+local function BuildShare()
+	share = CreateFrame("Frame", nil, canvas)
+	share:SetFrameLevel(canvas:GetFrameLevel() + 30)
+	At(share, MID_X - 40, TOP + 40, MID_W + 80, 560)
+	share:EnableMouse(true)
+	local bg = Fill(share, 0.05, 0.04, 0.03, 0.98)
+	bg:SetAllPoints()
+	Border(share, { 0.61, 0.48, 0.24 })
+	share.title = Text(share, "title", 20, GOLD)
+	share.title:SetPoint("TOPLEFT", 20, -18)
+	share.note = Text(share, "body", 15, MUTED)
+	share.note:SetPoint("TOPLEFT", 20, -48)
+	share.note:SetWidth(MID_W + 40)
+	share.note:SetHeight(44)
+	share.note:SetJustifyV("TOP")
+	local scroll = CreateFrame("ScrollFrame", nil, share, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 20, -100)
+	scroll:SetPoint("BOTTOMRIGHT", -40, 80)
+	local box = CreateFrame("EditBox", nil, scroll)
+	box:SetMultiLine(true)
+	box:SetAutoFocus(false)
+	box:SetWidth(MID_W + 20)
+	ns.Fonts.Set(box, "body", 13, "")
+	box:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+	scroll:SetScrollChild(box)
+	local boxBg = Fill(share, 0.02, 0.02, 0.015, 1, "BORDER")
+	boxBg:SetPoint("TOPLEFT", scroll, -4, 4)
+	boxBg:SetPoint("BOTTOMRIGHT", scroll, 24, -4)
+	share.box = box
+	share.status = Text(share, "body", 15, CREAM)
+	share.status:SetPoint("BOTTOMLEFT", 20, 30)
+	share.status:SetWidth(MID_W - 200)
+	share.status:SetHeight(40)
+	box:SetScript("OnTextChanged", function(self, user)
+		if share.mode ~= "import" or not user then return end
+		local list, why = D.Decode(self:GetText())
+		share.incoming = list
+		if list then
+			local names = {}
+			for _, a in ipairs(list) do names[#names + 1] = a.name ~= "" and a.name or "(no name)" end
+			share.status:SetText(("%d alerts: %s"):format(#list, table.concat(names, ", ")))
+			share.status:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+		else
+			share.status:SetText(self:GetText() == "" and "" or why)
+			share.status:SetTextColor(RED[1], RED[2], RED[3])
+		end
+		share.add:SetShown(list ~= nil)
+	end)
+	box:SetScript("OnEscapePressed", function() share:Hide() end)
+	share.add = RedButton(share, 150, 40, "ADD THEM", function()
+		if not share.incoming then return end
+		for _, a in ipairs(share.incoming) do Add(a) end
+		share:Hide()
+		Changed()
+	end)
+	share.add:SetPoint("BOTTOMRIGHT", -180, 24)
+	share.close = RedButton(share, 140, 40, "CLOSE", function() share:Hide() end, true)
+	share.close:SetPoint("BOTTOMRIGHT", -24, 24)
+	share:Hide()
+end
+
+function F.ShowShare(mode)
+	if not frame then return end
+	share.mode = mode
+	share.incoming = nil
+	share.add:Hide()
+	if mode == "export" then
+		local list = Mine()
+		share.title:SetText("EXPORT")
+		share.note:SetText("Your class's alerts as one line of text, for a friend or another character. It's only settings: nothing in it can run. Ctrl+C copies it.")
+		share.box:SetText(#list > 0 and (D.Encode(list) or "") or "")
+		share.status:SetText(("%d alerts."):format(#list))
+		share.status:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+		share:Show()
+		share.box:SetFocus()
+		share.box:HighlightText()
+	else
+		share.title:SetText("IMPORT")
+		share.note:SetText("Paste an alert string (Ctrl+V). The alerts are added to yours; nothing you have changes. A string is only ever settings: nothing in it can run.")
+		share.box:SetText("")
+		share.status:SetText("")
+		share:Show()
+		share.box:SetFocus()
+	end
+end
+
+---------------------------------------------------------------------------
+-- The whole window.
+
+Render = function()
+	if not frame or not frame:IsShown() then return end
+	RenderLeft()
+	local a = Current()
+	local has = a ~= nil
+	for _, w in ipairs({ frame.sentence, frame.drawer, frame.onOff, frame.copy, frame.delete, frame.rename, frame.hint }) do
+		w:SetShown(has)
+	end
+	frame.title:SetText(has and (a.name ~= "" and a.name or "New alert"):upper() or "")
+	frame.none:SetShown(not has)
+	if has then
+		frame.onOff.text:SetText(a.on and "ON" or "OFF")
+		RenderSentence(a)
+		F.RenderDrawer()
+		stage.truth:SetText((a.trigger.kind ~= "" and D.KIND_TRUTH[a.trigger.kind] or "Pick a moment to watch for.")
+			.. "\n\nRage, health and cooldowns are hidden in combat on this client, so \"when rage is over 30\" or \"when it's off cooldown\" can't be a trigger.")
+	else
+		stage.truth:SetText("")
+	end
+end
+
+local function Position()
+	local scale = ns.Art.D3Scale(BASE_SCALE * (Opt().forgeScale or 1))
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	if sw and sh and sw > 0 and sh > 0 then
+		scale = math.min(scale, sw * MOST_OF_SCREEN / (W * HALF), sh * MOST_OF_SCREEN / (H * HALF))
+	end
+	frame:SetScale(scale)
+	frame:ClearAllPoints()
+	local pos = Opt().forgePos
+	if type(pos) == "table" and pos.moved then
+		frame:SetPoint(pos.point or "CENTER", UIParent, pos.point or "CENTER", pos.x or 0, pos.y or 0)
+	else
+		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+	end
+end
+
+local function Build()
+	D = ns.AlertData
+	ns.Art.Require("forge")
+	frame = CreateFrame("Frame", "SanctuaryUIForge", UIParent)
+	frame:SetFrameStrata("HIGH")
+	frame:SetToplevel(true)
+	frame:SetSize(W * HALF, H * HALF)
+	frame:SetMovable(true)
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:Hide()
+	tinsert(UISpecialFrames, "SanctuaryUIForge") -- Escape closes it
+
+	canvas = CreateFrame("Frame", nil, frame)
+	canvas:SetScale(HALF)
+	canvas:SetPoint("TOPLEFT")
+	canvas:SetSize(W, H)
+
+	-- The body: the bag window's dark stone, tiled, inside a bronze line.
+	local edge = Fill(canvas, 0.03, 0.027, 0.023, 1, "BACKGROUND", -8)
+	edge:SetPoint("TOPLEFT", 0, -10)
+	edge:SetPoint("BOTTOMRIGHT")
+	local line = Fill(canvas, 0.29, 0.24, 0.16, 1, "BACKGROUND", -7)
+	line:SetPoint("TOPLEFT", 3, -13)
+	line:SetPoint("BOTTOMRIGHT", -3, 3)
+	local TW, TH = 560, 270
+	local bodyH = H - 140 - 12
+	for ty = 0, math.ceil(bodyH / TH) - 1 do
+		for tx = 0, math.ceil((W - 24) / TW) - 1 do
+			local w, h = math.min(TW, W - 24 - tx * TW), math.min(TH, bodyH - ty * TH)
+			local t = canvas:CreateTexture(nil, "BACKGROUND", nil, -6)
+			t:SetPoint("TOPLEFT", 12 + tx * TW, -(140 + ty * TH))
+			t:SetSize(w, h)
+			if ns.Art.Apply(t, "bagFrame") then
+				local x0, x1, y0, y1 = 14, 14 + w, 170, 170 + h
+				if tx % 2 == 1 then x0, x1 = 574, 574 - w end
+				if ty % 2 == 1 then y0, y1 = 440, 440 - h end
+				t:SetTexCoord(x0 / ATLAS, x1 / ATLAS, y0 / ATLAS, y1 / ATLAS)
+			else
+				t:SetColorTexture(0.05, 0.05, 0.05, 1)
+			end
+		end
+	end
+	-- Column rules.
+	for _, x in ipairs({ MID_X - 14, RIGHT_X - 14 }) do
+		local r = Fill(canvas, 0.17, 0.14, 0.1, 1, "BACKGROUND", -5)
+		r:SetPoint("TOPLEFT", x, -(HEAD_H + 10))
+		r:SetSize(1, H - HEAD_H - 24)
+	end
+
+	-- The header: D3's, with crossed hammers in the medallion.
+	local head = CreateFrame("Frame", nil, canvas)
+	head:SetPoint("TOPLEFT")
+	head:SetSize(W, HEAD_H)
+	head:SetFrameLevel(canvas:GetFrameLevel() + 4)
+	head:EnableMouse(true)
+	head:RegisterForDrag("LeftButton")
+	head:SetScript("OnDragStart", function() frame:StartMoving() end)
+	head:SetScript("OnDragStop", function()
+		frame:StopMovingOrSizing()
+		frame:SetUserPlaced(false)
+		local point, _, _, x, y = frame:GetPoint(1)
+		Opt().forgePos = { point = point or "CENTER", x = x or 0, y = y or 0, moved = true }
+	end)
+	if ns.RunReport and ns.RunReport.LayHeader then
+		ns.RunReport.LayHeader(head, W, ns.Art.Path("forge") and "forge" or "bagFrame")
+	end
+	local left = Text(head, "title", 34, GOLD2, "RIGHT")
+	left:SetPoint("RIGHT", head, "TOPLEFT", W / 2 - 110, -82)
+	left:SetText("THE FORGE")
+	local right = Text(head, "title", 30, CREAM, "LEFT")
+	right:SetPoint("LEFT", head, "TOPLEFT", W / 2 + 110, -82)
+	right:SetText("SKILL ALERTS")
+	local close = CreateFrame("Button", nil, head)
+	close:SetSize(38, 38)
+	close:SetPoint("TOPRIGHT", -10, -6)
+	local glow = close:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints()
+	glow:SetColorTexture(1, 0.6, 0.3, 0.25)
+	glow:SetBlendMode("ADD")
+	close:SetScript("OnClick", function() frame:Hide() end)
+
+	BuildLeft()
+	BuildMiddle()
+	BuildRight()
+	BuildShare()
+	frame.none = Text(canvas, "body", 20, MUTED, "CENTER")
+	At(frame.none, MID_X, TOP + 200, MID_W, 80)
+	frame.none:SetText("Forge a new alert, or add a recipe from the left.")
+
+	frame:SetScript("OnUpdate", function()
+		local now = GetTime()
+		local ok, err = pcall(StageUpdate, now)
+		if not ok and not frame.said then
+			frame.said = true
+			ns.Log("forge stage: %s", tostring(err))
+		end
+	end)
+	frame:SetScript("OnHide", function()
+		if share then share:Hide() end
+		ui.playFrom = nil
+		if stage.socket then stage.socket:Hide() end
+		if stage.screen and stage.playingID then stage.screen:StopAll(stage.playingID, true) end
+		stage.on = false
+		StageInsets(nil, false)
+	end)
+end
+
+StaticPopupDialogs["SANCTUARYUI_FORGE_DELETE"] = {
+	text = "Delete the alert %s?",
+	button1 = YES or "Yes",
+	button2 = NO or "No",
+	OnAccept = function()
+		local a = Current()
+		if a then
+			Remove(a.id)
+			Changed(true)
+		end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+}
+
+-- Open the Forge; with an alert's id, on that alert.
+function F.Open(id)
+	if not ns.AlertData or not ns.Alerts or not ns.Alerts.Mine then
+		ns.Print("the Forge loads after a full restart of the game (new files).")
+		return
+	end
+	if not frame then Build() end
+	if id then ui.selected = id end
+	Position()
+	frame:Show()
+	frame:Raise()
+	ui.playFrom = GetTime() + 0.3
+	Render()
+end
+
+function F.Toggle()
+	if frame and frame:IsShown() then frame:Hide() else F.Open() end
+end
+
+-- A new blank alert, walked through from "pick a moment".
+function F.New()
+	local a = D.New("blank", MyClass(), Opt().list)
+	Add(a)
+	ui.open, ui.spellFilter = "when", ""
+	ui.listTop = math.max(0, #Mine() - ROWS)
+	Changed(true)
+end
+
+function F.IsOpen()
+	return frame ~= nil and frame:IsShown()
+end
+
+-- For the offline preview (tools/ui_preview): what the window shows.
+function F.Debug()
+	return { frame = frame, ui = ui, stage = stage }
+end

@@ -760,6 +760,7 @@ function ns.Layout()
 	if ns.Totem and ns.Totem.Layout then ns.Totem.Layout() end
 	if ns.Trinket and ns.Trinket.Layout then ns.Trinket.Layout() end
 	if ns.Swing and ns.Swing.Layout then ns.Swing.Layout() end
+	if ns.Alerts and ns.Alerts.Layout then ns.Alerts.Layout() end
 	if ns.Meter and ns.Meter.Layout then ns.Meter.Layout() end
 	if ns.TargetPlate and ns.TargetPlate.Layout then ns.TargetPlate.Layout() end
 	if ns.FocusPlate and ns.FocusPlate.Layout then ns.FocusPlate.Layout() end
@@ -814,7 +815,7 @@ local function Slash(msg)
 	elseif cmd == "search" or cmd == "find" then
 		if ns.Options and ns.Options.Search then ns.Options.Search(rest) end
 	elseif cmd == "help" then
-		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
+		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), forge or alerts [test|probe|state] (the Forge: build skill alerts, WeakAuras-style), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
 	elseif cmd == "grid" then
 		-- grid: toggle; grid on|off; grid <spacing>. The grid only shows while frames are
 		-- unlocked, so showing it unlocks them.
@@ -1163,6 +1164,22 @@ local function Slash(msg)
 		end
 	elseif cmd == "trinket" or cmd == "trinkets" then
 		if ns.Options and ns.Options.Open then ns.Options.Open("trinkets") end
+	elseif cmd == "alerts" or cmd == "alert" then
+		local sub = rest:lower()
+		if not ns.Alerts or not ns.AlertProbe then
+			ns.Print("skill alerts load after a full restart of the game (new files).")
+		elseif sub == "probe" then
+			-- What the client lets us read for alerts: usability, melee outcomes, cooldowns (AlertProbe.lua).
+			local ok, err = pcall(ns.AlertProbe.Run)
+			if not ok then ns.Print("alerts probe failed: " .. tostring(err)) end
+		elseif sub == "test" or sub == "preview" then
+			KeepPreview("alerts")
+			ns.Alerts.SetPreview(not ns.Alerts.preview)
+		elseif sub == "state" then
+			ns.Alerts.Report()
+		elseif ns.Forge and ns.Forge.Open then
+			ns.Forge.Open()
+		end
 	elseif cmd == "proc" then
 		if ns.ProcGlow and ns.ProcGlow.Test then ns.ProcGlow.Test() end
 	elseif cmd == "radiance" then
@@ -1330,6 +1347,7 @@ loader:SetScript("OnEvent", function(_, event)
 		Safe("totems", ns.Totem and ns.Totem.Init)
 		Safe("trinkets", ns.Trinket and ns.Trinket.Init)
 		Safe("swing timer", ns.Swing and ns.Swing.Init)
+		Safe("skill alerts", ns.Alerts and ns.Alerts.Init)
 		Safe("damage meter", ns.Meter and ns.Meter.Init)
 		Safe("meter history", ns.MeterHistory and ns.MeterHistory.Init)
 		Safe("meter glory", ns.MeterGlory and ns.MeterGlory.Init)
@@ -1391,3 +1409,13 @@ end)
 SLASH_SANCTUARYUI1 = "/sanctuary"
 SLASH_SANCTUARYUI2 = "/sanc"
 SlashCmdList.SANCTUARYUI = Slash
+
+-- /forge: the Forge, where skill alerts are made (Forge.lua).
+SLASH_SANCTUARYFORGE1 = "/forge"
+SlashCmdList.SANCTUARYFORGE = function()
+	if ns.Forge and ns.Forge.Toggle then
+		ns.Forge.Toggle()
+	else
+		ns.Print("the Forge loads after a full restart of the game (new files).")
+	end
+end

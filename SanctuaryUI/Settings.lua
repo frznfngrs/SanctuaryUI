@@ -521,6 +521,21 @@ ns.DEFAULTS = {
 			my = 0,
 		},
 
+		-- skill alerts (Alerts.lua, AlertData.lua): the alerts you build in Options > Skill alerts
+		alerts = {
+			enabled = true,
+			list = {}, -- AlertData.lua describes an alert; each has a class (nil = any)
+			seeded = {}, -- class -> true once its starting templates were added
+			quietOnBar = true, -- not while a socket you can see is already lit for the skill
+			stanceHint = true, -- the stance to switch to, on the corner
+			size = 64,
+			names = true,
+			time = true,
+			moved = false,
+			mx = 0,
+			my = 0,
+		},
+
 		-- the minimap (Map.lua), what it marks (MapPins.lua) and the overlay map (MapOverlay.lua)
 		map = {
 			style = "parchment", -- parchment | globe | fade | blizzard (the game's own, untouched)
@@ -1030,6 +1045,7 @@ function ns.Refresh()
 	Run("totems", ns.Totem and ns.Totem.ApplySettings)
 	Run("trinkets", ns.Trinket and ns.Trinket.ApplySettings)
 	Run("swing timer", ns.Swing and ns.Swing.ApplySettings)
+	Run("skill alerts", ns.Alerts and ns.Alerts.ApplySettings)
 	Run("damage meter", ns.Meter and ns.Meter.ApplySettings)
 	Run("threat", ns.Threat and ns.Threat.ApplySettings)
 	Run("what's new", ns.WhatsNew and ns.WhatsNew.ApplySettings)

@@ -1,0 +1,1161 @@
+SanctuaryUI = SanctuaryUI or {}
+local ns = SanctuaryUI
+ns.Alerts = ns.Alerts or {}
+
+-- Skill alerts: big sockets near your character for the moments that matter, set up by you in
+-- Options > Skill alerts as a sentence ("When your target dodges, show Overpower for 5 s"),
+-- from a class template or from scratch, and shared as strings (AlertData.lua has the data
+-- side: templates, the alert record, the sentence, the strings).
+--
+-- What Forever lets an addon know in combat decides the kinds (probe results 2026-11-29):
+--   usable    C_Spell.IsSpellUsable is plain in combat. It follows reactive states exactly:
+--             Overpower reads usable only after your own dodge and only in Battle Stance.
+--   reaction  UNIT_COMBAT outcomes (DODGE, PARRY, BLOCK) are plain words, on you and your target.
+--             In a group a target's dodge is yours only when it lands up to 0.8 s after your
+--             PLAYER_SWING (which comes first), with your skill's cast, or with the game's own
+--             reactive combat text (COMBAT_TEXT_UPDATE SPELL_ACTIVE; which spell is secret).
+--             In the skill's own stance, once its usability has been seen both ways, the game's
+--             answer wins: a dodge wrongly taken for yours closes, one the events missed lights.
+--   cast      your own UNIT_SPELLCAST_SUCCEEDED spell IDs are plain.
+--   buff      your buffs can't be read in combat, but the client's AuraContainer can show the
+--             ones you name by spell ID (allowed for helpful auras on you). Each buff alert is a
+--             one-button group of one container, so the client shows, hides and lays them out
+--             (centred, packed) with the real time left and stacks. No addon code runs for
+--             them, so no sound, no conditions, and changes made in combat wait for it to end.
+-- Cooldowns and rage are secret in combat, so nothing here waits on either.
+
+local TICK = 0.05
+local SWING_WITHIN = 0.8
+local YOURS_WITHIN = 0.15
+local FADE = 0.25
+local GAP = 10
+local BADGE = 0.44 -- the stance socket, of the alert's size
+local LABEL_SPACE = 22 -- under a socket, for its name
+local PREVIEW_LENGTH = 5
+local PREVIEW_LOOP = PREVIEW_LENGTH + 1.5
+local QUESTION_MARK = 134400
+local NAME_COLOR = { 0.8, 0.93, 1 } -- ProcGlow's spark colour: one family with the bar's proc
+local GLOW_COLOR = { 0.4, 0.68, 1 }
+local RIM_COLOR = { 0.55, 0.82, 1 }
+local SPARK_COLOR = { 0.8, 0.93, 1 }
+
+local D -- ns.AlertData, at Init
+
+local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id) return (GetSpellInfo(id)) end
+local GetSpellTexture = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+local IsSpellUsable = (C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell
+
+local holder
+local sockets = {} -- alert id -> its socket frame (alerts the addon decides)
+local runtime = {} -- alert id -> { name, icon, stanceIcon, window state... }
+local mine = {} -- this class's alerts, in list order
+local lastSwing, lastCast, lastActive = -math.huge, -math.huge, -math.huge
+local myClass
+local previewAll, previewOne, previewUntil
+
+local function Opt()
+	return ns.DB().alerts
+end
+
+local function Secret(value)
+	return ns.Secret(value)
+end
+
+local function Plain(value)
+	return value ~= nil and not Secret(value)
+end
+
+local function Previewing()
+	return previewAll or previewOne or (holder and holder.unlocked)
+end
+
+---------------------------------------------------------------------------
+-- What the alerts are about.
+
+local function Known(id, name)
+	if id then
+		for _, check in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+			local ok, known = pcall(check or function() end, id)
+			if ok and Plain(known) and known then return true end
+		end
+	end
+	if name and C_Spell and C_Spell.GetSpellInfo then
+		local ok, info = pcall(C_Spell.GetSpellInfo, name)
+		if ok and type(info) == "table" then return true end
+	end
+	return false
+end
+
+local function Texture(spell)
+	if spell == nil then return nil end
+	local ok, icon = pcall(GetSpellTexture, spell)
+	return ok and Plain(icon) and icon or nil
+end
+
+local function IconOf(a, name)
+	local custom = a.show.icon or ""
+	if custom ~= "" then
+		local n = tonumber(custom)
+		if n then return Texture(n) or n end
+		return Texture(custom) or QUESTION_MARK
+	end
+	return Texture(a.spellID) or Texture(name) or Texture(tonumber(a.spell)) or QUESTION_MARK
+end
+
+-- The spell name an alert watches: its ID's name, or the name typed.
+local function NameOf(a)
+	local text = (a.spell or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local id = tonumber(text)
+	if id then
+		local ok, name = pcall(GetSpellName, id)
+		return ok and Plain(name) and name or nil
+	end
+	return text ~= "" and text or nil
+end
+
+local function Prepare()
+	local _, class = UnitClass("player")
+	myClass = class
+	wipe(mine)
+	for _, a in ipairs(Opt().list) do
+		if type(a) == "table" and a.trigger and (a.class == nil or a.class == class) then
+			D.Fill(a)
+			mine[#mine + 1] = a
+			local rt = runtime[a.id] or {}
+			runtime[a.id] = rt
+			rt.name = NameOf(a)
+			rt.icon = IconOf(a, rt.name)
+			rt.label = a.show.text ~= "" and a.show.text or rt.name or a.name
+			local stance = a.trigger.kind == "reaction" and a.trigger.stance or 0
+			rt.stanceIcon = stance > 0 and Texture(stance) or nil
+			rt.known = a.trigger.kind == "buff" or a.trigger.kind == "cast" or Known(a.spellID or tonumber(a.spell), rt.name)
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Reading the fight.
+
+local function StanceSpell()
+	if not GetShapeshiftForm then return nil end
+	local ok, form = pcall(GetShapeshiftForm)
+	if not ok or not Plain(form) or form == 0 then return nil end
+	local okInfo, _, _, _, spellID = pcall(GetShapeshiftFormInfo, form)
+	return okInfo and Plain(spellID) and spellID or nil
+end
+
+local function InStance(spellID)
+	if not spellID or spellID == 0 then return true end
+	return StanceSpell() == spellID
+end
+
+local function ReadUsable(name)
+	if not name or not IsSpellUsable then return nil end
+	local ok, usable, noPower = pcall(IsSpellUsable, name)
+	if not ok or Secret(usable) or Secret(noPower) then return nil end
+	return usable and true or false, noPower and true or false
+end
+
+local function EnemyTarget()
+	if not UnitExists("target") then return false end
+	local ok, attackable = pcall(UnitCanAttack, "player", "target")
+	return ok and Plain(attackable) and attackable or false
+end
+
+local function TargetGone()
+	if not UnitExists("target") then return true end
+	local ok, dead = pcall(UnitIsDead, "target")
+	return ok and Plain(dead) and dead or false
+end
+
+local function Conditions(a)
+	local only = a.only
+	if only.combat == "combat" and not InCombatLockdown() then return false end
+	if only.combat == "calm" and InCombatLockdown() then return false end
+	if only.stance and only.stance > 0 and StanceSpell() ~= only.stance then return false end
+	if (only.target == "enemy" or only.target == "boss") and not EnemyTarget() then return false end
+	if only.target == "boss" then
+		-- Classification reads plain in combat (probe 2026-11-29); a level of -1 is a skull.
+		local okC, class = pcall(UnitClassification, "target")
+		local okL, level = pcall(UnitLevel, "target")
+		local boss = (okC and Plain(class) and (class == "worldboss" or class == "rareelite" or class == "elite") and okL and Plain(level) and level == -1)
+			or (okC and Plain(class) and class == "worldboss")
+		if not boss then return false end
+	end
+	if only.group == "group" and not IsInGroup() then return false end
+	if only.group == "solo" and IsInGroup() then return false end
+	if only.place ~= "any" and only.place then
+		local okI, inside, kind = pcall(IsInInstance)
+		local instanced = okI and Plain(kind) and (kind == "party" or kind == "raid")
+		if only.place == "instance" and not instanced then return false end
+		if only.place == "world" and instanced then return false end
+	end
+	return true
+end
+
+local function Yours(now)
+	if not IsInGroup() and not UnitExists("pet") then return true end
+	return now - lastSwing <= SWING_WITHIN or now - lastCast <= YOURS_WITHIN or now - lastActive <= YOURS_WITHIN
+end
+
+local function Open(a, from)
+	local rt = runtime[a.id]
+	if not rt or not a.on then return end
+	local fresh = not (rt.openUntil and rt.openUntil > from)
+	rt.openFrom, rt.openUntil = from, from + a.trigger.seconds
+	rt.pending, rt.byGame = nil, nil
+	if fresh then rt.sound = true end
+end
+
+local function Close(a)
+	local rt = runtime[a.id]
+	if rt then rt.openFrom, rt.openUntil, rt.pending, rt.byGame = nil, nil, nil, nil end
+end
+
+-- UNIT_COMBAT (unit, event, flagText, amount, schoolMask) for you or your target.
+local function OnOutcome(unit, what, flag, now)
+	if not Plain(unit) then return end
+	local word = Plain(what) and what or nil
+	-- A partial block comes as a wound with BLOCK in its flag text.
+	local flagWord = Plain(flag) and flag ~= "" and flag or nil
+	for _, a in ipairs(mine) do
+		local t = a.trigger
+		if t.kind == "reaction" and a.on then
+			local hit = (word and t.outcomes[unit .. ":" .. word]) or (flagWord and t.outcomes[unit .. ":" .. flagWord])
+			if hit then
+				if unit ~= "target" or not t.yours or Yours(now) then
+					Open(a, now)
+				else
+					-- Your skill's cast or the reactive text may come a moment after.
+					runtime[a.id].pending = now
+				end
+			end
+		end
+	end
+end
+
+local function Claim(now)
+	for _, a in ipairs(mine) do
+		local rt = runtime[a.id]
+		if rt and rt.pending then
+			if now - rt.pending <= YOURS_WITHIN then Open(a, rt.pending) end
+			rt.pending = nil
+		end
+	end
+end
+
+local function OnCast(spellID, now)
+	lastCast = now
+	Claim(now)
+	if not Plain(spellID) then return end
+	local ok, name = pcall(GetSpellName, spellID)
+	if not ok or not Plain(name) then return end
+	for _, a in ipairs(mine) do
+		local rt = runtime[a.id]
+		if rt and rt.name == name then
+			if a.trigger.kind == "cast" then
+				Open(a, now)
+			elseif a.trigger.kind == "reaction" then
+				rt.lastCast = now
+				Close(a)
+			end
+		end
+	end
+end
+
+-- Whether a reaction alert shows, and its window. In the skill's stance the game's own answer,
+-- once it has shown it tracks this both ways, wins over the window.
+local function DecideReaction(a, rt, now)
+	local t = a.trigger
+	if rt.openUntil and now >= rt.openUntil then Close(a) end
+	if rt.pending and now - rt.pending > YOURS_WITHIN then rt.pending = nil end
+	if rt.openUntil and (t.outcomes["target:DODGE"] or t.outcomes["target:PARRY"] or t.outcomes["target:BLOCK"]) and TargetGone() then
+		Close(a)
+	end
+	if InStance(t.stance) and rt.known then
+		local usable, noPower = ReadUsable(rt.name)
+		if usable ~= nil and InCombatLockdown() then
+			if usable then rt.seenUsable = true elseif not noPower then rt.seenUnusable = true end
+		end
+		if usable ~= nil and rt.seenUsable and rt.seenUnusable then
+			if usable then
+				if not rt.openUntil then
+					rt.openFrom, rt.openUntil, rt.sound, rt.byGame = now, now + t.seconds, true, true
+				end
+				return true, rt.openFrom, rt.openUntil
+			elseif not noPower and rt.openUntil and (rt.byGame or now - rt.openFrom > 0.25)
+				and now - (rt.lastCast or -math.huge) > t.seconds + 1 then
+				-- The game says no: that dodge wasn't yours, or it's gone. (A dodge gets a moment
+				-- for the game to catch up; just after a cast, a no may only be the cooldown.)
+				Close(a)
+				return false
+			end
+		end
+	end
+	if rt.openUntil then return true, rt.openFrom, rt.openUntil end
+	return false
+end
+
+local function Decide(a, rt, now)
+	local kind = a.trigger.kind
+	if kind == "reaction" then return DecideReaction(a, rt, now) end
+	if kind == "cast" then
+		if rt.openUntil and now >= rt.openUntil then Close(a) end
+		if rt.openUntil then return true, rt.openFrom, rt.openUntil end
+		return false
+	end
+	if kind == "usable" then
+		local usable, noPower = ReadUsable(rt.name)
+		if usable or (a.trigger.power and noPower) then
+			if not rt.lit then rt.lit, rt.sound = true, true end
+			return true
+		end
+		rt.lit = nil
+		return false
+	end
+	return false
+end
+
+---------------------------------------------------------------------------
+-- The sockets for alerts the addon decides.
+
+local function MakeSocket()
+	local f = CreateFrame("Frame", nil, holder)
+	f:EnableMouse(false)
+	f:SetSize(64, 64)
+	f.sanctuarySocket = true
+
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetAllPoints()
+	f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+	-- The window's time drains as a sweep, the way a cooldown fills in.
+	f.cooldown = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+	f.cooldown:SetAllPoints()
+	f.cooldown:SetReverse(true)
+	f.cooldown:SetDrawEdge(false)
+	if f.cooldown.SetDrawBling then f.cooldown:SetDrawBling(false) end
+	if f.cooldown.SetHideCountdownNumbers then f.cooldown:SetHideCountdownNumbers(true) end
+	f.cooldown:SetSwipeColor(0, 0, 0, 0.55)
+
+	local ring = ns.Art.AttachRing(f)
+	f.time = ring:CreateFontString(nil, "OVERLAY")
+	f.time:SetPoint("BOTTOM", f, "BOTTOM", 0, 3)
+	f.time:SetTextColor(1, 1, 1)
+	f.label = ring:CreateFontString(nil, "OVERLAY")
+	f.label:SetPoint("TOP", f, "BOTTOM", 0, -6)
+	f.label:SetTextColor(NAME_COLOR[1], NAME_COLOR[2], NAME_COLOR[3])
+
+	-- The stance to switch to, in its own small socket on the corner.
+	local badge = CreateFrame("Frame", nil, ring)
+	badge:EnableMouse(false)
+	badge.sanctuarySocket = true
+	badge.icon = badge:CreateTexture(nil, "ARTWORK")
+	badge.icon:SetAllPoints()
+	badge.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	ns.Art.AttachRing(badge)
+	badge:Hide()
+	f.badge = badge
+
+	f:Hide()
+	return f
+end
+
+local function Size(f, size)
+	if f.size == size then return end
+	f.size = size
+	f:SetSize(size, size)
+	local b = math.floor(size * BADGE + 0.5)
+	f.badge:SetSize(b, b)
+	f.badge:ClearAllPoints()
+	f.badge:SetPoint("CENTER", f, "BOTTOMRIGHT", -b * 0.12, b * 0.12)
+	ns.Fonts.Set(f.time, "body", math.max(10, math.floor(size * 0.26)), "OUTLINE")
+	ns.Fonts.Set(f.label, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+end
+
+local function SocketFor(id)
+	local f = sockets[id]
+	if not f then
+		f = MakeSocket()
+		sockets[id] = f
+	end
+	Size(f, Opt().size)
+	return f
+end
+
+local function Show(f, rt, a, from, untilT)
+	f.icon:SetTexture(rt.icon)
+	f.label:SetText(rt.label or "")
+	f.label:SetShown(Opt().names)
+	f.timed = a.show.timer and untilT ~= nil
+	if f.from ~= from or f.untilT ~= untilT then
+		f.from, f.untilT = from, untilT
+		if untilT and a.show.timer then
+			f.cooldown:SetCooldown(from, untilT - from)
+			f.cooldown:Show()
+		elseif f.cooldown.Clear then
+			f.cooldown:Clear()
+		else
+			f.cooldown:SetCooldown(0, 0)
+		end
+	end
+	if f.fading or not f:IsShown() then
+		f.fading = nil
+		f:SetAlpha(1)
+		f:Show()
+		if ns.ProcGlow.Light then ns.ProcGlow.Light(f) end
+	end
+end
+
+local function Hide(f, now, instant)
+	if not f:IsShown() then return end
+	if instant then
+		f:Hide()
+		f.fading, f.from, f.untilT = nil, nil, nil
+		if ns.ProcGlow.Douse then ns.ProcGlow.Douse(f) end
+	elseif not f.fading then
+		f.fading = now
+		if ns.ProcGlow.Fade then ns.ProcGlow.Fade(f) end
+	end
+end
+
+local function PlaySoundFor(a)
+	local sound = D.SOUNDS[a.show.sound or "none"]
+	if not sound or not PlaySound then return end
+	local kit = SOUNDKIT and SOUNDKIT[sound[2]] or sound[1]
+	if not pcall(PlaySound, kit, "SFX") then pcall(PlaySound, sound[1], "SFX") end
+end
+
+local function QuietForBar(rt)
+	return Opt().quietOnBar and rt.name and ns.ProcGlow.LitOnBar and ns.ProcGlow.LitOnBar(rt.name)
+end
+
+---------------------------------------------------------------------------
+-- Buff alerts: one container, a one-button group per alert, run by the client.
+
+local box -- the container
+local groups = {} -- alert id -> sizes table for ns.ResizeAuraButtons, or false if refused
+local buffPending -- a change that waits for combat to end
+local HAS_CONTAINERS
+
+local function HasTemplate(name)
+	if not (C_XMLUtil and C_XMLUtil.GetTemplateInfo) then return false end
+	local ok, info = pcall(C_XMLUtil.GetTemplateInfo, name)
+	return ok and info ~= nil
+end
+
+local function SizeButton(button, size)
+	button:SetSize(size, size)
+	local socket = button.sanctuarySocketTex
+	if socket then
+		local inset = ns.Art.SOCKET_INSET
+		local fw = size / (1 - inset.left - inset.right)
+		local fh = size / (1 - inset.top - inset.bottom)
+		socket:ClearAllPoints()
+		socket:SetPoint("TOPLEFT", button, "TOPLEFT", -fw * inset.left, fh * inset.top)
+		socket:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", fw * inset.right, -fh * inset.bottom)
+	end
+	if button.sanctuaryLabel then
+		ns.Fonts.Set(button.sanctuaryLabel, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+	end
+end
+
+local function Tinted(tex, slot, color)
+	if not ns.Art.Apply(tex, slot) then return false end
+	tex:SetBlendMode("ADD")
+	tex:SetDesaturated(true)
+	tex:SetVertexColor(color[1], color[2], color[3])
+	return true
+end
+
+-- The bar proc's look, as animations the client runs: a reveal (a ring of light that bursts
+-- off), then a breathing rim and halo with two sparks chasing round the edge.
+local function DressGlow(button, size, textures)
+	local shown = {}
+	textures = textures or {}
+	local halo = button:CreateTexture(nil, "BORDER")
+	if Tinted(halo, "buttonGlow", GLOW_COLOR) then
+		local out = size * 0.6
+		halo:SetPoint("TOPLEFT", -out, out)
+		halo:SetPoint("BOTTOMRIGHT", out, -out)
+	else
+		halo:Hide()
+	end
+	textures[#textures + 1] = halo
+	local rim = button:CreateTexture(nil, "OVERLAY")
+	if Tinted(rim, "socketHover", RIM_COLOR) then
+		local out = size * 16 / 96
+		rim:SetPoint("TOPLEFT", -out, out)
+		rim:SetPoint("BOTTOMRIGHT", out, -out)
+	else
+		rim:Hide()
+	end
+	textures[#textures + 1] = rim
+	local breathe = button:CreateAnimationGroup()
+	breathe:SetLooping("BOUNCE")
+	for _, tex in ipairs({ halo, rim }) do
+		local a = breathe:CreateAnimation("Alpha")
+		a:SetTarget(tex)
+		a:SetFromAlpha(tex == halo and 0.35 or 0.6)
+		a:SetToAlpha(tex == halo and 0.8 or 1)
+		a:SetDuration(0.35)
+	end
+	shown[#shown + 1] = breathe
+
+	local wave = button:CreateTexture(nil, "OVERLAY", nil, 1)
+	if Tinted(wave, "buttonGlow", GLOW_COLOR) then
+		local out = size * 0.6
+		wave:SetPoint("TOPLEFT", -out, out)
+		wave:SetPoint("BOTTOMRIGHT", out, -out)
+		wave:SetAlpha(0)
+		local reveal = button:CreateAnimationGroup()
+		local fade = reveal:CreateAnimation("Alpha")
+		fade:SetTarget(wave)
+		fade:SetFromAlpha(1)
+		fade:SetToAlpha(0)
+		fade:SetDuration(0.55)
+		local grow = reveal:CreateAnimation("Scale")
+		grow:SetTarget(wave)
+		grow:SetScaleFrom(0.95, 0.95)
+		grow:SetScaleTo(1.32, 1.32)
+		grow:SetDuration(0.55)
+		shown[#shown + 1] = reveal
+	else
+		wave:Hide()
+	end
+	textures[#textures + 1] = wave
+
+	-- Two sparks a half lap apart, each going round the edge in four straight runs.
+	local lap = 1.15
+	for spark = 0, 1 do
+		local mote = button:CreateTexture(nil, "OVERLAY", nil, 2)
+		if ns.Art.Apply(mote, "mote") then
+			mote:SetVertexColor(SPARK_COLOR[1], SPARK_COLOR[2], SPARK_COLOR[3])
+		else
+			mote:SetColorTexture(SPARK_COLOR[1], SPARK_COLOR[2], SPARK_COLOR[3])
+		end
+		mote:SetBlendMode("ADD")
+		textures[#textures + 1] = mote
+		local m = size * 0.44
+		mote:SetSize(m, m)
+		local runs = { { size, 0 }, { 0, -size }, { -size, 0 }, { 0, size } }
+		if spark == 1 then
+			mote:SetPoint("CENTER", button, "BOTTOMRIGHT")
+			runs = { runs[3], runs[4], runs[1], runs[2] }
+		else
+			mote:SetPoint("CENTER", button, "TOPLEFT")
+		end
+		local loop = button:CreateAnimationGroup()
+		loop:SetLooping("REPEAT")
+		for i, run in ipairs(runs) do
+			local move = loop:CreateAnimation("Translation")
+			move:SetTarget(mote)
+			move:SetOffset(run[1], run[2])
+			move:SetDuration(lap / 4)
+			move:SetOrder(i)
+		end
+		shown[#shown + 1] = loop
+	end
+	return shown
+end
+
+local function HasEffect(a, kind)
+	for _, e in ipairs(a.show.effects or {}) do
+		if e.kind == kind then return true end
+	end
+	return false
+end
+
+-- A buff alert's look, set once when the client makes its button and again out of combat
+-- whenever its settings change (the parts are all built; settings show and colour them).
+local function StyleBuffButton(button, a)
+	local parts = button.sanctuaryParts
+	if not parts then return end
+	local c = ns.AlertFX.Color(a)
+	local socket = HasEffect(a, "socket")
+	parts.icon:SetAlpha(socket and 1 or 0)
+	parts.socket:SetShown(socket)
+	parts.cooldown:SetShown(socket)
+	parts.count:SetShown(socket)
+	parts.label:SetShown(socket and Opt().names)
+	for _, tex in ipairs(parts.glow) do
+		tex:SetShown(socket)
+	end
+	local edge = HasEffect(a, "edge")
+	for _, tex in ipairs(parts.edges) do
+		tex:SetShown(edge)
+		tex:SetVertexColor(c[1], c[2], c[3])
+	end
+	local shout = HasEffect(a, "shout")
+	parts.shout:SetShown(shout)
+	parts.shout:SetText(runtime[a.id] and runtime[a.id].label or a.name)
+	parts.shout:SetTextColor(0.75 + c[1] * 0.25, 0.75 + c[2] * 0.25, 0.75 + c[3] * 0.25)
+	local rt = runtime[a.id]
+	parts.label:SetText(rt and rt.label or a.name)
+end
+
+local function DressBuffButton(button, a, size)
+	pcall(button.EnableMouse, button, false)
+	local parts = { glow = {}, edges = {} }
+	local socket = button:CreateTexture(nil, "BACKGROUND", nil, -7)
+	if ns.Art.Apply(socket, "socket") then
+		socket:SetTexCoord(unpack(ns.Art.SOCKET_TEXCOORD))
+	else
+		socket:SetColorTexture(0.05, 0.05, 0.05, 0.9)
+	end
+	button.sanctuarySocketTex = socket
+	parts.socket = socket
+
+	local icon = button:CreateTexture(nil, "ARTWORK")
+	icon:SetAllPoints()
+	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	button:SetIcon(icon)
+	parts.icon = icon
+
+	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+	cooldown:SetAllPoints()
+	cooldown:SetReverse(true)
+	cooldown:EnableMouse(false)
+	if cooldown.SetDrawEdge then cooldown:SetDrawEdge(false) end
+	if cooldown.SetDrawBling then cooldown:SetDrawBling(false) end
+	if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(true) end
+	cooldown:SetSwipeColor(0, 0, 0, 0.55)
+	button:SetDurationCooldown(cooldown)
+	parts.cooldown = cooldown
+
+	local over = CreateFrame("Frame", nil, button)
+	over:SetAllPoints()
+	over:EnableMouse(false)
+	over:SetFrameLevel(cooldown:GetFrameLevel() + 2)
+	local count = over:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(count, "body", math.max(11, math.floor(size * 0.3)), "OUTLINE")
+	count:SetPoint("BOTTOMRIGHT", -2, 3)
+	button:SetApplicationCount(count)
+	parts.count = count
+
+	local label = over:CreateFontString(nil, "OVERLAY")
+	-- A font before any text: SetText on a string without one throws.
+	ns.Fonts.Set(label, "title", math.max(10, math.floor(size * 0.22)), "OUTLINE")
+	label:SetPoint("TOP", button, "BOTTOM", 0, -6)
+	label:SetTextColor(NAME_COLOR[1], NAME_COLOR[2], NAME_COLOR[3])
+	button.sanctuaryLabel = label
+	parts.label = label
+
+	-- The socket's glow: the bar proc's look, run by the client.
+	for _, group in ipairs(DressGlow(button, size, parts.glow)) do button:AddAuraShownAnimation(group) end
+
+	-- The edge glow: four fades on the screen's edges, breathing. They belong to the button, so
+	-- the client shows and hides them with it.
+	local H = UIParent:GetHeight() or 768
+	local depth = H * 0.13
+	local u0, v0, u1, v1 = 784 / 1024, 0, 912 / 1024, 128 / 1024
+	local breathe = button:CreateAnimationGroup()
+	breathe:SetLooping("BOUNCE")
+	for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+		local t = over:CreateTexture(nil, "OVERLAY")
+		if ns.Art.Require("forge") and ns.Art.Apply(t, "forge") then
+			if side == "bottom" then t:SetTexCoord(u0, u1, v1, v0)
+			elseif side == "left" then t:SetTexCoord(u0, v0, u1, v0, u0, v1, u1, v1)
+			elseif side == "right" then t:SetTexCoord(u0, v1, u1, v1, u0, v0, u1, v0)
+			else t:SetTexCoord(u0, u1, v0, v1) end
+		else
+			t:SetColorTexture(1, 1, 1, 0.2)
+		end
+		t:SetBlendMode("ADD")
+		if side == "top" then t:SetPoint("TOPLEFT", UIParent) t:SetPoint("TOPRIGHT", UIParent) t:SetHeight(depth)
+		elseif side == "bottom" then t:SetPoint("BOTTOMLEFT", UIParent) t:SetPoint("BOTTOMRIGHT", UIParent) t:SetHeight(depth)
+		elseif side == "left" then t:SetPoint("TOPLEFT", UIParent) t:SetPoint("BOTTOMLEFT", UIParent) t:SetWidth(depth)
+		else t:SetPoint("TOPRIGHT", UIParent) t:SetPoint("BOTTOMRIGHT", UIParent) t:SetWidth(depth) end
+		local pulse = breathe:CreateAnimation("Alpha")
+		pulse:SetTarget(t)
+		pulse:SetFromAlpha(0.35)
+		pulse:SetToAlpha(1)
+		pulse:SetDuration(0.9)
+		parts.edges[#parts.edges + 1] = t
+	end
+	button:AddAuraShownAnimation(breathe)
+
+	-- The shout: the name over the screen, in, held, out.
+	local shout = over:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(shout, "title", math.max(12, math.floor(H * 0.052)), "OUTLINE")
+	shout:SetPoint("CENTER", UIParent, "CENTER", 0, H * 0.30)
+	shout:SetAlpha(0)
+	local say = button:CreateAnimationGroup()
+	say:SetToFinalAlpha(true)
+	local come = say:CreateAnimation("Alpha")
+	come:SetTarget(shout)
+	come:SetFromAlpha(0)
+	come:SetToAlpha(1)
+	come:SetDuration(0.12)
+	come:SetOrder(1)
+	local go = say:CreateAnimation("Alpha")
+	go:SetTarget(shout)
+	go:SetFromAlpha(1)
+	go:SetToAlpha(0)
+	go:SetStartDelay(2)
+	go:SetDuration(0.6)
+	go:SetOrder(2)
+	button:AddAuraShownAnimation(say)
+	parts.shout = shout
+
+	button.sanctuaryParts = parts
+	StyleBuffButton(button, a)
+	SizeButton(button, size)
+end
+
+local function BuffIDs(a)
+	if not ns.SpellIDs then return {} end
+	local ids = ns.SpellIDs.Resolve(a.spell)
+	if a.spellID then ids[a.spellID] = true end
+	return ids
+end
+
+local function LayoutBox()
+	if not box then return end
+	box:ClearAllPoints()
+	-- Above the row of alerts the addon decides; the client grows it out from the middle.
+	box:SetPoint("BOTTOM", holder, "TOP", 0, GAP + (Opt().names and LABEL_SPACE or 0))
+end
+
+local function ApplyBuffs()
+	if not HAS_CONTAINERS then return end
+	if InCombatLockdown() then
+		buffPending = true
+		return
+	end
+	buffPending = nil
+	local opt = Opt()
+	local size = opt.size
+	if not box then
+		local ok = pcall(function()
+			box = CreateFrame("AuraContainer", "SanctuaryUIAlertBuffs", holder, "CustomAuraContainerTemplate")
+			box:SetSize(1, 1)
+			box:SetUnit("player")
+			box:SetEnabled(true)
+		end)
+		if not ok then
+			box, HAS_CONTAINERS = nil, false
+			return
+		end
+	end
+	LayoutBox()
+	local wanted = {}
+	for i, a in ipairs(mine) do
+		if a.trigger.kind == "buff" then
+			local on = opt.enabled and a.on and not Previewing()
+			local ids = BuffIDs(a)
+			wanted[a.id] = true
+			local layout = { elementSpacing = 0, groupSpacing = GAP, elementWidth = size, elementHeight = size, layoutIndex = i }
+			local filters = { includeSpellIDs = ids }
+			if groups[a.id] == nil then
+				local alert = a
+				local ok = pcall(box.AddAuraGroup, box, a.id, "HELPFUL", {
+					maxFrameCount = 1,
+					candidateFilters = filters,
+					initializeFrame = function(button)
+						local dressed, why = pcall(DressBuffButton, button, alert, Opt().size)
+						if not dressed then ns.Log("alerts: dressing a buff alert failed: %s", tostring(why)) end
+					end,
+					layout = layout,
+				})
+				groups[a.id] = ok and {} or false
+			elseif groups[a.id] then
+				pcall(box.SetAuraGroupCandidateFilters, box, a.id, filters)
+				pcall(box.SetAuraGroupLayout, box, a.id, layout)
+			end
+			if groups[a.id] then
+				pcall(box.SetAuraGroupEnabled, box, a.id, on and next(ids) ~= nil)
+				-- Buttons already made: their size and name (allowed out of combat).
+				pcall(ns.ResizeAuraButtons, box, a.id, size, function(button)
+					SizeButton(button, size)
+					StyleBuffButton(button, a)
+				end, groups[a.id])
+			end
+		end
+	end
+	-- Deleted alerts, or another class's: their groups stay made, switched off.
+	for id, made in pairs(groups) do
+		if made and not wanted[id] then pcall(box.SetAuraGroupEnabled, box, id, false) end
+	end
+end
+
+---------------------------------------------------------------------------
+-- An alert's effects: on the screen (AlertFX.lua), on the globes, the statues, the bars.
+
+local screen -- AlertFX screen on UIParent
+
+-- The globe look an alert's effect asks for, made once per alert, effect and setting.
+local function GlobeEffect(a, rt, i, e)
+	local look = D.LOOK_BY_KEY[e.look]
+	if not look then return nil end
+	local color = D.COLORS[a.show.color] or D.COLORS.ice
+	local sig = ("%s:%s:%s"):format(e.look, e.globe or "", a.show.color or "")
+	rt.globes = rt.globes or {}
+	local made = rt.globes[i]
+	if made and made.sig == sig then return made end
+	if made and ns.GlobeAura and ns.GlobeAura.DropExternal then ns.GlobeAura.DropExternal(made) end
+	made = {
+		key = "alert:" .. a.id .. ":" .. i, sig = sig,
+		look = "radiate", choice = look.choice, storm = look.storm,
+		globe = e.globe or look.globe or "power", tint = color.tint, strength = 1,
+	}
+	rt.globes[i] = made
+	return made
+end
+
+local function EffectsOn(a, rt, from, untilT)
+	local now = GetTime()
+	local info = { color = ns.AlertFX.Color(a), label = rt.label or a.name, from = from, untilT = untilT }
+	for i, e in ipairs(a.show.effects) do
+		if ns.AlertFX.KINDS[e.kind] then
+			screen:Start(a.id, e.kind, info)
+		elseif e.kind == "globe" and ns.GlobeAura and ns.GlobeAura.SetExternal then
+			local g = GlobeEffect(a, rt, i, e)
+			if g then ns.GlobeAura.SetExternal(g, true, untilT and math.max(0.5, untilT - now) or nil) end
+		elseif e.kind == "statue" and ns.StatueEyes and ns.StatueEyes.Hold then
+			ns.StatueEyes.Hold(e.statue, a.id, true)
+			rt.statues = rt.statues or {}
+			rt.statues[e.statue] = true
+		elseif e.kind == "barglow" and ns.ProcGlow.Force and rt.name then
+			ns.ProcGlow.Force(rt.name, a.id, true)
+			rt.forced = rt.name
+		end
+	end
+end
+
+local function EffectsOff(a, rt)
+	screen:StopAll(a.id)
+	for _, g in pairs(rt.globes or {}) do
+		if g.st and g.st.up then ns.GlobeAura.SetExternal(g, false) end
+	end
+	for statue in pairs(rt.statues or {}) do
+		if ns.StatueEyes and ns.StatueEyes.Hold then ns.StatueEyes.Hold(statue, a.id, false) end
+	end
+	rt.statues = nil
+	if rt.forced then
+		ns.ProcGlow.Force(rt.forced, a.id, false)
+		rt.forced = nil
+	end
+end
+
+-- A changed or deleted alert lets go of everything it had on.
+local function Release(id)
+	local rt = runtime[id]
+	if not rt then return end
+	if rt.fxOn then
+		EffectsOff({ id = id }, rt)
+		rt.fxOn = nil
+	end
+	for _, g in pairs(rt.globes or {}) do
+		if ns.GlobeAura and ns.GlobeAura.DropExternal then ns.GlobeAura.DropExternal(g) end
+	end
+	rt.globes = nil
+end
+
+---------------------------------------------------------------------------
+-- Every tick.
+
+local shownRow, shownBuffs = {}, {}
+
+local function Arrange(list, y)
+	local size = Opt().size
+	local n = #list
+	for i, f in ipairs(list) do
+		f:ClearAllPoints()
+		f:SetPoint("CENTER", holder, "CENTER", (i - (n + 1) / 2) * (size + GAP), y)
+	end
+end
+
+local function PreviewWanted(a)
+	if previewOne then return a.id == previewOne end
+	return a.on
+end
+
+-- Whether an alert shows now, and its window: live, or on the preview's loop.
+local function State(a, rt, i, now, previewing)
+	if previewing then
+		if not PreviewWanted(a) then return false end
+		local start = now - ((now + i * 0.8) % PREVIEW_LOOP)
+		if previewOne then start = previewUntil - PREVIEW_LENGTH - 0.5 end
+		if now < start or now - start >= PREVIEW_LENGTH then return false end
+		local timed = a.trigger.kind == "reaction" or a.trigger.kind == "cast"
+		return true, start, timed and start + PREVIEW_LENGTH or nil
+	end
+	if a.trigger.kind == "buff" then return false end
+	local opt = Opt()
+	if opt.enabled and a.on and rt.known and Conditions(a) then
+		local on, from, untilT = Decide(a, rt, now)
+		if on and QuietForBar(rt) then on = false end
+		return on, from, untilT
+	elseif a.trigger.kind ~= "usable" then
+		-- Windows still run out of sight (a condition may come back within them).
+		Decide(a, rt, now)
+	end
+	return false
+end
+
+local function Update(now)
+	wipe(shownRow)
+	wipe(shownBuffs)
+	local opt = Opt()
+	if previewUntil and now >= previewUntil then
+		previewOne, previewUntil = nil, nil
+		ApplyBuffs()
+	end
+	local previewing = Previewing()
+	local seenIDs = {}
+	for i, a in ipairs(mine) do
+		local rt = runtime[a.id]
+		seenIDs[a.id] = true
+		local isBuff = a.trigger.kind == "buff"
+		local on, from, untilT = State(a, rt, i, now, previewing)
+		local socket = on and HasEffect(a, "socket")
+		local f = (socket or sockets[a.id]) and SocketFor(a.id) or nil
+		if socket then
+			Show(f, rt, a, from, untilT)
+			local badge = opt.stanceHint and rt.stanceIcon and not InStance(a.trigger.stance)
+			f.badge:SetShown(badge and true or false)
+			if badge then f.badge.icon:SetTexture(rt.stanceIcon) end
+			if not f.fading then
+				if isBuff then shownBuffs[#shownBuffs + 1] = f else shownRow[#shownRow + 1] = f end
+			end
+		elseif f then
+			Hide(f, now)
+		end
+		-- Every other effect turns on and off with it, and starts again with a new window.
+		local key = on and (tostring(from) .. ":" .. tostring(untilT)) or nil
+		if on and (not rt.fxOn or rt.fxKey ~= key) then
+			rt.fxOn, rt.fxKey = true, key
+			EffectsOn(a, rt, from, untilT)
+			if rt.sound and not previewing then PlaySoundFor(a) end
+		elseif not on and rt.fxOn then
+			rt.fxOn, rt.fxKey = nil, nil
+			EffectsOff(a, rt)
+		end
+		rt.sound = nil
+	end
+	-- Sockets and effects of alerts deleted, or of another class.
+	for id, f in pairs(sockets) do
+		if not seenIDs[id] then Hide(f, now, true) end
+	end
+	for id in pairs(runtime) do
+		if not seenIDs[id] then Release(id) end
+	end
+
+	for _, f in pairs(sockets) do
+		if f.fading then
+			local left = 1 - (now - f.fading) / FADE
+			if left <= 0 then
+				Hide(f, now, true)
+			else
+				f:SetAlpha(left)
+			end
+		end
+		if f:IsShown() then
+			if opt.time and f.timed and f.untilT then
+				local left = math.max(0, f.untilT - now)
+				f.time:SetText(left < 1 and ("%.1f"):format(left) or ("%d"):format(math.ceil(left)))
+			else
+				f.time:SetText("")
+			end
+			if f.badge:IsShown() then
+				f.badge:SetAlpha(0.7 + 0.3 * math.sin(now * 2 * math.pi / 0.9))
+			end
+		end
+	end
+	Arrange(shownRow, 0)
+	Arrange(shownBuffs, opt.size + GAP + (opt.names and LABEL_SPACE or 0))
+	screen:Update(now)
+end
+
+---------------------------------------------------------------------------
+
+-- A character's first visit: its class's seed templates, unless they were turned off in the
+-- first version (which had a fixed on/off per skill).
+local function Seed()
+	local opt = Opt()
+	if not myClass or opt.seeded[myClass] then return end
+	opt.seeded[myClass] = true
+	local old = opt.skills
+	for _, t in ipairs(D.TEMPLATES) do
+		if t.class == myClass and t.seed and not (type(old) == "table" and old[t.key] == false) then
+			local a = D.New(t.key, myClass, opt.list)
+			if a then opt.list[#opt.list + 1] = a end
+		end
+	end
+end
+
+function ns.Alerts.Layout()
+	if not holder then return end
+	local opt = Opt()
+	holder:SetSize(opt.size, opt.size)
+	for _, f in pairs(sockets) do Size(f, opt.size) end
+	holder:ClearAllPoints()
+	if opt.moved then
+		holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT", ns.MovedPoint(holder, opt))
+	else
+		-- Over your character's head: where the eye already is in a fight.
+		holder:SetPoint("CENTER", UIParent, "CENTER", 0, 150)
+	end
+	LayoutBox()
+end
+
+function ns.Alerts.ApplySettings()
+	if not holder then return end
+	-- Whatever is showing lets go; what should still show comes back on the next tick, as now set.
+	for id in pairs(runtime) do Release(id) end
+	Prepare()
+	ns.Alerts.Layout()
+	if not Opt().enabled then
+		for _, a in ipairs(mine) do Close(a) end
+	end
+	ApplyBuffs()
+end
+
+function ns.Alerts.UpdateMovers(unlocked)
+	if not holder then return end
+	local show = unlocked and Opt().enabled and true or false
+	if (holder.unlocked or false) ~= show then
+		holder.unlocked = show
+		ApplyBuffs()
+	end
+	ns.Alerts.mover:SetShown(show)
+end
+
+function ns.Alerts.ResetPosition()
+	local opt = Opt()
+	opt.moved, opt.mx, opt.my = false, 0, 0
+	ns.Refresh()
+end
+
+-- Session-only: every alert of yours comes and goes on a loop.
+function ns.Alerts.SetPreview(on)
+	ns.Alerts.preview = on and true or nil
+	previewAll = ns.Alerts.preview
+	ApplyBuffs()
+	ns.Print(on and "skill alert preview on (/sanctuary alerts test again to turn off)" or "skill alert preview off")
+end
+
+-- One alert, once, for a few seconds (the editor's Preview button).
+function ns.Alerts.PreviewAlert(id)
+	previewOne, previewUntil = id, GetTime() + PREVIEW_LENGTH + 0.5
+	ApplyBuffs()
+end
+
+-- For the options: this class's alerts, in list order.
+function ns.Alerts.Mine()
+	if not holder then
+		local list = {}
+		local _, class = UnitClass("player")
+		for _, a in ipairs(Opt().list) do
+			if type(a) == "table" and (a.class == nil or a.class == class) then list[#list + 1] = a end
+		end
+		return list
+	end
+	return mine
+end
+
+function ns.Alerts.IconOf(a)
+	return IconOf(a, NameOf(a))
+end
+
+function ns.Alerts.BuffsSupported()
+	return HAS_CONTAINERS and true or false
+end
+
+-- How a buff alert's names are getting on: IDs found, names still being looked up, names
+-- that matched nothing.
+function ns.Alerts.BuffLookup(a)
+	if not ns.SpellIDs then return 0, 0, 0 end
+	local ids, looking, unknown = ns.SpellIDs.Resolve(a.spell)
+	local n = 0
+	for _ in pairs(ids) do n = n + 1 end
+	return n, looking, unknown
+end
+
+-- /sanctuary alerts state: what each of your alerts believes right now.
+function ns.Alerts.Report()
+	local now = GetTime()
+	for _, a in ipairs(mine) do
+		local rt = runtime[a.id]
+		local usable, noPower = ReadUsable(rt.name)
+		ns.Print(("%s (%s): on %s, known %s, window %s, usable %s%s, trusted %s"):format(
+			a.name, a.trigger.kind, tostring(a.on), tostring(rt.known),
+			rt.openUntil and ("%.1fs left"):format(rt.openUntil - now) or "closed",
+			usable == nil and "unreadable" or tostring(usable), noPower and " (short of power)" or "",
+			tostring(rt.seenUsable and rt.seenUnusable or false)))
+	end
+end
+
+function ns.Alerts.Init()
+	D = ns.AlertData
+	-- A /reload after an update doesn't load new files; the game needs a restart first.
+	if not D then return end
+	HAS_CONTAINERS = HasTemplate("CustomAuraContainerTemplate")
+	holder = CreateFrame("Frame", "SanctuaryUIAlerts", UIParent)
+	holder:SetFrameStrata("HIGH")
+	holder:EnableMouse(false)
+	holder:SetSize(64, 64)
+	ns.Alerts.holder = holder
+	ns.Alerts.mover = ns.MakeMover(holder, "Skill alerts", Opt, "Reset its position in /sanctuary > Skill alerts.")
+	screen = ns.AlertFX.NewScreen(UIParent, holder)
+	screen.barGap = LABEL_SPACE + 8
+	local opt = Opt()
+	opt.list = D.CleanList(opt.list)
+	Prepare()
+	Seed()
+	Prepare()
+	ns.Alerts.Layout()
+	ApplyBuffs()
+
+	local nextTick = 0
+	holder:SetScript("OnUpdate", function()
+		local now = GetTime()
+		if now < nextTick then return end
+		nextTick = now + TICK
+		Update(now)
+	end)
+
+	local events = CreateFrame("Frame")
+	for _, event in ipairs({ "PLAYER_SWING", "COMBAT_TEXT_UPDATE", "PLAYER_TARGET_CHANGED", "PLAYER_DEAD",
+		"SPELLS_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+		pcall(events.RegisterEvent, events, event)
+	end
+	pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "player", "target")
+	pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_SUCCEEDED", "player")
+	events:SetScript("OnEvent", function(_, event, a1, a2, a3)
+		local now = GetTime()
+		if event == "UNIT_COMBAT" then
+			if Opt().enabled then OnOutcome(a1, a2, a3, now) end
+		elseif event == "PLAYER_SWING" then
+			lastSwing = now
+		elseif event == "COMBAT_TEXT_UPDATE" then
+			-- A reactive skill of yours just lit (which one is secret).
+			if a1 == "SPELL_ACTIVE" then
+				lastActive = now
+				Claim(now)
+			end
+		elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+			OnCast(a3, now)
+		elseif event == "PLAYER_TARGET_CHANGED" then
+			for _, a in ipairs(mine) do
+				local t = a.trigger
+				if (t.kind == "reaction" and (t.outcomes["target:DODGE"] or t.outcomes["target:PARRY"] or t.outcomes["target:BLOCK"]))
+					or (t.kind == "cast" and t.targetBound) then
+					Close(a)
+				end
+			end
+		elseif event == "PLAYER_DEAD" then
+			for _, a in ipairs(mine) do Close(a) end
+		elseif event == "PLAYER_REGEN_ENABLED" then
+			if buffPending then ApplyBuffs() end
+		else
+			Prepare()
+			if event == "PLAYER_ENTERING_WORLD" then
+				Seed()
+				Prepare()
+				ApplyBuffs()
+			end
+		end
+	end)
+end

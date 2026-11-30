@@ -58,7 +58,8 @@ local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id)
 end
 
 local names = {} -- every name a reactive skill goes by
-local watched = {} -- button -> true: the sockets holding one
+local forced = {} -- name -> { holder = true }: lit whatever the game says (Alerts.lua)
+local watched = {} -- button -> its skill's name: the sockets holding one
 local lit = {} -- button -> its effect, while it shows or fades
 local dirty = true
 local testUntil
@@ -268,23 +269,41 @@ local function Douse(button)
 	end
 end
 
+-- A skill's sockets on the bars lit while anyone holds them (an alert's "Light its socket"),
+-- even with the proc highlight off. who: any value naming the holder.
+function ns.ProcGlow.Force(name, who, on)
+	if not name then return end
+	forced[name] = forced[name] or {}
+	forced[name][who] = on and true or nil
+	if not next(forced[name]) then forced[name] = nil end
+	dirty = true
+end
+
+-- The same look on a socket of someone else's (Alerts.lua): a frame with .icon, lit until it
+-- calls Fade or Douse. It is animated here with the bar's own.
+ns.ProcGlow.Light = function(frame) Light(frame, GetTime()) end
+ns.ProcGlow.Fade = function(frame) Fade(frame, GetTime()) end
+ns.ProcGlow.Douse = Douse
+
 ---------------------------------------------------------------------------
 
 local function HoldsReactive(button)
 	if not button.GetSpellId then return false end
 	local ok, id = pcall(button.GetSpellId, button)
 	if not ok or Secret(id) or not id then return false end
-	if testUntil then return true end
 	local name = GetSpellName(id)
-	return name and not Secret(name) and names[name] or false
+	if not name or Secret(name) then return testUntil and "" or false end
+	if testUntil or names[name] or forced[name] then return name end
+	return false
 end
 
 local function Rescan()
 	dirty = false
 	local enabled = Enabled() or testUntil
 	ns.ActionBar.ForEachButton(function(button)
-		if enabled and ns.ActionBar.IsLive(button) and HoldsReactive(button) then
-			watched[button] = true
+		local name = ns.ActionBar.IsLive(button) and HoldsReactive(button)
+		if name and (enabled or forced[name]) then
+			watched[button] = name
 		else
 			watched[button] = nil
 			Douse(button)
@@ -293,9 +312,25 @@ local function Rescan()
 end
 
 local function Ready(button)
-	if testUntil then return true end
+	if testUntil or forced[watched[button]] then return true end
 	local ok, usable = pcall(button.IsUsable, button)
 	return ok and not Secret(usable) and usable or false
+end
+
+-- Whether a socket you can see is lit for this skill right now (Alerts.lua stays quiet then).
+function ns.ProcGlow.LitOnBar(name)
+	for button, fx in pairs(lit) do
+		-- Lit by the game, not only held lit by an alert.
+		if watched[button] and not forced[watched[button]] and not fx.fading and button:IsVisible() then
+			local okAlpha, alpha = pcall(button.GetEffectiveAlpha, button)
+			local ok, id = pcall(button.GetSpellId, button)
+			if (not okAlpha or Secret(alpha) or alpha > 0.3) and ok and id and not Secret(id) then
+				local spell = GetSpellName(id)
+				if spell and not Secret(spell) and spell == name then return true end
+			end
+		end
+	end
+	return false
 end
 
 -- /sanctuary proc: every skill on the bars plays it for a few seconds, no dodge needed.

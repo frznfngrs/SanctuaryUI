@@ -151,12 +151,18 @@ function StartScan(name)
 				scan = nil
 				for name in pairs(after or {}) do StartScan(name) end
 				S.ApplySettings()
+				-- Skill alerts on buffs use the same lookup (Alerts.lua).
+				if ns.Alerts and ns.Alerts.ApplySettings then pcall(ns.Alerts.ApplySettings) end
 				S.NotifyOptions()
 			end
 		end)
 	end
 	scanner:Show()
 end
+
+-- The same lookup for other buff watchers (Alerts.lua): Resolve(text) gives a set of spell IDs,
+-- how many names are still being looked up and how many matched nothing.
+ns.SpellIDs = { Resolve = function(text) return Resolve(text) end, Parse = Parse }
 
 function S.NotifyOptions()
 	local registry = LibStub and LibStub("AceConfigRegistry-3.0", true)
@@ -419,6 +425,17 @@ function S.Preview(key)
 	for _, group in ipairs(shown.groups) do group:Play() end
 	shown.on = true
 	return true, true
+end
+
+-- Kept lit for as long as anyone holds it (Alerts.lua: an alert showing the angel's eyes).
+-- who: any value naming the holder; on false lets go.
+local holds = {}
+function S.Hold(key, who, on)
+	if not STATUES[key] then return end
+	holds[key] = holds[key] or {}
+	holds[key][who] = on and true or nil
+	local want = next(holds[key]) ~= nil
+	if want ~= S.Previewing(key) then S.Preview(key) end
 end
 
 function S.Previewing(key)

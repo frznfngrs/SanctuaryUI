@@ -51,6 +51,8 @@ ns.Art.slots = {
 	bookHeaders = { file = "book-headers.png", lazy = true },
 	-- The damage meter's Run Report (RunReport.lua): its header (crossed swords) and page tabs.
 	runReport = { file = "run-report.png", lazy = true },
+	-- The Forge (Forge.lua, AlertFX.lua; tools/build_forge_art.py): header, gallery, screen fades.
+	forge = { file = "forge.png", lazy = true },
 	mapMaskTorn = { file = "map-mask-torn.png", lazy = true },
 	mapMaskFade = { file = "map-mask-fade.png", lazy = true },
 	mapMaskRound = { file = "map-mask-round.png", lazy = true },

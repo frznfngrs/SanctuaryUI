@@ -1472,6 +1472,28 @@ local function SwingArgs()
 	}
 end
 
+-- Combat > Skill alerts: alerts are made in the Forge (Forge.lua); here only what applies to all.
+local function AlertArgs()
+	return {
+		intro = Note(1, "Skill alerts are made in the Forge: a window of its own where each alert reads as a sentence (when this happens, show that), with recipes for your class, a gallery of effects on your screen, globes, statues and bars, a live preview, and alert strings to share. /forge opens it too."),
+		open = Width({
+			type = "execute", order = 2, name = "Open the Forge",
+			func = function()
+				if ns.Forge and ns.Forge.Open then ns.Forge.Open() else ns.Print("the Forge loads after a full restart of the game (new files).") end
+			end,
+		}, HALF),
+		enabled = Toggle(3, "Enabled", "Turns every alert off or on.", "alerts", "enabled"),
+		look = Card(4, "Every alert", {
+			size = Range(1, "Socket size", "The alert socket's width in pixels.", "alerts", "size", 36, 128, 1),
+			names = Third(Toggle(2, "Names", "Each alert's words under its socket.", "alerts", "names")),
+			time = Third(Toggle(3, "Seconds left", "On alerts with a time running down.", "alerts", "time")),
+			stanceHint = Toggle(4, "Stance to switch to", "Out of the stance a skill needs, that stance sits in a small socket on the alert's corner.", "alerts", "stanceHint"),
+			quietOnBar = Toggle(5, "Quiet when a bar shows it", "A skill on a bar you can see already lights up there (Buttons > Proc highlight) when the game calls it usable. Then its alert stays away.", "alerts", "quietOnBar"),
+		}),
+		place = PositionCard(5, "The alert sockets sit over your character's head by default. " .. UNLOCK, function() ns.Alerts.ResetPosition() end, function() return not DB().alerts.moved end),
+	}
+end
+
 ---------------------------------------------------------------------------
 -- Rows
 
@@ -3529,6 +3551,7 @@ local function Build()
 			threat = Page(37.5, "Threat", ThreatArgs(), "tab"),
 			castbar = Page(37.8, "Cast bar", CastArgs()),
 			swing = Page(38, "Swing timer", SwingArgs()),
+			alerts = Page(38.2, "Skill alerts", AlertArgs()),
 			trinkets = Page(38.5, "Trinkets", TrinketArgs()),
 			gapMap = Gap(39),
 			sectionMap = Section(39.2, "Map"),

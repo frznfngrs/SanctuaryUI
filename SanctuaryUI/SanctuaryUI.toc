@@ -47,11 +47,16 @@ Stance.lua
 Totem.lua
 Trinket.lua
 SwingTimer.lua
+AlertData.lua
+AlertFX.lua
+Alerts.lua
+AlertProbe.lua
 Meter.lua
 MeterHistory.lua
 MeterGlory.lua
 MeterAnalysis.lua
 RunReport.lua
+Forge.lua
 MeterProbe.lua
 Threat.lua
 WhatsNew.lua

@@ -170,6 +170,10 @@ function S.Decode(text)
 	end
 	local profile = payload.profile
 	local dropped = Clean(profile, ns.DEFAULTS.profile)
+	-- Skill alerts have no defaults to check against: their own cleaner keeps only alert fields.
+	if type(profile.alerts) == "table" and profile.alerts.list ~= nil and ns.AlertData then
+		profile.alerts.list = ns.AlertData.CleanList(profile.alerts.list)
+	end
 	local macros = Defuse(profile)
 	return {
 		name = type(payload.name) == "string" and payload.name:sub(1, 48) or "Imported",
