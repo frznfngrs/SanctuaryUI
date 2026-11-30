@@ -228,6 +228,7 @@ local function MyDispelTypes()
 	end
 	return list, any
 end
+ns.Party.MyDispelTypes = MyDispelTypes -- the Forge's cleanse alerts (Alerts.lua)
 
 ---------------------------------------------------------------------------
 -- Health text (the target plate's formats, cut down): percent, hitpoints or missing.

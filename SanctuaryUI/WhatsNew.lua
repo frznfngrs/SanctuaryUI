@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.4", date = "30 November 2026",
+		notes = {
+			{ "Four new things to watch for",
+				"The Forge's greyed-out cards are real now: a buff gone missing (Battle Shout before the pull), a debuff on you to cleanse, your target casting (time to Pummel or Kick), and in or out of a skill's range (Charge range, too close to shoot).",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "New recipes",
+				"Ready-made ones for each class: Pummel, Kick, Counterspell and Earth Shock on a cast, missing self-buffs, Charge range, the hunter's dead zone, and Cleanse! for everyone." },
+		},
+	},
+	{
 		version = "0.39.3", date = "30 November 2026",
 		notes = {
 			{ "Forever's talents, for real this time",

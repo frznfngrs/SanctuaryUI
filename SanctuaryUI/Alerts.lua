@@ -50,6 +50,8 @@ local sockets = {} -- alert id -> its socket frame (alerts the addon decides)
 local runtime = {} -- alert id -> { name, icon, stanceIcon, window state... }
 local mine = {} -- this class's alerts, in list order
 local lastSwing, lastCast, lastActive = -math.huge, -math.huge, -math.huge
+local BuffIDsOf -- BuffIDs, defined with the buff containers further down
+local CleanseTypes
 local myClass
 local previewAll, previewOne, previewUntil
 
@@ -99,7 +101,9 @@ local function IconOf(a, name)
 		if n then return Texture(n) or n end
 		return Texture(custom) or QUESTION_MARK
 	end
-	return Texture(a.spellID) or Texture(name) or Texture(tonumber(a.spell)) or QUESTION_MARK
+	local fallback = D and D.KIND_ICON and D.KIND_ICON[a.trigger.kind]
+	return Texture(a.spellID) or Texture(name) or Texture(tonumber(a.spell))
+		or (fallback and (Texture(fallback) or (fallback > 100000 and fallback) or nil)) or QUESTION_MARK
 end
 
 -- The spell name an alert watches: its ID's name, or the name typed.
@@ -128,7 +132,24 @@ local function Prepare()
 			rt.label = a.show.text ~= "" and a.show.text or rt.name or a.name
 			local stance = a.trigger.kind == "reaction" and a.trigger.stance or 0
 			rt.stanceIcon = stance > 0 and Texture(stance) or nil
-			rt.known = a.trigger.kind == "buff" or a.trigger.kind == "cast" or Known(a.spellID or tonumber(a.spell), rt.name)
+			local kind = a.trigger.kind
+			-- Only "skill lights up" and range need the skill itself; the rest watch the world.
+			rt.known = (kind ~= "usable" and kind ~= "reaction" and kind ~= "range")
+				or Known(a.spellID or tonumber(a.spell), rt.name)
+			if kind == "missing" then
+				rt.names = {}
+				for token in tostring(a.spell or ""):gmatch("[^,;]+") do
+					token = token:gsub("^%s+", ""):gsub("%s+$", "")
+					local id = tonumber(token)
+					local n = token
+					if id then
+						local okN, got = pcall(GetSpellName, id)
+						n = okN and got or nil
+					end
+					if type(n) == "string" and Plain(n) and n ~= "" then rt.names[n:lower()] = true end
+				end
+				rt.ids, rt.missing = nil, nil
+			end
 		end
 	end
 end
@@ -252,6 +273,10 @@ local function OnCast(spellID, now)
 	if not ok or not Plain(name) then return end
 	for _, a in ipairs(mine) do
 		local rt = runtime[a.id]
+		if rt and a.trigger.kind == "missing" and rt.names and rt.names[name:lower()] then
+			-- You just put it up (in combat the only way to know).
+			rt.missing = false
+		end
 		if rt and rt.name == name then
 			if a.trigger.kind == "cast" then
 				Open(a, now)
@@ -296,8 +321,120 @@ local function DecideReaction(a, rt, now)
 	return false
 end
 
+-- In range of the spell: true, false, or nil when the game can't say (no target, no such spell).
+local function ReadRange(name)
+	if not name then return nil end
+	local fn = (C_Spell and C_Spell.IsSpellInRange) or IsSpellInRange
+	if not fn then return nil end
+	local ok, r = pcall(fn, name, "target")
+	if not ok or not Plain(r) then return nil end
+	if r == true or r == 1 then return true end
+	if r == false or r == 0 then return false end
+	return nil
+end
+
+-- The missing-buff alerts' buffs: true if one is on you, false if none, nil if unreadable (in
+-- combat the game hides them). Read out of combat, on UNIT_AURA and once a second.
+local missingDirty = true
+local GetAura = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+local function HasBuff(a, rt)
+	if not rt.ids or not next(rt.ids) then rt.ids = BuffIDsOf and BuffIDsOf(a) or {} end
+	for i = 1, 40 do
+		local ok, aura
+		if GetAura then
+			ok, aura = pcall(GetAura, "player", i, "HELPFUL")
+		elseif UnitBuff then
+			local okB, name, _, _, _, _, _, _, _, id = pcall(UnitBuff, "player", i)
+			ok, aura = okB, name ~= nil and { name = name, spellId = id } or nil
+		end
+		if not ok then return nil end
+		if aura == nil then return false end
+		local id, name = aura.spellId, aura.name
+		if Secret(id) or Secret(name) then return nil end
+		if (id and rt.ids[id]) or (type(name) == "string" and rt.names[name:lower()]) then return true end
+	end
+	return false
+end
+
+local function DecideMissing(a, rt, now)
+	local okD, dead = pcall(UnitIsDeadOrGhost, "player")
+	local okT, taxi = pcall(UnitOnTaxi, "player")
+	if (okD and Plain(dead) and dead) or (okT and Plain(taxi) and taxi) then
+		rt.lit = nil
+		return false
+	end
+	if missingDirty or now >= (rt.scanAt or 0) or rt.missing == nil then
+		rt.scanAt = now + 1
+		local has = HasBuff(a, rt)
+		if has ~= nil then rt.missing = not has end
+	end
+	if rt.missing then
+		if not rt.lit then rt.lit, rt.sound = true, true end
+		return true
+	end
+	rt.lit = nil
+	return false
+end
+
+-- Your target's cast: whether it's casting, when it began and ends (nil when hidden), and
+-- whether it can't be interrupted (nil when hidden). Checks for nil are safe on hidden values.
+local castLocked -- from UNIT_SPELLCAST_(NOT_)INTERRUPTIBLE, for when the field is hidden
+local castProbed
+local function ReadTargetCast()
+	local ok, name, _, _, startMS, endMS, _, _, locked = pcall(UnitCastingInfo, "target")
+	if not (ok and name ~= nil) and UnitChannelInfo then
+		ok, name, _, _, startMS, endMS, _, locked = pcall(UnitChannelInfo, "target")
+	end
+	if not (ok and name ~= nil) then return false end
+	if not castProbed then
+		castProbed = true
+		ns.Log("alerts: target cast read: name %s, times %s, notInterruptible %s",
+			Secret(name) and "hidden" or "plain", (Secret(startMS) or Secret(endMS)) and "hidden" or "plain",
+			Secret(locked) and "hidden" or "plain")
+	end
+	local from, untilT
+	if Plain(startMS) and Plain(endMS) and type(startMS) == "number" and type(endMS) == "number" then
+		from, untilT = startMS / 1000, endMS / 1000
+	end
+	local cannot
+	if Plain(locked) then cannot = locked and true or false else cannot = castLocked end
+	return true, from, untilT, cannot
+end
+
+local function DecideTargetCast(a, rt, now)
+	if not EnemyTarget() or TargetGone() then
+		rt.castFrom, rt.lit = nil, nil
+		return false
+	end
+	local casting, from, untilT, cannot = ReadTargetCast()
+	if casting and a.trigger.interrupt and cannot == true then casting = false end
+	if not casting then
+		rt.castFrom, rt.lit = nil, nil
+		return false
+	end
+	-- A new cast is a new window (effects start again, the sound plays).
+	if from then
+		if rt.castFrom ~= from then rt.castFrom, rt.sound = from, true end
+	elseif not rt.castFrom then
+		rt.castFrom, rt.sound = now, true
+	end
+	return true, rt.castFrom, untilT
+end
+
 local function Decide(a, rt, now)
 	local kind = a.trigger.kind
+	if kind == "missing" then return DecideMissing(a, rt, now) end
+	if kind == "targetcast" then return DecideTargetCast(a, rt, now) end
+	if kind == "range" then
+		local r
+		if EnemyTarget() and not TargetGone() then r = ReadRange(rt.name) end
+		if r ~= nil and r == (a.trigger.range ~= "out") then
+			if not rt.lit then rt.lit, rt.sound = true, true end
+			return true
+		end
+		rt.lit = nil
+		return false
+	end
 	if kind == "reaction" then return DecideReaction(a, rt, now) end
 	if kind == "cast" then
 		if rt.openUntil and now >= rt.openUntil then Close(a) end
@@ -433,7 +570,8 @@ local function PlaySoundFor(a)
 	if not pcall(PlaySound, kit, "SFX") then pcall(PlaySound, sound[1], "SFX") end
 end
 
-local function QuietForBar(rt)
+local function QuietForBar(rt, a)
+	if a and a.trigger.kind ~= "usable" and a.trigger.kind ~= "reaction" then return false end
 	return Opt().quietOnBar and rt.name and ns.ProcGlow.LitOnBar and ns.ProcGlow.LitOnBar(rt.name)
 end
 
@@ -718,6 +856,7 @@ end
 
 local function BuffIDs(a)
 	local ids = {}
+	if a.trigger.kind == "cleanse" then return ids, 0, 0 end
 	-- A class spell's ranks come straight from the lists (AlertSpells.lua); anything else is
 	-- looked up by name (StatueEyes.lua's walk over the client's spell IDs, a few seconds once).
 	local rest = {}
@@ -738,6 +877,24 @@ local function BuffIDs(a)
 	end
 	if a.spellID then ids[a.spellID] = true end
 	return ids, looking, unknown
+end
+
+BuffIDsOf = BuffIDs
+
+-- The debuff kinds a cleanse alert watches: what you can remove (Party.lua reads your spells),
+-- or the ones picked.
+function CleanseTypes(a)
+	local t = a.trigger
+	local types = {}
+	if t.cleanse == "pick" then
+		for dt in pairs(t.types or {}) do types[dt] = true end
+	elseif ns.Party and ns.Party.MyDispelTypes then
+		local ok, mine = pcall(ns.Party.MyDispelTypes)
+		if ok and type(mine) == "table" then
+			for dt in pairs(mine) do types[dt] = true end
+		end
+	end
+	return types
 end
 
 local function LayoutBox()
@@ -771,15 +928,23 @@ local function ApplyBuffs()
 	LayoutBox()
 	local wanted = {}
 	for i, a in ipairs(mine) do
-		if a.trigger.kind == "buff" then
+		if D.GameDrawn(a.trigger.kind) then
 			local on = opt.enabled and a.on and not Previewing()
+			local cleanse = a.trigger.kind == "cleanse"
 			local ids = BuffIDs(a)
-			wanted[a.id] = true
-			local layout = { elementSpacing = 0, groupSpacing = GAP, elementWidth = size, elementHeight = size, layoutIndex = i }
 			local filters = { includeSpellIDs = ids }
-			if groups[a.id] == nil then
+			if cleanse then
+				ids = CleanseTypes(a)
+				filters = { includeDispelTypes = ids }
+			end
+			-- A group's filter can't change kind once made: a buff alert turned into a cleanse
+			-- one (or back) gets a fresh group under a new key.
+			local key = a.id .. (cleanse and ":cleanse" or "")
+			wanted[key] = true
+			local layout = { elementSpacing = 0, groupSpacing = GAP, elementWidth = size, elementHeight = size, layoutIndex = i }
+			if groups[key] == nil then
 				local alert = a
-				local ok = pcall(box.AddAuraGroup, box, a.id, "HELPFUL", {
+				local ok = pcall(box.AddAuraGroup, box, key, cleanse and "HARMFUL" or "HELPFUL", {
 					maxFrameCount = 1,
 					candidateFilters = filters,
 					initializeFrame = function(button)
@@ -788,18 +953,18 @@ local function ApplyBuffs()
 					end,
 					layout = layout,
 				})
-				groups[a.id] = ok and {} or false
-			elseif groups[a.id] then
-				pcall(box.SetAuraGroupCandidateFilters, box, a.id, filters)
-				pcall(box.SetAuraGroupLayout, box, a.id, layout)
+				groups[key] = ok and {} or false
+			elseif groups[key] then
+				pcall(box.SetAuraGroupCandidateFilters, box, key, filters)
+				pcall(box.SetAuraGroupLayout, box, key, layout)
 			end
-			if groups[a.id] then
-				pcall(box.SetAuraGroupEnabled, box, a.id, on and next(ids) ~= nil)
+			if groups[key] then
+				pcall(box.SetAuraGroupEnabled, box, key, on and next(ids) ~= nil)
 				-- Buttons already made: their size and name (allowed out of combat).
-				pcall(ns.ResizeAuraButtons, box, a.id, size, function(button)
+				pcall(ns.ResizeAuraButtons, box, key, size, function(button)
 					SizeButton(button, size)
 					StyleBuffButton(button, a)
-				end, groups[a.id])
+				end, groups[key])
 			end
 		end
 	end
@@ -912,13 +1077,13 @@ local function State(a, rt, i, now, previewing)
 		local timed = a.trigger.kind == "reaction" or a.trigger.kind == "cast"
 		return true, start, timed and start + PREVIEW_LENGTH or nil
 	end
-	if a.trigger.kind == "buff" then return false end
+	if D.GameDrawn(a.trigger.kind) then return false end
 	local opt = Opt()
 	if opt.enabled and a.on and rt.known and Conditions(a) then
 		local on, from, untilT = Decide(a, rt, now)
-		if on and QuietForBar(rt) then on = false end
+		if on and QuietForBar(rt, a) then on = false end
 		return on, from, untilT
-	elseif a.trigger.kind ~= "usable" then
+	elseif a.trigger.kind == "reaction" or a.trigger.kind == "cast" then
 		-- Windows still run out of sight (a condition may come back within them).
 		Decide(a, rt, now)
 	end
@@ -994,6 +1159,7 @@ local function Update(now)
 			end
 		end
 	end
+	missingDirty = false
 	Arrange(shownRow, 0)
 	Arrange(shownBuffs, opt.size + GAP + (opt.names and LABEL_SPACE or 0))
 	screen:Update(now)
@@ -1347,12 +1513,26 @@ function ns.Alerts.Init()
 	end
 	pcall(events.RegisterUnitEvent, events, "UNIT_COMBAT", "player", "target")
 	pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_SUCCEEDED", "player")
+	pcall(events.RegisterUnitEvent, events, "UNIT_AURA", "player")
+	-- Your target's casts: only whether it can be interrupted needs them (the rest is read).
+	local casts = CreateFrame("Frame")
+	for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_INTERRUPTIBLE",
+		"UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
+		pcall(casts.RegisterUnitEvent, casts, event, "target")
+	end
+	casts:SetScript("OnEvent", function(_, event)
+		if event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then castLocked = true
+		elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" then castLocked = false
+		else castLocked = nil end
+	end)
 	events:SetScript("OnEvent", function(_, event, a1, a2, a3)
 		local now = GetTime()
 		if event == "UNIT_COMBAT" then
 			if Opt().enabled then OnOutcome(a1, a2, a3, now) end
 		elseif event == "PLAYER_SWING" then
 			lastSwing = now
+		elseif event == "UNIT_AURA" then
+			missingDirty = true
 		elseif event == "COMBAT_TEXT_UPDATE" then
 			-- A reactive skill of yours just lit (which one is secret).
 			if a1 == "SPELL_ACTIVE" then
@@ -1362,6 +1542,7 @@ function ns.Alerts.Init()
 		elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 			OnCast(a3, now)
 		elseif event == "PLAYER_TARGET_CHANGED" then
+			castLocked = nil
 			for _, a in ipairs(mine) do
 				local t = a.trigger
 				if (t.kind == "reaction" and (t.outcomes["target:DODGE"] or t.outcomes["target:PARRY"] or t.outcomes["target:BLOCK"]))
@@ -1376,6 +1557,7 @@ function ns.Alerts.Init()
 			ns.Alerts.PlaceDone(true)
 			ns.Alerts.FitDone(true)
 		elseif event == "PLAYER_REGEN_ENABLED" then
+			missingDirty = true
 			if buffPending then ApplyBuffs() end
 		else
 			Prepare()

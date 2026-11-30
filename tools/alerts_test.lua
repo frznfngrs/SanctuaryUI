@@ -19,6 +19,8 @@ local function NewFrame(kind, name, parent)
 	local f = { shown = true, scripts = {}, kind = kind, parent = parent, name = name }
 	local methods = {
 		SetScript = function(self, k, fn) self.scripts[k] = fn end,
+		RegisterEvent = function(self, e) self.events = self.events or {} self.events[e] = true end,
+		RegisterUnitEvent = function(self, e) self.events = self.events or {} self.events[e] = true end,
 		Show = function(self) self.shown = true end,
 		Hide = function(self) self.shown = false end,
 		SetShown = function(self, on) self.shown = on and true or false end,
@@ -138,6 +140,26 @@ local camZoom, cursorY = 15, 400
 function GetCameraZoom() return camZoom end
 function GetCursorPosition() return 600, cursorY end
 
+-- The second set of kinds: your buffs, your target's cast, range, what you can dispel.
+local auras = {}
+C_UnitAuras = { GetAuraDataByIndex = function(_, i)
+	local a = auras[i]
+	if a == SECRET then return { name = SECRET, spellId = SECRET } end
+	return a
+end }
+local targetCast -- { name, startMS, endMS, notInterruptible }
+function UnitCastingInfo()
+	if targetCast then return targetCast[1], "", 0, targetCast[2], targetCast[3], false, 1, targetCast[4], 133 end
+end
+function UnitChannelInfo() return nil end
+local inRange = {}
+C_Spell.IsSpellInRange = function(name) return inRange[name] end
+function UnitIsDeadOrGhost() return false end
+function UnitOnTaxi() return false end
+local dispels = {}
+SanctuaryUI.Party = { MyDispelTypes = function() return dispels, next(dispels) ~= nil end }
+SPELLS[6673], SPELLS[6552], SPELLS[100] = "Battle Shout", "Pummel", "Charge"
+
 for _, file in ipairs({ "SanctuaryUI/AlertData.lua", "SanctuaryUI/AlertFX.lua", "SanctuaryUI/Alerts.lua" }) do
 	local f = assert(io.open(file))
 	assert(loadstring(f:read("*a"), file))()
@@ -157,11 +179,15 @@ end
 
 A.Init()
 local holder = A.holder
-local events
+local events, castEvents
 for _, fr in ipairs(frames) do
-	if fr.scripts.OnEvent then events = fr end
+	if fr.scripts.OnEvent and fr.events and fr.events.UNIT_COMBAT then events = fr end
+	if fr.scripts.OnEvent and fr.events and fr.events.UNIT_SPELLCAST_NOT_INTERRUPTIBLE then castEvents = fr end
 end
-local function Fire(event, ...) events.scripts.OnEvent(events, event, ...) end
+local function Fire(event, ...)
+	if castEvents and castEvents.events[event] then castEvents.scripts.OnEvent(castEvents, event, ...) end
+	if events.events[event] then events.scripts.OnEvent(events, event, ...) end
+end
 local function Tick(dt)
 	now = now + (dt or 0.06)
 	holder.scripts.OnUpdate(holder)
@@ -448,6 +474,101 @@ Check(not A.Fitting() and reopened == 1, "combat ends fitting quietly")
 inCombat = true
 Check(A.FitStart() == false, "fitting waits for combat to end")
 inCombat = false
+
+-- 13. The second set: a missing buff, range, your target's cast, a debuff to cleanse.
+class, inCombat, hasTarget = "WARRIOR", false, true
+local bs = D.New("battleShoutMissing", "WARRIOR", list)
+list[#list + 1] = bs
+A.ApplySettings()
+auras = {}
+Tick()
+Check(Shown(bs) and Socket(bs).icon and bs.only.combat == "calm", "no Battle Shout out of combat: it shows")
+auras = { { name = "Battle Shout", spellId = 6673 } }
+Fire("UNIT_AURA", "player")
+Tick() Tick(0.3)
+Check(not Shown(bs), "with it up, it goes")
+bs.only.combat = "any"
+auras = {}
+Fire("UNIT_AURA", "player")
+Tick()
+Check(Shown(bs), "it fell off: shown again")
+inCombat = true
+auras = { SECRET }
+Fire("UNIT_AURA", "player")
+Tick(1.2) Tick()
+Check(Shown(bs), "in combat, buffs hidden: it holds what it knew")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c", 6673)
+Tick() Tick(0.3)
+Check(not Shown(bs), "and casting Battle Shout clears it")
+bs.on = false
+
+local ch = D.New("chargeRange", "WARRIOR", list)
+ch.only.combat = "any"
+list[#list + 1] = ch
+known[100] = true
+A.ApplySettings()
+inRange.Charge = false
+Tick()
+Check(not Shown(ch), "out of Charge range: nothing")
+inRange.Charge = true
+Tick()
+Check(Shown(ch), "in Charge range: it shows")
+ch.trigger.range = "out"
+Tick() Tick(0.3)
+Check(not Shown(ch), "set to 'out of range', in range shows nothing")
+inRange.Charge = false
+Tick()
+Check(Shown(ch), "and out of range it shows")
+hasTarget = false
+Tick() Tick(0.3)
+Check(not Shown(ch), "no target, no range")
+hasTarget = true
+ch.on = false
+
+local pm = D.New("pummel", "WARRIOR", list)
+list[#list + 1] = pm
+A.ApplySettings()
+targetCast = nil
+Tick()
+Check(not Shown(pm), "your target isn't casting: nothing")
+targetCast = { "Fireball", now * 1000, (now + 3) * 1000, false }
+Tick()
+local pmF = Socket(pm)
+Check(Shown(pm) and pmF.cooldown.cd and math.abs(pmF.cooldown.cd[2] - 3) < 0.01, "it casts: Pummel shows, counting down the cast")
+Check(SanctuaryUI.ProcGlow.forced.Pummel, "and Pummel lights on the bars")
+pm.trigger.interrupt = true
+targetCast[4] = true
+Tick() Tick(0.3)
+Check(not Shown(pm), "'only ones I can interrupt': a cast that can't be isn't shown")
+targetCast[4] = SECRET
+Fire("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "target")
+Tick() Tick(0.3)
+Check(not Shown(pm), "when that's hidden, the game's events still say so")
+Fire("UNIT_SPELLCAST_INTERRUPTIBLE", "target")
+Tick()
+Check(Shown(pm), "and when it turns interruptible it shows")
+targetCast = nil
+Tick() Tick(0.3)
+Check(not Shown(pm) and not SanctuaryUI.ProcGlow.forced.Pummel, "the cast ends: gone, bar light too")
+pm.on = false
+
+inCombat = false
+dispels = { Poison = true }
+local cl = D.New("cleanseMe", nil, list)
+list[#list + 1] = cl
+A.ApplySettings()
+local cg = box and box.groups[cl.id .. ":cleanse"]
+Check(cg and cg.filter == "HARMFUL" and cg.opts.candidateFilters.includeDispelTypes.Poison and cg.enabled,
+	"a cleanse alert is a game-drawn group for the debuffs you can remove")
+cl.trigger.cleanse, cl.trigger.types = "pick", { Curse = true }
+A.ApplySettings()
+Check(cg and cg.opts.candidateFilters.includeDispelTypes.Curse and not cg.opts.candidateFilters.includeDispelTypes.Poison,
+	"or for the kinds picked")
+Check(D.Sentence(cl) == "While a curse is on you", "its sentence: " .. D.Sentence(cl))
+local back = D.Decode(D.Encode({ cl, pm, ch }))
+Check(back and back[1].trigger.kind == "cleanse" and back[1].trigger.types.Curse and back[2].trigger.interrupt and back[3].trigger.range == "out",
+	"the new kinds and their settings survive export and import")
+Check(D.EffectAllowed(cl, "socket") and not D.EffectAllowed(cl, "bar"), "a cleanse alert takes only what the game can draw")
 
 print(failures == 0 and "all passed" or (failures .. " failed"))
 os.exit(failures == 0 and 0 or 1)

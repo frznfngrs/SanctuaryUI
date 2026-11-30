@@ -20,6 +20,14 @@ local D = ns.AlertData
 --     cast      for `seconds` after you cast the spell; `targetBound` ends it on a new target
 --     buff      while the buff is on you, shown by the client itself (exact in combat), so
 --               only the effects in BUFF_EFFECTS, no conditions and no sound
+--     missing   while none of the buffs is on you: read out of combat; in combat it holds what
+--               it knew and clears when you cast one of them (the game hides buffs then)
+--     cleanse   while a debuff is on you of a kind you can cleanse (`cleanse` = "mine"), or of
+--               the kinds in `types` ("pick"); shown by the client itself, like buff
+--     targetcast while your enemy target casts; `interrupt` keeps to casts that can be
+--               interrupted (when the game says); the spell is the skill that answers it
+--     range     while your enemy target is in (`range` = "in") or out ("out") of the
+--               spell's range
 --   only: combat (any | combat | calm), stance (0 = any, or a stance/form's spell ID),
 --     target (any | enemy | boss), group (any | group | solo), place (any | instance | world)
 --   show: effects (a list, see EFFECTS), color (COLORS), icon (blank = the spell's), text
@@ -30,25 +38,47 @@ local MAX_LEN = 512 * 1024
 local MAX_ALERTS = 60
 local MAX_EFFECTS = 8
 
-D.KINDS = { "reaction", "usable", "cast", "buff" }
+D.KINDS = { "reaction", "usable", "cast", "buff", "missing", "cleanse", "targetcast", "range" }
 D.KIND_NAMES = {
 	usable = "A skill lights up",
 	reaction = "Something happens in the fight",
 	cast = "You cast a spell",
 	buff = "A buff lands on you",
+	missing = "A buff is missing",
+	cleanse = "You're poisoned, cursed...",
+	targetcast = "Your target casts",
+	range = "In or out of range",
 }
 D.KIND_HELP = {
 	usable = "The game says you can press it now: Execute, Victory Rush, Hammer of Wrath.",
 	reaction = "Your target dodges, you parry, you block... Overpower, Revenge, Riposte.",
 	cast = "A timer runs after it: Sunder Armor, a shout, a debuff you keep up.",
 	buff = "Clearcasting, Shadow Trance, Slice and Dice. Exact even in combat.",
+	missing = "Battle Shout fell off; no Inner Fire before the pull.",
+	cleanse = "A poison, curse, disease or magic on you. Exact even in combat.",
+	targetcast = "Time to Pummel, Kick or Counterspell.",
+	range = "Charge range; too far for melee. Works in combat.",
 }
+-- Kinds the game draws itself (an AuraContainer): exact in combat, but only BUFF_EFFECTS, no
+-- conditions and no sound.
+D.GAME_DRAWN = { buff = true, cleanse = true }
+function D.GameDrawn(kind)
+	return D.GAME_DRAWN[kind] == true
+end
+-- What a kind's alert shows when no spell names it (a texture, or a spell to take one from).
+D.KIND_ICON = { cleanse = 136066, targetcast = 6552, missing = 6673 }
+D.DISPEL_TYPES = { "Magic", "Curse", "Poison", "Disease" }
+D.DISPEL_NAMES = { Magic = "Magic", Curse = "Curses", Poison = "Poisons", Disease = "Diseases" }
 -- What each kind is, in combat, on this client (the Forge's note under the preview).
 D.KIND_TRUTH = {
 	reaction = "Works in combat: the game tells us every dodge, parry and block. In a group only the ones your own swings and skills caused count.",
 	usable = "Works in combat: the game answers \"can I press this now?\" at any time.",
 	cast = "Works in combat: your own casts are always known. The time is the spell's usual length; the game hides the real debuff on your target.",
 	buff = "Exact in combat, with the real time left and stacks, because the game itself shows it. The catch: only a socket, an edge glow and a shout, and no sound or \"only if\".",
+	missing = "Exact out of combat, where it matters most: before the pull. In combat the game hides buffs from addons, so it keeps what it knew as the fight began, and clears when you cast the buff.",
+	cleanse = "Exact in combat, with the debuff's own icon and time, because the game itself shows it. The catch, as with buffs: only a socket, an edge glow and a shout, and no sound or \"only if\".",
+	targetcast = "The game tells addons when your target starts and stops a cast. Whether a cast can be interrupted may be hidden in combat; then every cast shows. Not yet tried in game: tell us how it goes.",
+	range = "Works in combat: the game answers \"is my target in range of this?\" at any time. Needs an enemy target.",
 }
 
 -- Melee outcomes UNIT_COMBAT reports in plain words, on you and your target.
@@ -198,6 +228,37 @@ D.TEMPLATES = {
 		trigger = S("usable"), effects = { { kind = "shout" }, { kind = "socket" } }, color = "holy" },
 	{ key = "surgeOfLight", class = "PRIEST", name = "Surge of Light", note = "a free Smite or Flash Heal",
 		trigger = S("buff"), effects = { { kind = "socket" }, { kind = "edge" } }, color = "holy" },
+	-- The second set: missing buffs, debuffs to cleanse, target casts, range.
+	{ key = "cleanseMe", name = "Cleanse!", note = "a debuff on you that you can cleanse",
+		trigger = S("cleanse", { cleanse = "mine" }), effects = { { kind = "socket" }, { kind = "edge" } }, color = "fel" },
+	{ key = "battleShoutMissing", class = "WARRIOR", id = 6673, name = "Battle Shout", note = "missing, out of combat",
+		trigger = S("missing"), only = { combat = "calm" }, effects = { { kind = "socket" } }, color = "blood" },
+	{ key = "pummel", class = "WARRIOR", id = 6552, name = "Pummel", note = "your target is casting",
+		trigger = S("targetcast"), effects = { { kind = "socket" }, { kind = "shout" }, { kind = "barglow" } }, color = "blood" },
+	{ key = "chargeRange", class = "WARRIOR", id = 100, name = "Charge", note = "in Charge range",
+		trigger = S("range", { range = "in" }), only = { combat = "calm" }, effects = { { kind = "socket" } }, color = "ember" },
+	{ key = "kick", class = "ROGUE", id = 1766, name = "Kick", note = "your target is casting",
+		trigger = S("targetcast"), effects = { { kind = "socket" }, { kind = "shout" } }, color = "blood" },
+	{ key = "counterspell", class = "MAGE", id = 2139, name = "Counterspell", note = "your target is casting",
+		trigger = S("targetcast"), effects = { { kind = "socket" }, { kind = "shout" } }, color = "ice" },
+	{ key = "arcaneIntellectMissing", class = "MAGE", id = 1459, name = "Arcane Intellect", note = "missing, out of combat",
+		trigger = S("missing"), only = { combat = "calm" }, effects = { { kind = "socket" } }, color = "ice" },
+	{ key = "earthShock", class = "SHAMAN", id = 8042, name = "Earth Shock", note = "your target is casting",
+		trigger = S("targetcast"), effects = { { kind = "socket" }, { kind = "shout" } }, color = "storm" },
+	{ key = "lightningShieldMissing", class = "SHAMAN", id = 324, name = "Lightning Shield", note = "missing",
+		trigger = S("missing"), effects = { { kind = "socket" } }, color = "storm" },
+	{ key = "innerFireMissing", class = "PRIEST", id = 588, name = "Inner Fire", note = "missing",
+		trigger = S("missing"), effects = { { kind = "socket" } }, color = "holy" },
+	{ key = "fortitudeMissing", class = "PRIEST", id = 1243, name = "Power Word: Fortitude", note = "missing, out of combat",
+		trigger = S("missing"), only = { combat = "calm" }, effects = { { kind = "socket" } }, color = "holy" },
+	{ key = "markMissing", class = "DRUID", id = 1126, name = "Mark of the Wild", note = "missing, out of combat",
+		trigger = S("missing"), only = { combat = "calm" }, effects = { { kind = "socket" } }, color = "fel" },
+	{ key = "demonSkinMissing", class = "WARLOCK", id = 687, name = "Demon Skin", note = "missing",
+		trigger = S("missing"), effects = { { kind = "socket" } }, color = "void" },
+	{ key = "righteousFuryMissing", class = "PALADIN", id = 25780, name = "Righteous Fury", note = "missing, for tanking",
+		trigger = S("missing"), only = { place = "instance" }, effects = { { kind = "socket" } }, color = "holy" },
+	{ key = "hunterDeadZone", class = "HUNTER", id = 75, name = "Auto Shot", note = "too close to shoot",
+		trigger = S("range", { range = "out" }), only = { combat = "combat" }, effects = { { kind = "edge" } }, color = "ember" },
 }
 local byKey = {}
 for _, t in ipairs(D.TEMPLATES) do byKey[t.key] = t end
@@ -251,6 +312,10 @@ local function Blank(kind)
 			stance = 0,
 			power = false,
 			targetBound = false,
+			range = "in",
+			interrupt = false,
+			cleanse = "mine",
+			types = {},
 		},
 		only = { combat = "any", stance = 0, target = "any", group = "any", place = "any" },
 		show = { effects = { { kind = "socket" } }, color = "ice", icon = "", text = "", timer = true, sound = "none" },
@@ -307,6 +372,8 @@ function D.New(from, class, list)
 		a.spellID = t.id
 		a.show.effects = Copy(t.effects or { { kind = "socket" } })
 		a.show.color = t.color or "ice"
+		for k, v in pairs(t.only or {}) do a.only[k] = v end
+		if t.key == "cleanseMe" then a.spell, a.spellID = "", nil end
 	end
 	a.id = NewID(list)
 	return a
@@ -314,7 +381,7 @@ end
 
 -- Whether an effect can go on an alert of this kind (buff alerts: only what the client runs).
 function D.EffectAllowed(a, kind)
-	if a.trigger.kind == "buff" then return D.BUFF_EFFECTS[kind] == true end
+	if D.GameDrawn(a.trigger.kind) then return D.BUFF_EFFECTS[kind] == true end
 	return true
 end
 
@@ -455,6 +522,13 @@ local function Trainable(class, name)
 	return set[name:lower()] == true
 end
 
+-- A spell you have (a starting one like Auto Shot or rank 1 Smite is on no trainer's list).
+local function Knows(id)
+	if type(id) ~= "number" or id <= 0 or not IsPlayerSpell then return false end
+	local ok, known = pcall(IsPlayerSpell, id)
+	return ok and Plain(known) and known == true
+end
+
 -- A class's suggestions for one kind of alert: { name, id (nil if this client lacks it), icon,
 -- note, secs, outcomes, yours, stance, targetBound }.
 function D.Suggestions(class, kind)
@@ -471,7 +545,7 @@ function D.Suggestions(class, kind)
 		local here = true
 		if talentNames then
 			here = Trainable(class, s.name) or talentNames[(s["from"] or s.name):lower()] ~= nil
-				or talentNames[s.name:lower()] ~= nil
+				or talentNames[s.name:lower()] ~= nil or Knows(s.id)
 		end
 		if s.kind == kind and here then
 			local clientName = SpellName(s.id)
@@ -540,6 +614,8 @@ end
 local KIND_SET = { [""] = true } -- "": a new alert whose moment isn't picked yet
 for _, k in ipairs(D.KINDS) do KIND_SET[k] = true end
 local GLOBE_SET = { health = true, power = true }
+local RANGE_SET = { ["in"] = true, out = true }
+local CLEANSE_SET = { mine = true, pick = true }
 
 local function CleanEffect(raw)
 	if type(raw) ~= "table" then return nil end
@@ -586,6 +662,14 @@ function D.Clean(raw)
 	a.trigger.stance = math.floor(Num(t.stance, 0, 10000000) or 0)
 	a.trigger.power = Bool(t.power) or false
 	a.trigger.targetBound = Bool(t.targetBound) or false
+	a.trigger.range = OneOf(t.range, RANGE_SET) or "in"
+	a.trigger.interrupt = Bool(t.interrupt) or false
+	a.trigger.cleanse = OneOf(t.cleanse, CLEANSE_SET) or "mine"
+	if type(t.types) == "table" then
+		for _, dt in ipairs(D.DISPEL_TYPES) do
+			if t.types[dt] == true then a.trigger.types[dt] = true end
+		end
+	end
 
 	if type(raw.only) == "table" then
 		a.only.combat = OneOf(raw.only.combat, D.COMBAT_NAMES) or "any"
@@ -662,8 +746,29 @@ function D.WhenWords(a)
 			if t.outcomes[key] then parts[#parts + 1] = Lower(D.OUTCOMES[key]) end
 		end
 		return #parts > 0 and table.concat(parts, " or ") or nil
+	elseif t.kind == "missing" then
+		return "a buff is missing"
+	elseif t.kind == "cleanse" then
+		return "a debuff lands on me"
+	elseif t.kind == "targetcast" then
+		return "my target casts"
+	elseif t.kind == "range" then
+		return t.range == "out" and "my target is out of range" or "my target is in range"
 	end
 	return t.kind ~= "" and D.KIND_NAMES[t.kind] and Lower(D.KIND_NAMES[t.kind]) or nil
+end
+
+-- The debuffs a cleanse alert watches, in words: "a debuff you can cleanse", "a poison or curse".
+function D.CleanseWords(a)
+	local t = a.trigger
+	if t.cleanse ~= "pick" then return "a debuff you can cleanse" end
+	local parts = {}
+	for _, dt in ipairs(D.DISPEL_TYPES) do
+		if t.types[dt] then parts[#parts + 1] = dt:lower() end
+	end
+	if #parts == 0 then return "(no kind picked)" end
+	if #parts == 4 then return "any poison, curse, disease or magic" end
+	return "a " .. table.concat(parts, " or ")
 end
 
 function D.EffectName(e)
@@ -694,6 +799,15 @@ function D.Sentence(a)
 		return ("For %s after %s"):format(D.Seconds(t.seconds), spell)
 	elseif t.kind == "buff" then
 		return ("While %s is on you"):format(spell)
+	elseif t.kind == "missing" then
+		return ("While %s is missing"):format(D.SpellLabel(a) or "(no buff yet)")
+	elseif t.kind == "cleanse" then
+		return ("While %s is on you"):format(D.CleanseWords(a))
+	elseif t.kind == "targetcast" then
+		local skill = D.SpellLabel(a)
+		return skill and ("%s when your target casts"):format(skill) or "When your target casts"
+	elseif t.kind == "range" then
+		return ("While your target is %s of %s"):format(t.range == "out" and "out of range" or "in range", spell)
 	end
 	return "Pick a moment"
 end

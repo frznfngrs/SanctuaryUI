@@ -404,6 +404,7 @@ end
 
 -- The drawer to go to after this one, while a new alert is being walked through.
 local function NextStep(a, from)
+	if from == "when" and a.trigger.kind == "cleanse" then return "show" end
 	if from == "when" then return (a.spell == "" or a.spell == nil) and "spell" or (Timed(a) and "secs" or "show") end
 	if from == "spell" then return Timed(a) and "secs" or "show" end
 	if from == "secs" then return "show" end
@@ -518,7 +519,7 @@ end
 local function Recipes()
 	local list = {}
 	for _, t in ipairs(D.TEMPLATES) do
-		if t.class == MyClass() then list[#list + 1] = t end
+		if t.class == nil or t.class == MyClass() then list[#list + 1] = t end
 	end
 	return list
 end
@@ -874,9 +875,13 @@ local function RenderSentence(a)
 	Line("WHEN", when)
 
 	-- The spell, and how long
-	if t.kind ~= "" then
+	if t.kind == "cleanse" then
+		Line("DEBUFF", { { label = D.CleanseWords(a), icon = IconOf(a), state = S("when"), click = OpenDrawer("when") } })
+	elseif t.kind ~= "" then
 		local spell = D.SpellLabel(a)
-		local parts = { { label = spell or "pick a spell", icon = spell and IconOf(a) or nil, state = spell and S("spell") or "need", click = OpenDrawer("spell") } }
+		local pick = ({ missing = "pick a buff", targetcast = "the skill that answers it", range = "pick a skill" })[t.kind] or "pick a spell"
+		local parts = { { label = spell or pick, icon = spell and IconOf(a) or nil,
+			state = spell and S("spell") or (t.kind == "targetcast" and "ghost" or "need"), click = OpenDrawer("spell") } }
 		if Timed(a) then
 			parts[#parts + 1] = { word = "for" }
 			parts[#parts + 1] = { label = D.Seconds(t.seconds):gsub(" s$", " seconds"), state = S("secs"), click = OpenDrawer("secs") }
@@ -887,15 +892,24 @@ local function RenderSentence(a)
 		elseif t.kind == "usable" then
 			parts[#parts + 1] = { label = t.power and "even short of power" or "with the power for it", state = t.power and "normal" or "ghost",
 				click = function() t.power = not t.power Changed() end }
+		elseif t.kind == "missing" then
+			parts[#parts + 1] = { word = "is missing" }
+		elseif t.kind == "targetcast" then
+			parts[#parts + 1] = { label = t.interrupt and "casts I can interrupt" or "any cast", state = t.interrupt and "normal" or "ghost",
+				click = function() t.interrupt = not t.interrupt Changed() end }
+		elseif t.kind == "range" then
+			parts[#parts + 1] = { label = t.range == "out" and "out of range" or "in range", state = "normal",
+				click = function() t.range = t.range == "out" and "in" or "out" Changed() end }
 		end
-		local kw = ({ reaction = "OPENS", usable = "SKILL", cast = "CASTING", buff = "BUFF" })[t.kind]
+		local kw = ({ reaction = "OPENS", usable = "SKILL", cast = "CASTING", buff = "BUFF", missing = "BUFF",
+			targetcast = "ANSWER", range = "RANGE" })[t.kind]
 		Line(kw, parts)
 	end
 
 	-- ONLY IF
 	local only = {}
-	if t.kind == "buff" then
-		only[1] = { word = "the game shows buffs itself, so no conditions", small = true }
+	if D.GameDrawn(t.kind) then
+		only[1] = { word = "the game shows these itself, so no conditions", small = true }
 	else
 		for _, key in ipairs({ "combat", "target", "group", "place" }) do
 			local words = CONDITION_WORDS[key](a.only[key])
@@ -930,8 +944,8 @@ local function RenderSentence(a)
 	Line("SHOW", show)
 
 	-- PLAY
-	if t.kind == "buff" then
-		Line("PLAY", { { word = "buff alerts can't play sounds", small = true } })
+	if D.GameDrawn(t.kind) then
+		Line("PLAY", { { word = "the game shows these itself, so no sound", small = true } })
 	else
 		Line("PLAY", { { label = D.SOUND_NAMES[a.show.sound] or "None", state = a.show.sound == "none" and (open == "sound" and "open" or "ghost") or S("sound"), click = OpenDrawer("sound"),
 			clear = a.show.sound ~= "none" and function() a.show.sound = "none" Changed() end or nil } })
@@ -940,7 +954,10 @@ local function RenderSentence(a)
 	frame.sentence:SetHeight(y + 4)
 	local hints = {
 		when = "What should it watch for? Pick one, and the rest of the sentence follows.",
-		spell = t.kind == "buff" and "Type the buff's name (or several, commas between) and press Enter." or "Which skill? Type to search your spellbook, or click one.",
+		spell = (t.kind == "buff" or t.kind == "missing") and "Type the buff's name (or several, commas between) and press Enter."
+			or t.kind == "targetcast" and "The skill you answer a cast with (its icon shows, and it can light on your bars). Optional."
+			or t.kind == "range" and "The skill whose range counts: Charge for charge range, a melee skill for melee range."
+			or "Which skill? Type to search your spellbook, or click one.",
 		secs = "How long it stays up after the moment.",
 		only = "Narrow it down, or leave it at any time.",
 		show = "Stack as many effects as you like; each plays at once.",
@@ -975,10 +992,10 @@ local TRIGGER_CARDS = {
 	{ kind = "usable", icon = 5308 },
 	{ kind = "cast", icon = 7386 },
 	{ kind = "buff", icon = 12536 },
-	{ later = "A buff is missing", desc = "Battle Shout fell off; no Inner Fire before the pull.", icon = 6673 },
-	{ later = "You are poisoned, cursed...", desc = "A debuff on you that can be cleansed.", icon = 136066 },
-	{ later = "Your target casts", desc = "Time to Pummel or Shield Bash.", icon = 6552 },
-	{ later = "In or out of range", desc = "Charge range; too far for melee.", icon = 100 },
+	{ kind = "missing", icon = 6673 },
+	{ kind = "cleanse", icon = 136066 },
+	{ kind = "targetcast", icon = 6552 },
+	{ kind = "range", icon = 100 },
 }
 
 -- Your spellbook's spells (not passives), one per name, as { name, icon, id }.
@@ -1069,7 +1086,7 @@ local function DrawWhen(a)
 		c.socket.icon:SetTexture(SpellIcon(def.icon) or def.icon)
 		c.name:SetWidth(cw - 70)
 		c.desc:SetWidth(cw - 70)
-		local later = def.later ~= nil
+		local later = false
 		c.name:SetText(later and def.later or D.KIND_NAMES[def.kind])
 		c.desc:SetText(later and def.desc or D.KIND_HELP[def.kind])
 		c.tag:SetText(later and "NEXT" or "")
@@ -1082,7 +1099,16 @@ local function DrawWhen(a)
 				t.kind = def.kind
 				if def.kind == "reaction" and not next(t.outcomes) then t.outcomes["target:DODGE"] = true end
 				if def.kind == "cast" and t.seconds == 5 then t.seconds = 10 end
-				if def.kind == "buff" then
+				if def.kind == "range" and t.range ~= "out" then t.range = "in" end
+				if def.kind == "cleanse" and t.cleanse ~= "pick" then
+					-- Nothing of your own to cleanse with: warn about all four kinds instead.
+					local _, any = ns.Party and ns.Party.MyDispelTypes and ns.Party.MyDispelTypes()
+					if not any then
+						t.cleanse = "pick"
+						for _, dt in ipairs(D.DISPEL_TYPES) do t.types[dt] = true end
+					end
+				end
+				if D.GameDrawn(def.kind) then
 					-- Only what the client can run itself.
 					local keep = {}
 					for _, e in ipairs(a.show.effects) do
@@ -1096,8 +1122,46 @@ local function DrawWhen(a)
 			Changed()
 		end or nil)
 	end
+	local t = a.trigger
+	local below = 44 + 4 * (ch + 8) + 6
+	if t.kind == "cleanse" then
+		Label("WHICH DEBUFFS", 16, below)
+		local list = { { label = "The ones I can cleanse", on = t.cleanse ~= "pick", click = function()
+			t.cleanse = "mine"
+			Changed()
+		end } }
+		for _, dt in ipairs(D.DISPEL_TYPES) do
+			list[#list + 1] = { label = D.DISPEL_NAMES[dt], on = t.cleanse == "pick" and t.types[dt] == true, click = function()
+				if t.cleanse ~= "pick" then
+					t.cleanse = "pick"
+					wipe(t.types)
+				end
+				t.types[dt] = (not t.types[dt]) or nil
+				Changed()
+			end }
+		end
+		local y = Pills(list, 16, below + 22)
+		local _, any = ns.Party and ns.Party.MyDispelTypes and ns.Party.MyDispelTypes()
+		if t.cleanse ~= "pick" and not any then
+			Note("|cffff6060You know no cleansing spell, so this would never show: pick the kinds to be warned of.|r", 16, y + 6)
+		end
+	elseif t.kind == "targetcast" then
+		Label("WHICH CASTS", 16, below)
+		Pills({
+			{ label = "Any cast", on = not t.interrupt, click = function() t.interrupt = false Changed() end },
+			{ label = "Only ones I can interrupt", on = t.interrupt, click = function() t.interrupt = true Changed() end },
+		}, 16, below + 22)
+	elseif t.kind == "range" then
+		Label("SHOW IT WHILE MY TARGET IS", 16, below)
+		Pills({
+			{ label = "In range", on = t.range ~= "out", click = function() t.range = "in" Changed() end },
+			{ label = "Out of range", on = t.range == "out", click = function() t.range = "out" Changed() end },
+		}, 16, below + 22)
+	elseif t.kind == "missing" then
+		Note("Out of combat it reads your buffs exactly. In combat the game hides them, so it keeps what it knew as the fight began, and clears when you cast the buff.", 16, below)
+	end
 	if a.trigger.kind == "reaction" then
-		local y = 44 + 4 * (ch + 8) + 6
+		local y = below
 		Label("AFTER ANY OF THESE", 16, y)
 		local list = {}
 		for _, key in ipairs(D.OUTCOME_ORDER) do
@@ -1134,9 +1198,10 @@ local function UseSuggestion(a, sg)
 end
 
 local function DrawSpell(a)
-	local buff = a.trigger.kind == "buff"
+	local buff = a.trigger.kind == "buff" or a.trigger.kind == "missing"
 	local class = MyClass()
-	DrawerTitle(buff and "WHICH BUFFS?" or "WHICH SKILL?")
+	DrawerTitle(({ buff = "WHICH BUFFS?", missing = "WHICH BUFF SHOULD BE UP?", targetcast = "WHICH SKILL ANSWERS IT?",
+		range = "WHOSE RANGE?" })[a.trigger.kind] or "WHICH SKILL?")
 	local s = drawer.search
 	s:ClearAllPoints()
 	s:SetPoint("TOPLEFT", frame.drawer, "TOPLEFT", 16, -42)
@@ -1255,8 +1320,8 @@ end
 
 local function DrawOnly(a)
 	DrawerTitle("ONLY IF...")
-	if a.trigger.kind == "buff" then
-		Note("The game shows buff alerts itself, exactly, even in combat; the price is that the addon can't add conditions to them.", 16, 44)
+	if D.GameDrawn(a.trigger.kind) then
+		Note("The game shows these alerts itself, exactly, even in combat; the price is that the addon can't add conditions to them.", 16, 44)
 		return
 	end
 	local y = 44
@@ -1291,8 +1356,8 @@ end
 
 local function DrawSound(a)
 	DrawerTitle("A SOUND AS IT APPEARS")
-	if a.trigger.kind == "buff" then
-		Note("The game runs buff alerts itself, so they can't play a sound.", 16, 44)
+	if D.GameDrawn(a.trigger.kind) then
+		Note("The game runs these alerts itself, so they can't play a sound.", 16, 44)
 		return
 	end
 	local list = {}
@@ -1313,7 +1378,7 @@ end
 -- The gallery's cards for the open tab: { key, name, desc, thumb, has, toggle, blocked }.
 local function GalleryItems(a)
 	local items = {}
-	local buff = a.trigger.kind == "buff"
+	local buff = D.GameDrawn(a.trigger.kind)
 	local function Toggle(effect, match)
 		return function()
 			local i = HasEffect(a, effect.kind, match)
@@ -1413,9 +1478,14 @@ local function DrawShow(a)
 			c.check:SetShown(it.has ~= nil)
 			c.border:SetColor(it.has and 0.94 or 0.23, it.has and 0.84 or 0.18, it.has and 0.6 or 0.13)
 			c.shade:SetShown(it.blocked)
-			c.tag:SetText(it.blocked and "NOT FOR BUFFS" or "")
+			local debuff = a.trigger.kind == "cleanse"
+			c.tag:SetText(it.blocked and (debuff and "NOT FOR DEBUFFS" or "NOT FOR BUFFS") or "")
 			c:SetScript("OnClick", (not it.blocked) and it.toggle or nil)
-			if it.blocked then
+			if it.blocked and debuff then
+				Tip(c, it.name, "Not for debuff alerts. In combat this client hides auras from addons, so the game itself "
+					.. "has to draw a debuff alert, and it can only give it a socket, an edge glow and a shout: "
+					.. "nothing that needs the debuff's time, like a timer bar.")
+			elseif it.blocked then
 				Tip(c, it.name, "Not for buff alerts. In combat this client hides buffs from addons, so the game itself "
 					.. "has to draw a buff alert, and it can only give it a socket, an edge glow and a shout: "
 					.. "nothing that needs the buff's time, like a timer bar.\n\nA buff you cast yourself can have "

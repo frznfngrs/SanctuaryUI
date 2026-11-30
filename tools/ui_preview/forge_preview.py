@@ -89,8 +89,10 @@ C_Spell = {
 }
 function GetSpellTexture(s) return C_Spell.GetSpellTexture(s) end
 function UnitClass() return "Warrior", "WARRIOR" end
-function IsPlayerSpell(id) return SPELLS[id] ~= nil end
-function IsSpellKnown(id) return SPELLS[id] ~= nil end
+-- Known: what's in the spellbook below (a spell the client merely names isn't yours).
+local KNOWN = {}
+function IsPlayerSpell(id) return KNOWN[id] == true end
+function IsSpellKnown(id) return KNOWN[id] == true end
 function GetNumShapeshiftForms() return 3 end
 local FORMS = { 2457, 71, 2458 }
 function GetShapeshiftFormInfo(i) return "icon:" .. FORMS[i], i == 3, true, FORMS[i] end
@@ -116,6 +118,7 @@ function UnitIsDead() return false end
 function UnitCanAttack() return false end
 Enum.SpellBookSpellBank = { Player = 0 }
 local BOOK = { 7384, 6572, 5308, 34428, 7386, 1160, 2687, 1680, 1715, 100, 772, 78, 6673, 6552, 23881, 1719, 2457, 71, 2458 }
+for _, id in ipairs(BOOK) do KNOWN[id] = true end
 C_SpellBook = {
 	GetNumSpellBookSkillLines = function() return 1 end,
 	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end,
@@ -186,11 +189,13 @@ shot("forge-new.png")
 shot("forge-spell.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cast" a.trigger.outcomes = { ["player:BLOCK"] = true }')
 shot("forge-export.png", after='SanctuaryUI.Forge.ShowShare("export")')
 shot("forge-buffs.png", 'FORGE.ui.open = "spell" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "buff" a.spell = ""')
+shot("forge-cleanse.png", 'FORGE.ui.open = "when" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "cleanse" a.trigger.cleanse = "pick" a.trigger.types = { Poison = true, Curse = true } a.spell = "" a.show.effects = { { kind = "socket" } }')
+shot("forge-targetcast.png", 'FORGE.ui.open = "when" local a = PROFILE.alerts.list[#PROFILE.alerts.list] a.trigger.kind = "targetcast" a.spell = "Pummel" a.trigger.interrupt = true')
 # The stage playing the new ground and screen effects (ADD glows drawn as plain overlays here).
 lua.execute('''
 local list = PROFILE.alerts.list
 local a = list[1]
-a.show.effects = { { kind = "sigil" }, { kind = "pillar" }, { kind = "orbit" }, { kind = "lightning" }, { kind = "shockwave" } }
+a.show.effects = { { kind = "sigil" }, { kind = "pillar" }, { kind = "orbit" }, { kind = "shockwave" } }
 a.show.color = "holy"
 SanctuaryUI.Alerts.ApplySettings()
 FORGE.ui.selected = a.id
@@ -294,6 +299,36 @@ CLICK("A buff lands on you")
 local kinds = {}
 for _, e in ipairs(r.show.effects) do kinds[#kinds + 1] = e.kind end
 CHECK(r.trigger.kind == "buff" and table.concat(kinds, ",") == "edge", "turning it into a buff alert keeps only what the game can run: " .. table.concat(kinds, ","))
+-- The second set of kinds, from the cards.
+F.New()
+local k2 = list[#list]
+CLICK("Your target casts")
+CHECK(k2.trigger.kind == "targetcast" and FORGE.ui.open == "spell", "your target casts: on to the skill that answers it")
+CLICK("Pummel", "drawer")
+CHECK(k2.spell == "Pummel" and k2.name == "Pummel", "Pummel, suggested for a warrior")
+FORGE.ui.open = "when"
+F.Open()
+CLICK("Only ones I can interrupt", "drawer")
+CHECK(k2.trigger.interrupt == true, "only casts that can be interrupted")
+CLICK("In or out of range")
+FORGE.ui.open = "when"
+F.Open()
+CLICK("Out of range", "drawer")
+CHECK(k2.trigger.kind == "range" and k2.trigger.range == "out", "range: out of range")
+CLICK("A buff is missing")
+CHECK(k2.trigger.kind == "missing", "a buff is missing")
+FORGE.ui.open = "when"
+F.Open()
+CLICK("You're poisoned, cursed...")
+local kinds2 = {}
+for _, e in ipairs(k2.show.effects) do kinds2[#kinds2 + 1] = e.kind end
+CHECK(k2.trigger.kind == "cleanse" and k2.trigger.cleanse == "pick" and k2.trigger.types.Poison and k2.trigger.types.Magic,
+	"cleanse, for a class that can't: all four kinds picked")
+CHECK(FORGE.ui.open == "show" and #kinds2 > 0, "and no spell to pick: straight to the effects (" .. table.concat(kinds2, ",") .. ")")
+FORGE.ui.open = "when"
+F.Open()
+CLICK("Curses", "drawer")
+CHECK(not k2.trigger.types.Curse and k2.trigger.types.Poison, "a kind clicked off")
 -- Suggestions follow Forever's talents (the client's list): Death Wish and Sweeping Strikes are
 -- talents here, Last Stand and Shield Wall's talents aren't, Enrage has no talent.
 local names = {}

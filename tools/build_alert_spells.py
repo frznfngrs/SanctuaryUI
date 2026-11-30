@@ -34,6 +34,10 @@ R = lambda name, id, note, **kw: dict(kind="reaction", name=name, id=id, note=no
 U = lambda name, id, note: dict(kind="usable", name=name, id=id, note=note)
 C = lambda name, id, secs, note, **kw: dict(kind="cast", name=name, id=id, secs=secs, note=note, **kw)
 B = lambda name, id, note, frm=None: dict(kind="buff", name=name, id=id, note=note, **({"from": frm} if frm else {}))
+# The second set: a buff gone missing, the skill that answers a target's cast, a skill's range.
+M = lambda name, id, note: dict(kind="missing", name=name, id=id, note=note)
+I = lambda name, id, note: dict(kind="targetcast", name=name, id=id, note=note)
+G = lambda name, id, note, rng="in": dict(kind="range", name=name, id=id, note=note, range=rng)
 
 CURATED = {
     "WARRIOR": [
@@ -61,6 +65,12 @@ CURATED = {
         B("Enrage", 12880, "after a critical hit on you"),
         B("Flurry", 12966, "faster swings after a crit"),
         B("Battle Shout", 6673, "while it's up"),
+        M("Battle Shout", 6673, "before the pull"),
+        I("Pummel", 6552, "interrupt it"),
+        I("Shield Bash", 72, "interrupt it"),
+        G("Charge", 100, "in Charge range"),
+        G("Intercept", 20252, "in Intercept range"),
+        G("Heroic Strike", 78, "too far for melee", "out"),
     ],
     "ROGUE": [
         R("Riposte", 14251, "after you parry", outcomes=["player:PARRY"]),
@@ -79,6 +89,10 @@ CURATED = {
         B("Slice and Dice", 5171, "while it's on you"),
         B("Remorseless", 14143, "after a kill", "Remorseless Attacks"),
         B("Cold Blood", 14177, "your next crit"),
+        I("Kick", 1766, "interrupt it"),
+        I("Gouge", 1776, "stop it"),
+        G("Sinister Strike", 1752, "too far for melee", "out"),
+        G("Throw", 2764, "in throwing range"),
     ],
     "HUNTER": [
         R("Counterattack", 19306, "after you parry", outcomes=["player:PARRY"]),
@@ -94,6 +108,10 @@ CURATED = {
         C("Bestial Wrath", 19574, 18, "your pet enraged"),
         C("Deterrence", 19263, 10, "while it runs"),
         B("Quick Shots", 6150, "faster shots", "Improved Aspect of the Hawk"),
+        M("Aspect of the Hawk", 13165, "no aspect up"),
+        G("Auto Shot", 75, "too close to shoot", "out"),
+        G("Raptor Strike", 2973, "in melee range"),
+        I("Scatter Shot", 19503, "stop it"),
     ],
     "MAGE": [
         C("Polymorph", 118, 50, "sheeped", targetBound=True),
@@ -106,6 +124,10 @@ CURATED = {
         B("Clearcasting", 12536, "a free spell", "Arcane Concentration"),
         B("Presence of Mind", 12043, "an instant cast"),
         B("Combustion", 11129, "fire crits"),
+        M("Arcane Intellect", 1459, "before the pull"),
+        M("Frost Armor", 168, "no armor up"),
+        I("Counterspell", 2139, "interrupt it"),
+        G("Frostbolt", 116, "in casting range"),
     ],
     "WARLOCK": [
         C("Corruption", 172, 18, "the DoT", targetBound=True),
@@ -121,6 +143,9 @@ CURATED = {
         C("Howl of Terror", 5484, 15, "they flee"),
         C("Death Coil", 6789, 3, "horrified", targetBound=True),
         B("Shadow Trance", 17941, "an instant Shadow Bolt", "Nightfall"),
+        M("Demon Skin", 687, "no armor up"),
+        M("Demon Armor", 706, "no armor up"),
+        G("Shadow Bolt", 686, "in casting range"),
     ],
     "PRIEST": [
         C("Shadow Word: Pain", 589, 18, "the DoT", targetBound=True),
@@ -134,6 +159,9 @@ CURATED = {
         B("Inner Focus", 14751, "your next spell"),
         B("Power Infusion", 10060, "while it's on you"),
         B("Inner Fire", 588, "while it's up"),
+        M("Inner Fire", 588, "before the pull"),
+        M("Power Word: Fortitude", 1243, "before the pull"),
+        G("Smite", 585, "in casting range"),
     ],
     "SHAMAN": [
         C("Flame Shock", 8050, 12, "the burn", targetBound=True),
@@ -148,6 +176,9 @@ CURATED = {
         B("Flurry", 16257, "faster swings after a crit"),
         B("Lightning Shield", 324, "while it's up"),
         B("Maelstrom Weapon", 53817, "stacks toward an instant spell"),
+        M("Lightning Shield", 324, "the shield fell off"),
+        I("Earth Shock", 8042, "interrupt it"),
+        G("Lightning Bolt", 403, "in casting range"),
     ],
     "PALADIN": [
         U("Hammer of Wrath", 24275, "your target is low"),
@@ -162,6 +193,10 @@ CURATED = {
         B("Divine Favor", 20216, "your next heal crits"),
         B("Seal of Command", 20375, "while it's up"),
         B("Seal of Righteousness", 21084, "while it's up"),
+        M("Righteous Fury", 25780, "for tanking"),
+        M("Devotion Aura", 465, "no aura up"),
+        I("Hammer of Justice", 853, "stun it"),
+        G("Judgement", 20271, "in Judgement range"),
     ],
     "DRUID": [
         C("Moonfire", 8921, 12, "the DoT", targetBound=True),
@@ -182,6 +217,10 @@ CURATED = {
         B("Clearcasting", 16870, "a free spell", "Omen of Clarity"),
         B("Nature's Grace", 16886, "a faster next cast"),
         B("Nature's Swiftness", 17116, "an instant cast"),
+        M("Mark of the Wild", 1126, "before the pull"),
+        M("Thorns", 467, "before the pull"),
+        I("Bash", 5211, "stun it"),
+        G("Wrath", 5176, "in casting range"),
     ],
 }
 
@@ -233,7 +272,7 @@ def lua(v, indent=""):
     if isinstance(v, list):
         return "{ " + ", ".join(lua(x) for x in v) + " }"
     if isinstance(v, dict):
-        order = ["kind", "name", "id", "secs", "note", "from", "outcomes", "yours", "stance", "targetBound"]
+        order = ["kind", "name", "id", "secs", "note", "from", "range", "outcomes", "yours", "stance", "targetBound"]
         keys = [k for k in order if k in v] + [k for k in v if k not in order]
         return "{ " + ", ".join(f"{k} = {lua(v[k])}" for k in keys) + " }"
     raise TypeError(v)
