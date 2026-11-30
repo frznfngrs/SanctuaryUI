@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.39.3", date = "30 November 2026",
+		notes = {
+			{ "Forever's talents, for real this time",
+				"The Forge reads your talents from Forever's own talent tree, so suggestions leave out what Forever took away (Elemental Mastery) and Lightning Mastery is offered in its place.",
+				"Open", function() if ns.Forge and ns.Forge.Open then ns.Forge.Open() end end },
+			{ "Why some effects are greyed out",
+				"Buff alerts' locked effects now say why: in combat the game hides buffs from addons, so it draws buff alerts itself." },
+		},
+	},
+	{
 		version = "0.39.2", date = "29 November 2026",
 		notes = {
 			{ "New effects in the Forge",

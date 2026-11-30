@@ -140,7 +140,10 @@ CURATED = {
         C("Frost Shock", 8056, 8, "slowed", targetBound=True),
         C("Stormstrike", 17364, 12, "nature damage up", targetBound=True),
         B("Clearcasting", 16246, "cheaper spells", "Elemental Focus"),
-        B("Elemental Mastery", 16166, "your next spell crits"),
+        # Forever: Lightning Mastery took Elemental Mastery's place (a tester, 2026-11-29: "Gain
+        # mastery over Lightning ... Lasts 15 sec", 3 min cooldown); its ID isn't public, so by name.
+        B("Lightning Mastery", 0, "faster Lightning Bolts, Chain Lightning off cooldown"),
+        C("Lightning Mastery", 0, 15, "while it runs"),
         B("Nature's Swiftness", 16188, "an instant cast"),
         B("Flurry", 16257, "faster swings after a crit"),
         B("Lightning Shield", 324, "while it's up"),

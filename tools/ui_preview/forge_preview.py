@@ -98,9 +98,18 @@ function GetShapeshiftForm() return 3 end
 -- A made-up Forever warrior tree: Flurry and Sweeping Strikes taken, Death Wish not; no Enrage,
 -- Last Stand or Shield Wall talent (as if Forever had moved them).
 local TALENTS = { { "Flurry", 3, 5 }, { "Sweeping Strikes", 1, 1 }, { "Death Wish", 0, 1 }, { "Improved Overpower", 2, 2 }, { "Anger Management", 0, 1 } }
-function GetNumTalentTabs() return 1 end
-function GetNumTalents() return #TALENTS end
-function GetTalentInfo(_, i) local t = TALENTS[i] return t[1], "icon:1680", 1, 1, t[2], t[3] end
+-- Forever's talents are a trait tree (no GetNumTalentTabs/GetTalentInfo there): one node per
+-- talent, its entry's definition naming the spell. Spell IDs 900001+ stand for Forever's own.
+for i, t in ipairs(TALENTS) do SPELLS[900000 + i] = t[1] end
+C_ClassTalents = { GetActiveConfigID = function() return 77 end }
+C_Traits = {
+	GetConfigInfo = function(id) return id == 77 and { treeIDs = { 5 } } or nil end,
+	GetTreeNodes = function() local n = {} for i = 1, #TALENTS do n[i] = 100 + i end return n end,
+	GetNodeInfo = function(_, node) local t = TALENTS[node - 100]
+		return { ID = node, isVisible = true, entryIDs = { node * 10 }, ranksPurchased = t[2], maxRanks = t[3] } end,
+	GetEntryInfo = function(_, entry) return { definitionID = entry + 1 } end,
+	GetDefinitionInfo = function(def) return { spellID = 900000 + (def - 1) / 10 - 100 } end,
+}
 function IsInGroup() return false end
 function UnitExists() return false end
 function UnitIsDead() return false end

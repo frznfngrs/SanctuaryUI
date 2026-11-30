@@ -1416,7 +1416,10 @@ local function DrawShow(a)
 			c.tag:SetText(it.blocked and "NOT FOR BUFFS" or "")
 			c:SetScript("OnClick", (not it.blocked) and it.toggle or nil)
 			if it.blocked then
-				Tip(c, it.name, "Buff alerts are shown by the game itself, so they can only wear a socket, an edge glow and a shout.")
+				Tip(c, it.name, "Not for buff alerts. In combat this client hides buffs from addons, so the game itself "
+					.. "has to draw a buff alert, and it can only give it a socket, an edge glow and a shout: "
+					.. "nothing that needs the buff's time, like a timer bar.\n\nA buff you cast yourself can have "
+					.. "everything: make it a \"You cast a spell\" alert with the buff's length.")
 			else
 				Tip(c, it.name, (it.desc and (it.desc:gsub("^%l", string.upper) .. ".") or "") .. (it.has and "\nClick to take it off." or "\nClick to add it."))
 			end

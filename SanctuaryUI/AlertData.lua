@@ -326,23 +326,102 @@ end
 local suggestCache, rankCache, trainCache = {}, {}, {}
 local talentList, talentNames
 
--- Your class's talents as this client lists them (Forever reworked the trees, so no public list
--- is right): { name, icon, rank, maxRank }, the ones you've taken first. nil without the API.
-function D.Talents()
-	if talentList then return talentList end
-	if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return nil end
-	local list = {}
+-- Forever's talents are the game's trait tree (C_Traits; Blizzard_PlayerSpells' Camelot UI): one
+-- tree per class, the three talent trees its groups. The old GetNumTalentTabs/GetTalentInfo are
+-- nil there (ForeverDungeonJournal found the same), so they're only a fallback. Each node's
+-- entries name their spell through their definition.
+local function TraitConfig()
+	local id
+	if C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+		local ok, v = pcall(C_ClassTalents.GetActiveConfigID)
+		if ok and Plain(v) and type(v) == "number" then id = v end
+	end
+	local S = C_SpecializationInfo
+	if not id and S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+		local ok, group = pcall(S.GetActiveSpecGroup)
+		if ok and Plain(group) then
+			local ok2, v = pcall(S.GetCombatConfigIDForSpecGroup, group)
+			if ok2 and Plain(v) and type(v) == "number" then id = v end
+		end
+	end
+	return id
+end
+
+local function TraitTalents(add)
+	local T = C_Traits
+	if not (T and T.GetConfigInfo and T.GetTreeNodes and T.GetNodeInfo and T.GetEntryInfo and T.GetDefinitionInfo) then return end
+	local configID = TraitConfig()
+	if not configID then return end
+	local okC, config = pcall(T.GetConfigInfo, configID)
+	if not (okC and type(config) == "table" and type(config.treeIDs) == "table") then return end
+	for _, treeID in ipairs(config.treeIDs) do
+		local okN, nodes = pcall(T.GetTreeNodes, treeID)
+		for _, nodeID in ipairs(okN and type(nodes) == "table" and nodes or {}) do
+			local okI, info = pcall(T.GetNodeInfo, configID, nodeID)
+			if okI and type(info) == "table" and info.isVisible ~= false and type(info.entryIDs) == "table" then
+				local rank = Plain(info.ranksPurchased) and info.ranksPurchased or 0
+				if rank <= 0 and Plain(info.activeRank) then rank = info.activeRank end
+				local active = type(info.activeEntry) == "table" and info.activeEntry.entryID
+				for _, entryID in ipairs(info.entryIDs) do
+					local okE, entry = pcall(T.GetEntryInfo, configID, entryID)
+					local defID = okE and type(entry) == "table" and entry.definitionID
+					local okD, def = false, nil
+					if defID then okD, def = pcall(T.GetDefinitionInfo, defID) end
+					local spellID = okD and type(def) == "table" and (def.spellID or def.overriddenSpellID)
+					local name = spellID and Plain(spellID) and SpellName(spellID)
+					if name then
+						-- A choice node's rank is the chosen entry's.
+						local mine = (#info.entryIDs == 1 or active == entryID) and rank or 0
+						add(name, spellID, mine, Plain(info.maxRanks) and info.maxRanks or 1)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function LegacyTalents(add)
+	if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return end
 	local okTabs, tabs = pcall(GetNumTalentTabs)
 	for tab = 1, (okTabs and Plain(tabs) and tabs or 0) do
 		local okN, n = pcall(GetNumTalents, tab)
 		for i = 1, (okN and Plain(n) and n or 0) do
 			local ok, name, icon, _, _, rank, maxRank = pcall(GetTalentInfo, tab, i)
 			if ok and Plain(name) and type(name) == "string" and name ~= "" then
-				list[#list + 1] = { name = name, icon = Plain(icon) and icon or nil,
-					rank = Plain(rank) and rank or 0, maxRank = Plain(maxRank) and maxRank or 0 }
+				add(name, nil, Plain(rank) and rank or 0, Plain(maxRank) and maxRank or 0, Plain(icon) and icon or nil)
 			end
 		end
 	end
+end
+
+-- Whether this client can list its talents at all (if not, suggestions can't be checked).
+function D.HasTalentAPI()
+	return (C_Traits and C_Traits.GetTreeNodes and true) or (GetNumTalentTabs and GetTalentInfo and true) or false
+end
+
+-- Your class's talents as this client lists them (Forever reworked the trees, so no public list
+-- is right): { name, spellID, icon, rank, maxRank }, the ones you've taken first. nil without
+-- the API, or before the game has them ready.
+function D.Talents()
+	if talentList then return talentList end
+	local list, byName = {}, {}
+	local function Add(name, spellID, rank, maxRank, icon)
+		local t = byName[name]
+		if t then
+			t.rank = math.max(t.rank, rank)
+			return
+		end
+		if not icon and spellID then
+			local fn = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+			local ok, tex = pcall(fn, spellID)
+			icon = ok and Plain(tex) and tex or nil
+		end
+		t = { name = name, spellID = spellID, icon = icon, rank = rank, maxRank = maxRank }
+		byName[name] = t
+		list[#list + 1] = t
+	end
+	pcall(TraitTalents, Add)
+	if #list == 0 then pcall(LegacyTalents, Add) end
 	table.sort(list, function(x, y)
 		if (x.rank > 0) ~= (y.rank > 0) then return x.rank > 0 end
 		return x.name < y.name
@@ -406,7 +485,7 @@ function D.Suggestions(class, kind)
 		end
 	end
 	-- Talents not loaded yet (early after login): show all, but ask again next time.
-	if talentNames or not GetTalentInfo then suggestCache[key] = list end
+	if talentNames or not D.HasTalentAPI() then suggestCache[key] = list end
 	return list
 end
 
