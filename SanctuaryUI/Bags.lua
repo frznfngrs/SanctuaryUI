@@ -132,8 +132,12 @@ end
 ---------------------------------------------------------------------------
 -- Selling junk at a vendor
 
+-- Tracked from MERCHANT_SHOW / MERCHANT_CLOSED rather than MerchantFrame:IsShown(): when the
+-- event arrives the frame may not be showing yet (or another addon may replace it).
+local atMerchant = false
+
 local function MerchantOpen()
-	return MerchantFrame and MerchantFrame:IsShown()
+	return atMerchant or (MerchantFrame and MerchantFrame:IsShown()) or false
 end
 
 -- Grey items that sell for something.
@@ -183,13 +187,23 @@ function ns.Bags.SellJunk()
 end
 
 local function MerchantChanged(open)
+	atMerchant = open
 	local frame = ns.Bags.frame
-	if not frame then return end
-	-- Always there; live only at a vendor.
-	frame.junk:SetAlpha(open and 1 or 0.45)
-	frame.junk:SetEnabled(open)
+	if frame and frame.junk then
+		-- Always there; live only at a vendor.
+		frame.junk:SetAlpha(open and 1 or 0.45)
+		frame.junk:SetEnabled(open)
+	end
 	if open and Opt().autoSellJunk then
-		ns.Bags.SellJunk()
+		-- A moment after the vendor opens, once the merchant session is ready to buy;
+		-- selling on the MERCHANT_SHOW event itself did nothing (issue #51).
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0.2, function()
+				if atMerchant and Opt().autoSellJunk then ns.Bags.SellJunk() end
+			end)
+		else
+			ns.Bags.SellJunk()
+		end
 	end
 end
 
