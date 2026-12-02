@@ -629,8 +629,8 @@ function ns.ActiveSkill.Report()
 	if lines == 0 then ns.Print("no spells on the visible bars") end
 end
 
--- Watch.lua knows a buff ended early that only a reading could show (a seal judged away or
--- replaced by another): drop what we predicted or kept from before combat, so its socket goes
+-- Watch.lua knows a buff ended early that only a reading could show (a seal replaced by
+-- another; Judgement leaves the seal up, #53): drop what we predicted or kept from before combat, so its socket goes
 -- dark now rather than when the old timer runs out. A current reading is left alone.
 function ns.ActiveSkill.Forget(name)
 	if not name then return end

@@ -14,9 +14,9 @@ ns.Watch = ns.Watch or {}
 --             when it lands on you: the cast was aimed at you, or Blizzard's buff frame (which
 --             still sees your buffs) gains an icon with it.
 --   channels  up from the channel's start to its stop.
---   judging   Judgement unleashes the seal. Whether that also ends it is found out: the buff
---             frame losing an icon right at the cast says it went; a reading after combat that
---             still shows the old seal says it stays. What has been seen is saved.
+--   judging   Judgement unleashes the seal but doesn't end it (#53): the seal stays up with
+--             its timer until it runs out or another seal replaces it, or a reading or the gate
+--             says it went.
 --   the gate  Judgement can't be cast without a seal, so whether it is usable says whether a
 --             seal is up; trusted only once it has agreed with real readings a few times.
 --   absorbs   the game says whether you hold any absorb only as a hidden number, which a
@@ -26,6 +26,10 @@ ns.Watch = ns.Watch or {}
 --   breaking  a buff icon going with an absorb event is a shield breaking; going with a hit
 --             (and nothing else explaining it) is a charge buff (Lightning Shield) spent.
 --   timing    a buff with no newer word ends when its time runs out; death ends them all.
+--             A reading uses the aura's real expiration, so if Judgement (or anything else)
+--             ever extends or refreshes the seal, the timer follows it instead of drifting.
+--             In combat, when those numbers are hidden, the last known expiration or the
+--             cast timer is kept.
 --
 -- What can't be seen: a buff cancelled by hand or purged in combat stays lit until its time
 -- would have run out. The first reading after combat puts it right.
@@ -34,7 +38,7 @@ local DATA = ns.WatchData
 local EFFECTS, GROUPS, CONSUMERS = DATA.EFFECTS, DATA.GROUPS, DATA.CONSUMERS
 ns.Watch.EFFECTS = EFFECTS
 
-local CONSUME_WINDOW = 0.6 -- seconds after Judgement for the buff frame to drop an icon
+local JUDGE_WINDOW = 0.6 -- seconds after Judgement in which a lost buff icon is left unexplained
 local LAND_WINDOW = 0.6 -- seconds after a cast for its buff icon to appear on you
 local HIT_WINDOW = 0.3 -- an icon lost this close to a hit or an absorb change goes with it
 local ABSORB_PROBE = 1.5 -- seconds after your shield cast for the game's absorb event
@@ -46,7 +50,7 @@ local GRACE = 1 -- seconds a cast's buff may take to show in a reading before "g
 
 -- Test mode (ns.Watch.SetTest): you play the casts from the options or /sanctuary aura, on
 -- any class. Your real buffs, casts and the gate are ignored while it is on, nothing is
--- learned or saved, and Judgement always ends the seal. The real state returns when it ends.
+-- learned or saved, and Judgement leaves the seal up. The real state returns when it ends.
 local test
 
 local GetSpellName = (C_Spell and C_Spell.GetSpellName) or function(id)
@@ -364,32 +368,51 @@ end
 ---------------------------------------------------------------------------
 -- Readings.
 
--- After a Judgement in combat: was it right to end the seal or keep it? Settled by the first
--- reading after it. { consumer, group, at, ended, expires (what the seal had left) }.
-local lastConsume
-
-local function Learn(consumer, consumed, how)
-	if test then return end
-	local c = Store().consume[consumer.key] or {}
-	Store().consume[consumer.key] = c
-	if consumed then c.yes = (c.yes or 0) + 1 else c.no = (c.no or 0) + 1 end
-	ns.Log("watch: %s %s the seal (%s; seen %d yes, %d no)", consumer.key, consumed and "ends" or "keeps", how, c.yes or 0, c.no or 0)
-end
-
--- Ends the seal unless readings have shown otherwise more often. Assumed until then: in the
--- classic rules Judgement spends the seal.
-local function Consumes(consumer)
-	local c = Store().consume[consumer.key] or {}
-	return (c.yes or 0) + 1 > (c.no or 0)
-end
-
-local lastJudgement -- when a consumer was last cast
+local lastJudgement = -math.huge -- when a consumer (Judgement) was last cast
 local dirty = true -- a scan is due
 
 -- Effects readings decide: everything kept except channels (their events decide) and the
 -- shield from anyone (the absorb gate decides).
 local function Read(effect)
 	return Kept(effect) and effect.kind ~= "channel" and effect.kind ~= "absorb" and not effect.noAura
+end
+
+-- The aura's real start, expiration and length, when the client will let us read them.
+-- In combat the numbers are often secret; a duration object can still give remaining and
+-- total time. Nil expires: nothing readable, so keep the last known expiration or the
+-- cast timer.
+local function AuraTiming(aura)
+	local duration, expires = aura.duration, aura.expirationTime
+	if Readable(duration) and Readable(expires) and duration > 0 then
+		return expires - duration, expires, duration
+	end
+	if Readable(expires) then
+		local length = Readable(duration) and duration > 0 and duration or nil
+		return length and (expires - length) or nil, expires, length
+	end
+	local auraID = aura.auraInstanceID
+	if not Readable(auraID) then return end
+	local UA = C_UnitAuras
+	if not (UA and UA.GetAuraDuration) then return end
+	local ok, object = pcall(UA.GetAuraDuration, "player", auraID)
+	if not ok or object == nil then return end
+	local got, left, total = pcall(function()
+		return object:GetRemainingDuration(), object:GetTotalDuration()
+	end)
+	if got and Readable(left) and Readable(total) and total > 0 then
+		local t = GetTime()
+		return t + left - total, t + left, total
+	end
+end
+
+-- A reading that no longer shows a timed buff: "expired" if its timer has run out (the
+-- Options preview fades this way, with no burst), otherwise "gone" (cancelled or purged).
+local EXPIRE_WINDOW = 0.5
+local function LostReason(st, now)
+	if st and st.up and st.expires and now >= st.expires - EXPIRE_WINDOW then
+		return "expired"
+	end
+	return "gone"
 end
 
 local function Scan()
@@ -423,16 +446,29 @@ local function Scan()
 			local hit = seen[effect]
 			if hit then
 				local aura = hit.aura
-				local duration, expires = aura.duration, aura.expirationTime
-				if Readable(duration) and Readable(expires) and duration > 0 then
-					local lengths = Lengths()
-					if hit.id then lengths[hit.id] = duration end
-					if hit.name then lengths[hit.name] = duration end
-					Up(effect, expires - duration, expires, duration, "reading", "reading")
+				local start, expires, duration = AuraTiming(aura)
+				if expires then
+					local st = state[effect.key]
+					if not duration or duration <= 0 then
+						duration = st.length
+					end
+					if not start then
+						start = (duration and duration > 0) and (expires - duration) or st.start or now
+					end
+					if not duration or duration <= 0 then
+						duration = expires - start
+					end
+					if duration and duration > 0 then
+						local lengths = Lengths()
+						if hit.id then lengths[hit.id] = duration end
+						if hit.name then lengths[hit.name] = duration end
+					end
+					Up(effect, start, expires, duration, "reading", "reading")
 					local left = aura.applications
 					if effect.charges and Readable(left) and left > 0 then state[effect.key].charges = left end
 				else
-					-- Up with no timer we can read (eating, drinking): keep a cast's timing if any.
+					-- Up with no timer we can read (eating, drinking, or hidden in combat):
+					-- keep the last known expiration or a cast's timing if any.
 					local st = state[effect.key]
 					Up(effect, st.start or now, st.up and st.expires or nil, st.length, "reading", "reading")
 				end
@@ -440,9 +476,7 @@ local function Scan()
 				local st = state[effect.key]
 				-- A cast's buff can reach the reading a moment after the cast event.
 				if not (st.up and st.source == "cast" and now - (st.start or 0) < GRACE) then
-					-- Gone right after a Judgement: it was spent.
-					local judged = effect.group and lastJudgement and now - lastJudgement < GRACE
-					Down(effect, judged and "consumed" or "gone")
+					Down(effect, LostReason(st, now))
 				end
 			end
 		end
@@ -451,25 +485,12 @@ local function Scan()
 	for group, cast in pairs(groupCast) do
 		if not groupUp[group] and now - cast.at > GRACE then groupCast[group] = nil end
 	end
-	-- Settle the last Judgement: a seal from before it still up means it doesn't end seals.
-	if lastConsume then
-		local seal = groupUp[lastConsume.group]
-		local aura = seal and seal.aura
-		local start = aura and Readable(aura.expirationTime) and Readable(aura.duration) and aura.expirationTime - aura.duration
-		if start and start < lastConsume.at - 0.5 then
-			Learn(lastConsume.consumer, false, "the seal was still up after combat")
-		elseif not seal and not lastConsume.ended and lastConsume.expires and lastConsume.expires > now then
-			Learn(lastConsume.consumer, true, "the seal was gone after combat")
-		end
-		lastConsume = nil
-	end
 	return true
 end
 
 ---------------------------------------------------------------------------
 -- In combat.
 
-local pending -- a Judgement waiting for the buff frame: { consumer, at, icons }
 local landing = {} -- casts at someone that may be you: { effect, id, name, at, icons }
 local sentTarget = {} -- castGUID -> the target name UNIT_SPELLCAST_SENT gave (false: hidden)
 local sentGuess = {} -- castGUID -> whether a cast with a hidden target looked aimed at you (GuessAim)
@@ -485,20 +506,7 @@ local function NoteCast(text)
 	seen[SEEN_KEPT + 1] = nil
 end
 
-local function SealExpires(group)
-	local latest
-	for _, effect in ipairs(EFFECTS) do
-		local st = state[effect.key]
-		if effect.group == group and st and st.up and st.expires then
-			latest = math.max(latest or 0, st.expires)
-		end
-	end
-	local cast = groupCast[group]
-	if cast and cast.expires then latest = math.max(latest or 0, cast.expires) end
-	return latest
-end
-
--- Was a seal up when the Judgement went out? Without one there is nothing to end or learn.
+-- Is a seal up (cast or seen)? For test mode's Judgement.
 local function SealUp(group)
 	if groupCast[group] then return true end
 	for _, effect in ipairs(EFFECTS) do
@@ -506,48 +514,6 @@ local function SealUp(group)
 		if effect.group == group and st and st.up then return true end
 	end
 	return false
-end
-
-local function Settle(now, final)
-	local consumer, at = pending.consumer, pending.at
-	local group = consumer.group
-	if final and Scan() then
-		-- Out of combat a reading says it outright, and Scan has already ended or kept the
-		-- seal. Learn from it: the seal from before the Judgement still up means it stays.
-		pending = nil
-		local seal = groupUp[group]
-		local aura = seal and seal.aura
-		local start = aura and Readable(aura.expirationTime) and Readable(aura.duration) and aura.expirationTime - aura.duration
-		if not seal then
-			Learn(consumer, true, "a reading")
-		elseif start and start < at - 0.05 then
-			Learn(consumer, false, "a reading")
-		end
-		return
-	end
-	local ended, how
-	if test then
-		ended, how = true, "test"
-	elseif ns.BuffIcons() < pending.icons then
-		ended, how = true, "an icon went"
-		Learn(consumer, true, how)
-	elseif GateTrusted(consumer) and Gate(consumer) == "closed" then
-		ended, how = true, "the gate closed"
-		Learn(consumer, true, how)
-	elseif not final then
-		return
-	else
-		ended, how = Consumes(consumer), "what has been seen before"
-	end
-	pending = nil
-	lastConsume = { consumer = consumer, group = group, at = at, ended = ended, expires = SealExpires(group) }
-	if ended then
-		ns.Log("watch: %s ended the seal (%s)", consumer.key, how)
-		groupCast[group] = nil
-		EndGroup(group, nil, "consumed")
-	else
-		ns.Log("watch: %s left the seal up (%s)", consumer.key, how)
-	end
 end
 
 -- An effect's buff is on you from `at`: light it, play its flare, and for a shield, watch for
@@ -603,15 +569,6 @@ local function OnCast(spellID, now, castGUID)
 	if not Readable(name) then name = nil end
 	local group = Lookup(groupByID, groupByName, spellID, name)
 	if group then
-		-- A seal straight after a Judgement (the one-button "/cast Judgement, /cast Seal" macro,
-		-- or a quick reseal): the old seal is gone either way, and the buff count may never dip
-		-- for Settle to see it. Settle the Judgement here, before the new seal lands, or the
-		-- verdict comes 0.6 s later and puts the new seal out. Nothing is learned from it.
-		if pending and pending.consumer.group == group then
-			local spent = Consumes(pending.consumer)
-			pending = nil
-			if spent then EndGroup(group, nil, "consumed") end
-		end
 		EndGroup(group, name, "replaced")
 		local length
 		for _, effect in ipairs(EffectsOf(spellID, name)) do length = LengthOf(effect, spellID, name) end
@@ -640,11 +597,9 @@ local function OnCast(spellID, now, castGUID)
 	end
 	local consumer = Lookup(consumerByID, consumerByName, spellID, name)
 	if consumer then
+		-- Judgement leaves the seal up with its timer running (#53); only another seal, its time
+		-- running out, a reading or the gate ends it.
 		lastJudgement = now
-		if pending then Settle(now, true) end
-		if SealUp(consumer.group) then
-			pending = { consumer = consumer, at = now, icons = ns.BuffIcons() }
-		end
 	end
 end
 
@@ -718,7 +673,7 @@ end
 -- charge buff whose charges the hits have used up is spent by any icon going, hit or not.
 local function IconLost(now)
 	if readable or test then return end
-	if pending then return end -- Judgement's own window
+	if now - lastJudgement < JUDGE_WINDOW then return end -- Judgement's own window
 	for _, effect in ipairs(EFFECTS) do
 		local st = state[effect.key]
 		if st and st.up and st.expires and math.abs(st.expires - now) < 0.5 then return end
@@ -808,11 +763,10 @@ function ns.Watch.Report()
 		end
 	end
 	for key, consumer in pairs(CONSUMERS) do
-		if Gate(consumer) or (Store().consume[key]) then
-			local c = Store().consume[key] or {}
+		if Gate(consumer) or Store().gate[key] then
 			local g = Store().gate[key] or {}
-			ns.Print(("%s: ends the seal %s (seen %d yes, %d no); gate %s, %s (%d agree, %d against)"):format(key,
-				Consumes(consumer) and "yes" or "no", c.yes or 0, c.no or 0, tostring(Gate(consumer) or "silent"),
+			ns.Print(("%s: leaves the seal up; gate %s, %s (%d agree, %d against)"):format(key,
+				tostring(Gate(consumer) or "silent"),
 				GateTrusted(consumer) and "trusted" or "not trusted yet", g.agree or 0, g.against or 0))
 		end
 	end
@@ -835,7 +789,7 @@ end
 -- Test mode.
 
 local function Reset(reason)
-	pending, lastConsume = nil, nil
+	lastJudgement = -math.huge
 	wipe(groupCast)
 	wipe(landing)
 	for _, effect in ipairs(EFFECTS) do Down(effect, reason) end
@@ -897,8 +851,9 @@ function ns.Watch.Test(action)
 			Land(effect, effect.spells and effect.spells[1], effect.names and effect.names[1], now)
 		end
 	elseif action == "judge" or action == "judgement" then
+		local sealed = SealUp(CONSUMERS.judgement.group)
 		OnCast(CONSUMERS.judgement.spells[1], now)
-		if not pending then ns.Print("test: no seal up for Judgement to spend") end
+		if not sealed then ns.Print("test: no seal up to judge") end
 	elseif action == "break" then
 		local shield = FirstUp(function(e) return e.look == "shell" end)
 		if shield then Down(shield, "broken") else ns.Print("test: no shield up to break") end
@@ -984,7 +939,6 @@ function ns.Watch.Init()
 			for _, effect in ipairs(EFFECTS) do
 				if effect.kind ~= "absorb" then Down(effect, "died") end
 			end
-			pending = nil
 			wipe(landing)
 		elseif event == "SPELLS_CHANGED" then
 			BuildNames()
@@ -1000,16 +954,14 @@ function ns.Watch.Init()
 	driver:SetScript("OnUpdate", function()
 		local now = GetTime()
 		if test then
-			if pending then Settle(now, now - pending.at >= CONSUME_WINDOW) end
 			Expire(now)
 			return
 		end
-		-- The buff frame's icon count: casts landing, Judgement, shields breaking, charges spent.
+		-- The buff frame's icon count: casts landing, shields breaking, charges spent.
 		local count = ns.BuffIcons()
 		if count < iconCount then IconLost(now) end
 		iconCount = count
 		if #landing > 0 then WatchLanding(now, count) end
-		if pending then Settle(now, now - pending.at >= CONSUME_WINDOW) end
 		SettleProbe(now, false)
 		if dirty and now >= nextScan then
 			dirty = false
