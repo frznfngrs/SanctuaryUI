@@ -40,10 +40,18 @@ local function Readable(v) return v ~= nil and not ns.Secret(v) end
 local focus -- a vein key the book asked to show, or nil
 local peek -- the book asked for a zone's veins while world map pins are off
 
+-- A kind you unticked under Options > Rock Bottom > Vein pins: no pins for it on either map,
+-- even while it still teaches you, and none for your finds of it. The book's "Show on the
+-- world map" still shows it: you asked for that vein by name.
+local function Hidden(key)
+	local hide = Opt().hide
+	return hide and hide[key] and true or false
+end
+
 -- Should this vein have pins? rank is your Mining skill (nil if you don't mine).
 local function Wanted(v, rank)
 	if focus then return v.key == focus end
-	if D().GHOST[v.key] then return false end
+	if D().GHOST[v.key] or Hidden(v.key) then return false end
 	local mode = Opt().show
 	if mode == "all" then return true end
 	if not rank then return false end
@@ -274,7 +282,7 @@ local function DrawZone(shownID, rank)
 				local x, y = (s[3] - w0) / (w1 - w0), (s[2] - n0) / (n1 - n0)
 				local v = x >= 0 and x <= 1 and y >= 0 and y <= 1 and M().Vein(s[1])
 				local find = s[4]
-				local show = v and (Wanted(v, rank) or (find and not focus))
+				local show = v and (Wanted(v, rank) or (find and not focus and not Hidden(v.key)))
 				if find == true and not opt.finds then show = false end
 				if show then
 					local pin = Pin()
@@ -493,7 +501,8 @@ function MM.Diagnose()
 	for i = 1, math.min(6, #near) do
 		local s, map, yards = near[i][1], near[i][2], near[i][3]
 		local v = M().Vein(s[1])
-		local why = Wanted(v, rank) and "wanted" or ("filtered (%s)"):format(tostring(M().Colour(v, rank)))
+		local why = Wanted(v, rank) and "wanted" or v and Hidden(v.key) and "unticked in options"
+			or ("filtered (%s)"):format(tostring(M().Colour(v, rank)))
 		local onMap = ""
 		if n0 and n1 and w1 ~= w0 and n1 ~= n0 then
 			local x, y = (s[3] - w0) / (w1 - w0), (s[2] - n0) / (n1 - n0)
@@ -584,7 +593,7 @@ local function DrawMini()
 				local dn, dw = s[2] - north, s[3] - west
 				if dn > -reach and dn < reach and dw > -reach and dw < reach then
 					local v = M().Vein(s[1])
-					if v and (Wanted(v, rank) or (s[4] and opt.finds)) then
+					if v and (Wanted(v, rank) or (s[4] and opt.finds and not Hidden(v.key))) then
 						found[#found + 1] = { v, -dw, dn, s[4] }
 					end
 				end

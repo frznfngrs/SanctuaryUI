@@ -1070,6 +1070,46 @@ end
 
 -- Options > Professions > Rock Bottom (Mining.lua).
 local finds = {} -- the sharing card's export and import boxes
+
+-- Vein pins > Which kinds: a tick per vein, in skill order; unticked kinds stay off the maps
+-- (MiningMap.lua). Ghost veins never have pins, so they aren't offered.
+local function VeinKindsCard(order)
+	local function hide() return DB().mining.pins.hide end
+	local d = ns.MiningData
+	local list = {}
+	for _, v in ipairs(d and d.VEINS or {}) do
+		if not (d.GHOST and d.GHOST[v.key]) then list[#list + 1] = v end
+	end
+	table.sort(list, function(a, b)
+		if a.skill ~= b.skill then return a.skill < b.skill end
+		return a.name < b.name
+	end)
+	local args = {
+		intro = Note(0, "Untick a kind to keep its pins off the world map and the minimap, even while it still teaches you. Your own finds of it and other miners' go too. The book's \"Show on the world map\" still shows any vein you ask for."),
+	}
+	for i, v in ipairs(list) do
+		args[v.key] = Third({
+			type = "toggle", order = i,
+			name = ("|cffe8dcc0%s|r  %s"):format(v.name, Muted(tostring(v.skill))),
+			desc = ("Mining %d. Unticked, %s gets no pins on the world map or the minimap."):format(v.skill, v.name),
+			get = function() return not hide()[v.key] end,
+			set = function(_, value)
+				hide()[v.key] = (not value) or nil
+				Changed()
+			end,
+		})
+	end
+	args.all = Width({
+		type = "execute", order = #list + 1, name = "Show every kind",
+		desc = "Ticks every kind again.",
+		disabled = function() return next(hide()) == nil end,
+		func = function()
+			wipe(hide())
+			Changed()
+		end,
+	}, HALF)
+	return Card(order, "Which kinds", args)
+end
 local function MiningArgs()
 	local function M() return ns.Mining end
 	local function S() return ns.MiningShare end
@@ -1121,6 +1161,7 @@ local function MiningArgs()
 			finds = Toggle(6, "Your own finds", "Veins you mined where the maps had no spot, ringed in gold.", "mining.pins", "finds"),
 			worldSize = Range(7, "World map pin size", nil, "mining.pins", "worldSize", 8, 28, 1),
 			miniSize = Range(8, "Minimap pin size", nil, "mining.pins", "miniSize", 6, 22, 1),
+			kinds = VeinKindsCard(8.5),
 			note = Note(9, "Spots are where veins grow, from GatherLite's Forever database (Wowhead's coordinates), not live nodes. Ghost veins (Season of Discovery's) stay off the maps."),
 		}),
 		share = Tab(5.5, "Sharing", {
