@@ -1070,6 +1070,69 @@ end
 
 -- Options > Professions > Rock Bottom (Mining.lua).
 local finds = {} -- the sharing card's export and import boxes
+
+-- Vein pins > Vein kinds to show: a tick per vein, in skill order; unticked kinds stay off the
+-- maps (MiningMap.lua). Ghost veins never have pins, so they aren't offered.
+-- Two columns, filled top to bottom: the longest label ("Lesser Bloodstone Deposit  75", about
+-- 170 px in the 12 pt game font) doesn't reliably fit a third of the card (about 175 px of text
+-- in the 900 px window, less once resized or inside Blizzard's panel), and AceGUI would cut it.
+local KIND_COLS = 2
+local function VeinKindsCard(order)
+	local function hide() return DB().mining.pins.hide end
+	local d = ns.MiningData
+	local list = {}
+	for _, v in ipairs(d and d.VEINS or {}) do
+		if not (d.GHOST and d.GHOST[v.key]) then list[#list + 1] = v end
+	end
+	table.sort(list, function(a, b)
+		if a.skill ~= b.skill then return a.skill < b.skill end
+		return a.name < b.name
+	end)
+	-- How many of the offered kinds are unticked (a stale key from an older version isn't counted).
+	local function Hidden()
+		local n, off = 0, hide()
+		for _, v in ipairs(list) do
+			if off[v.key] then n = n + 1 end
+		end
+		return n
+	end
+	local args = {
+		intro = Note(0, "Untick a kind to hide its pins on the world map and minimap, even if it still gives skill-ups. This hides your own finds and other miners' too. The book's Show on the world map button still works for any vein."),
+	}
+	-- The flow lays options out a row at a time, so give each its place in that order: the first
+	-- half of the list down the left column, the rest down the right.
+	local rows = math.ceil(#list / KIND_COLS)
+	for i, v in ipairs(list) do
+		local col, row = math.floor((i - 1) / rows), (i - 1) % rows
+		args[v.key] = Width({
+			type = "toggle", order = row * KIND_COLS + col + 1,
+			name = ("|cffe8dcc0%s|r  %s"):format(v.name, Muted(tostring(v.skill))),
+			desc = ("Needs Mining %d. Untick to hide %s pins on the world map and minimap."):format(v.skill, v.name),
+			get = function() return not hide()[v.key] end,
+			set = function(_, value)
+				hide()[v.key] = (not value) or nil
+				Changed() -- ns.Refresh > MiningMap.ApplySettings: world map, continent counts and minimap redraw
+			end,
+		}, 1 / KIND_COLS)
+	end
+	-- Its own row, below both columns.
+	args.gap = { type = "description", order = rows * KIND_COLS + 1, name = " ", width = "full" }
+	args.all = Width({
+		type = "execute", order = rows * KIND_COLS + 2, name = "Show every kind",
+		desc = "Ticks every kind again.",
+		disabled = function() return next(hide()) == nil end,
+		func = function()
+			wipe(hide())
+			Changed()
+		end,
+	}, HALF)
+	local card = Card(order, "Vein kinds to show", args)
+	card.name = function()
+		local n = Hidden()
+		return Gold(n > 0 and ("Vein kinds to show (%d hidden)"):format(n) or "Vein kinds to show")
+	end
+	return card
+end
 local function MiningArgs()
 	local function M() return ns.Mining end
 	local function S() return ns.MiningShare end
@@ -1121,6 +1184,7 @@ local function MiningArgs()
 			finds = Toggle(6, "Your own finds", "Veins you mined where the maps had no spot, ringed in gold.", "mining.pins", "finds"),
 			worldSize = Range(7, "World map pin size", nil, "mining.pins", "worldSize", 8, 28, 1),
 			miniSize = Range(8, "Minimap pin size", nil, "mining.pins", "miniSize", 6, 22, 1),
+			kinds = VeinKindsCard(8.5),
 			note = Note(9, "Spots are where veins grow, from GatherLite's Forever database (Wowhead's coordinates), not live nodes. Ghost veins (Season of Discovery's) stay off the maps."),
 		}),
 		share = Tab(5.5, "Sharing", {

@@ -775,6 +775,7 @@ ns.DEFAULTS = {
 				miniSize = 12,
 				near = "fade", -- fade | hide | full: pins this close, so the game's own Find Minerals dot shows
 				nearYards = 90,
+				hide = {}, -- vein key -> true: kinds you unticked, kept off both maps (your finds of them too)
 			},
 			-- MiningShare.lua: finds shared with other SanctuaryUI miners
 			share = {
