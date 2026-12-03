@@ -3547,7 +3547,9 @@ local function Build()
 						buffsFrom = Select(3.5, "Whose buffs", "Only the ones you cast, or every buff they have. Changes wait for the end of combat.", "party", "buffsFrom",
 							{ mine = "Yours", all = "Everyone's" }, { "mine", "all" }),
 						maxBuffs = Range(4, "Most buffs", nil, "party", "maxBuffs", 1, 16, 1),
+						totemBuffs = Toggle(4.5, "Your totems' buffs", "Shamans, with Whose buffs on Yours: your totems' buffs on each member (Windfury, Mana Spring...), after your other buffs. Each totem's buff is learned out of combat the first time it lands on you. Another shaman's totem of the same kind counts too.", "party", "totemBuffs"),
 						dispelGlow = Toggle(5, "Dispel halo", "A pulsing halo in the debuff's colour while a member has one you can remove.", "party", "dispelGlow"),
+						dispelIcons = Toggle(6, "Dispellable glow", "Debuffs you can remove move to the front of the row and glow in their colour: blue magic, purple curse, brown disease, green poison. With other debuffs as well, the row can run onto a second line.", "party", "dispelIcons"),
 					}),
 				}),
 				pets = Tab(5.5, "Pets", {

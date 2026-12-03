@@ -761,6 +761,49 @@ function ns.Art.MaskCircle(texture, anchor)
 	EnsureMask(texture, anchor)
 end
 
+-- A dispel glow round an aura button made by the client's aura containers (#57): D3's
+-- button glow (the square halo its action buttons light on hover), greyed and drawn twice
+-- additively, which the client shows and tints by the aura's dispel type (options: the
+-- AddDispelTypeTexture options; style and showWithoutDispelType are set here). It hangs off a
+-- frame of ours, so a resize moves that frame (PlaceDispelGlow), never the textures the client
+-- has taken over. Returns the frame, or nil on a client without dispel textures.
+local DISPEL_GLOW_OUTSET = 0.45 -- of the icon's size, each side: the art's square sits on its edge
+local DISPEL_GLOW_ALPHA = 0.85
+
+function ns.Art.PlaceDispelGlow(button, size)
+	local holder = button.sanctuaryDispelGlow
+	if not holder then return end
+	local o = size * DISPEL_GLOW_OUTSET
+	holder:ClearAllPoints()
+	holder:SetPoint("TOPLEFT", button, "TOPLEFT", -o, o)
+	holder:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", o, -o)
+end
+
+function ns.Art.AddDispelGlow(button, size, options)
+	if not button.AddDispelTypeTexture then return nil end
+	local holder = CreateFrame("Frame", nil, button)
+	holder:EnableMouse(false)
+	button.sanctuaryDispelGlow = holder
+	ns.Art.PlaceDispelGlow(button, size)
+	local style = (Enum and Enum.CustomAuraButtonDispelTypeTextureStyle and Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset) or 3
+	for _ = 1, 2 do
+		local glow = holder:CreateTexture(nil, "OVERLAY")
+		glow:SetAllPoints()
+		if ns.Art.Apply(glow, "buttonGlow") then
+			glow:SetDesaturated(true)
+		else
+			glow:SetColorTexture(1, 1, 1, 0.2)
+		end
+		glow:SetBlendMode("ADD")
+		glow:SetAlpha(DISPEL_GLOW_ALPHA)
+		local o = {}
+		for k, v in pairs(options or {}) do o[k] = v end
+		o.style, o.showWithoutDispelType = style, false
+		pcall(button.AddDispelTypeTexture, button, glow, o)
+	end
+	return holder
+end
+
 -- Stone socket behind the icon and the D3 hover glow above it. Replaces the old metal ring.
 function ns.Art.AttachRing(parent)
 	if parent.sanctuaryRingFrame then
