@@ -26,6 +26,7 @@ local READY_LINGER = 6 -- seconds the ready check's answers stay up after it end
 local DISPEL_PULSE, DISPEL_PULSE_LOW = 0.55, 0.3 -- the dispel halo's pulse: seconds each way, and how far it dims
 local AURA_SIZE = { globes = 18, slab = 20 }
 local AURA_GAP = 2
+local GLOW_REACH, GLOW_ALPHA = 0.2, 0.65 -- the dispellable debuffs' glow: how far it reaches past the icon (of its size), and its strength
 local MAX_BUFFS = 16 -- the most buffs a member's row can show (Options > Party > Most buffs), on one line
 -- The anchor hides only in a raid (raid1 is there in any raid). It does not wait for a party:
 -- the members' own unit watches show them. With [group:party] here, a party joined in combat
@@ -833,8 +834,10 @@ local function MaxDebuffs(opt)
 end
 
 -- Debuffs you can remove get a group of their own at the front of the row, with the glow
--- (Options > Party > Dispellable glow); the rest follow. Each group shows up to Most debuffs,
--- so with both kinds on a member the row can run to a second line. nil when off.
+-- (Options > Party > Dispellable glow); the rest follow. Each group may fill the row, but the
+-- row stays ONE line of Most debuffs: a line that grew mid-fight would change the frame's
+-- height, so what overflows is clipped away (DebuffClip), and since the dispellable group is
+-- first, it is the other debuffs that drop. nil when off.
 local function CureTypes(opt)
 	if opt.dispelIcons == false then return nil end
 	local types, any = MyDispelTypes()
@@ -945,7 +948,11 @@ local function DressAura(button, kind)
 	button:SetSize(size, size)
 	local inset = size * ns.Art.PARTY.aura.inset
 	if kind == "cure" then
-		ns.Art.AddDispelGlow(button, size, { showWhenHarmful = true, customDispelColorMap = ColorMap() })
+		-- One soft glow behind the icon, reaching about a fifth of its size past the edge.
+		ns.Art.AddDispelGlow(button, size, {
+			showWhenHarmful = true, customDispelColorMap = ColorMap(),
+			reach = GLOW_REACH, alpha = GLOW_ALPHA, under = true,
+		})
 	end
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetPoint("TOPLEFT", inset, -inset)
@@ -1070,6 +1077,11 @@ function P.RowAuras(unit, row, has)
 		if not pcall(table.sort, members, DefaultOrder) then return nil end
 		for i = 1, math.min(#members, group[2]) do shown[#shown + 1] = members[i] end
 	end
+	-- The debuff row is one line of Most debuffs: past it, the other debuffs drop first
+	-- (they come last), so a place never shows what the line doesn't draw.
+	if row == "debuffs" then
+		for i = #shown, MaxDebuffs(opt) + 1, -1 do shown[i] = nil end
+	end
 	return shown, base
 end
 
@@ -1124,11 +1136,26 @@ local function PlaceTips(b, key, at, count, size, unit, filter, row)
 	end
 end
 
-local function GroupLayout(size)
+local function GroupLayout(size, lineGap)
+	lineGap = lineGap or AURA_GAP
 	return {
-		elementSpacing = AURA_GAP, lineSpacing = AURA_GAP, groupLineSpacing = AURA_GAP, forceNewLine = false,
+		elementSpacing = AURA_GAP, lineSpacing = lineGap, groupLineSpacing = lineGap, forceNewLine = false,
 		elementWidth = size, elementHeight = size,
 	}
+end
+
+-- The debuff row is one line (#57): a second line, if the two groups together overflow, starts
+-- far enough down to sit outside DebuffClip, which clips the row to its one line and the glow's
+-- reach round it.
+local function OneLine(size) return size * 2 end
+
+local function DebuffClip(b, at, count, size)
+	local clip = b.debuffClip
+	if not clip then return end
+	local pad = math.ceil(size * GLOW_REACH) + 1
+	clip:ClearAllPoints()
+	clip:SetPoint("TOPLEFT", b, "TOPLEFT", at[2] - pad, at[3] + pad)
+	clip:SetSize(math.max(1, count) * (size + AURA_GAP) - AURA_GAP + 2 * pad, size + 2 * pad)
 end
 
 local function Flow(box, count, size)
@@ -1213,20 +1240,25 @@ local function MakeAuras(b)
 	local method, direction = SortArgs()
 	local ok, err = pcall(function()
 		local opt = Opt()
-		local debuffs = CreateFrame("AuraContainer", nil, b, "CustomAuraContainerTemplate")
+		-- The row's own clip: anything past its one line is not drawn (see DebuffClip).
+		local clip = CreateFrame("Frame", nil, b)
+		clip:EnableMouse(false)
+		if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+		b.debuffClip = clip
+		local debuffs = CreateFrame("AuraContainer", nil, clip, "CustomAuraContainerTemplate")
 		debuffs:SetSize(1, 1)
 		b.debuffBox = debuffs
 		-- The ones you can remove first (#57), each group in the order it was added.
 		local okCure, errCure = pcall(debuffs.AddAuraGroup, debuffs, "cure", "HARMFUL", {
 			maxFrameCount = 0, sortMethod = method, sortDirection = direction,
 			candidateFilters = { includeDispelTypes = {} },
-			initializeFrame = function(button) DressAura(button, "cure") end, layout = GroupLayout(AuraSize()),
+			initializeFrame = function(button) DressAura(button, "cure") end, layout = GroupLayout(AuraSize(), OneLine(AuraSize())),
 		})
 		b.hasCure = okCure
 		if not okCure and ns.LogError then ns.LogError("party", "dispellable debuffs: " .. tostring(errCure)) end
 		debuffs:AddAuraGroup("debuffs", "HARMFUL", {
 			maxFrameCount = MaxDebuffs(opt), sortMethod = method, sortDirection = direction,
-			initializeFrame = function(button) DressAura(button, "debuff") end, layout = GroupLayout(AuraSize()),
+			initializeFrame = function(button) DressAura(button, "debuff") end, layout = GroupLayout(AuraSize(), OneLine(AuraSize())),
 		})
 		debuffs:SetUnit(b.unit)
 		debuffs:SetEnabled(true)
@@ -1295,7 +1327,7 @@ local function ConfigureAuras(b)
 			local okCure = pcall(function()
 				box:SetAuraGroupCandidateFilters("debuffs", cureOn and { excludeDispelTypes = cure } or nil)
 				box:SetAuraGroupCandidateFilters("cure", { includeDispelTypes = cure or {} })
-				box:SetAuraGroupLayout("cure", GroupLayout(size))
+				box:SetAuraGroupLayout("cure", GroupLayout(size, OneLine(size)))
 				box:SetAuraGroupMaxFrameCount("cure", cureOn and max or 0)
 				box:SetAuraGroupEnabled("cure", cureOn)
 				box.sanctuarySizes = box.sanctuarySizes or {}
@@ -1311,12 +1343,13 @@ local function ConfigureAuras(b)
 			box:SetAuraGroupEnabled("debuffs", on)
 			box:SetAuraGroupMaxFrameCount("debuffs", on and max or 0)
 			box:SetAuraGroupFilterString("debuffs", standIn and "HELPFUL" or "HARMFUL")
-			box:SetAuraGroupLayout("debuffs", GroupLayout(size))
+			box:SetAuraGroupLayout("debuffs", GroupLayout(size, OneLine(size)))
 			box.sanctuarySizes = box.sanctuarySizes or {}
 			ns.ResizeAuraButtons(box, "debuffs", size, Sizer, box.sanctuarySizes)
 			Flow(box, max, size)
 			box:ClearAllPoints()
 			local at = Shifted(v.debuffAt)
+			DebuffClip(b, at, max, size)
 			box:SetPoint(at[1], b, "TOPLEFT", at[2], at[3])
 			PlaceTips(b, "debuffs", at, on and max or 0, size, unit, standIn and "HELPFUL" or "HARMFUL", not standIn and "debuffs" or nil)
 			box:SetUnit(unit)

@@ -132,9 +132,25 @@ db.party.buffsFrom, db.party.maxBuffs = "mine", 3
 ns.known[526], ns.known[8170] = true, true
 shown = P.RowAuras("party1", "debuffs", { cure = true })
 check(ids(shown) == "2@2,4@4,1@1,3@3", "dispellable first: " .. ids(shown))
+-- One line only: the dispellable ones keep their places inside Most debuffs and the others
+-- drop first when the row is full.
+db.party.maxDebuffs = 3
+shown = P.RowAuras("party1", "debuffs", { cure = true })
+check(ids(shown) == "2@2,4@4,1@1", "row of 3, others drop: " .. ids(shown))
+db.party.maxDebuffs = 2
+shown = P.RowAuras("party1", "debuffs", { cure = true })
+check(ids(shown) == "2@2,4@4", "row of 2, only the dispellable: " .. ids(shown))
+db.party.maxDebuffs = 1
+shown = P.RowAuras("party1", "debuffs", { cure = true })
+check(ids(shown) == "2@2" and #shown == 1, "row of 1, never a second line: " .. ids(shown))
+db.party.maxDebuffs = 4
 db.party.dispelIcons = false
 shown = P.RowAuras("party1", "debuffs", { cure = true })
 check(ids(shown) == "1@1,2@2,3@3,4@4", "dispellable glow off: " .. ids(shown))
+db.party.maxDebuffs = 2
+shown = P.RowAuras("party1", "debuffs", { cure = true })
+check(ids(shown) == "1@1,2@2", "plain row capped at Most debuffs: " .. ids(shown))
+db.party.maxDebuffs = 4
 db.party.dispelIcons = true
 local types = P.MyDispelTypes()
 check(types.Poison and types.Disease and not types.Magic, "shaman dispel types from Cure Poison and the Disease Cleansing Totem")
