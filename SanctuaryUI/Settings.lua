@@ -253,6 +253,7 @@ ns.DEFAULTS = {
 			maxDebuffs = 16,
 			buffs = false,
 			maxBuffs = 8,
+			purgeGlow = true, -- a glow on buffs you can purge or spellsteal (#57)
 			debuffSize = 26, -- debuff icon size (the aura* keys below are the debuffs' layout)
 			auraPos = "below", -- below | above the bar | left | right of the frame (columns)
 			auraAlign = "center", -- left | center | right edge of the bar

@@ -2601,6 +2601,7 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 			buffs = Card(3, "Buffs", {
 				buffs = Third(Toggle(1, "Show buffs", "The " .. WHO .. "'s buffs, laid out on their own.", K, "buffs")),
 				maxBuffs = TargetAura("buffs", Range(2, "How many", nil, K, "maxBuffs", 1, 24, 1)),
+				purgeGlow = Third(TargetAura("buffs", Toggle(2.5, "Purgeable glow", "A glow in the dispel colour (blue for magic) round the " .. WHO .. "'s buffs you can take off: Purge, Dispel Magic or your felhunter's Devour Magic, or for a mage the ones Spellsteal can take. Nothing glows for a class without one.", K, "purgeGlow"))),
 				buffSize = TargetAura("buffs", Range(3, "Icon size", nil, K, "buffSize", 14, 48, 1)),
 				buffPos = TargetAura("buffs", Select(4, "Position", "Laid out the same as the debuffs, the buffs start on the line (or column) after them.", K, "buffPos", AURA_POSITIONS, AURA_POSITION_ORDER)),
 				buffAlign = TargetAura("buffs", Select(5, "Align to", "Where each line starts: the bar's left end, centre or right end. Beside the frame: its top, middle or bottom.", K, "buffAlign", AuraAlignValues("buffPos"))),
