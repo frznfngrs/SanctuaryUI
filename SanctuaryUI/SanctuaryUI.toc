@@ -52,6 +52,7 @@ AlertData.lua
 AlertFX.lua
 Alerts.lua
 AlertProbe.lua
+CombatLogProbe.lua
 Meter.lua
 MeterHistory.lua
 MeterGlory.lua
@@ -83,6 +84,7 @@ Pollution.lua
 Freeze.lua
 Experience.lua
 CastRail.lua
+CombatText.lua
 InventoryWindow.lua
 Bags.lua
 Bank.lua

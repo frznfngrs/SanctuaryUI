@@ -815,7 +815,7 @@ local function Slash(msg)
 	elseif cmd == "search" or cmd == "find" then
 		if ns.Options and ns.Options.Search then ns.Options.Search(rest) end
 	elseif cmd == "help" then
-		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), forge or alerts [test|probe|state] (the Forge: build skill alerts, WeakAuras-style), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
+		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), forge or alerts [test|probe|state] (the Forge: build skill alerts, WeakAuras-style), combattext [test|setup|undo|trace] (scrolling combat text; setup reads your hits from the combat log, undo puts it back), combatlog probe|restore (can your own hits be read for combat text; restore puts your combat log filter back), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
 	elseif cmd == "grid" then
 		-- grid: toggle; grid on|off; grid <spacing>. The grid only shows while frames are
 		-- unlocked, so showing it unlocks them.
@@ -1164,6 +1164,35 @@ local function Slash(msg)
 		end
 	elseif cmd == "trinket" or cmd == "trinkets" then
 		if ns.Options and ns.Options.Open then ns.Options.Open("trinkets") end
+	elseif cmd == "combattext" or cmd == "sct" then
+		local sub = rest:lower()
+		if not ns.CombatText or not ns.CombatText.SetPreview then
+			ns.Print("combat text loads after a full restart of the game (a new file).")
+		elseif sub == "test" or sub == "preview" then
+			KeepPreview("combatText")
+			ns.CombatText.SetPreview(not ns.CombatText.preview)
+			ns.Print(ns.CombatText.preview and "combat text preview on (/sanctuary combattext test again to turn off)" or "combat text preview off")
+		elseif sub == "setup" then
+			ns.CombatText.Setup()
+		elseif sub == "undo" then
+			ns.CombatText.Undo()
+		elseif sub == "trace" then
+			ns.CombatText.ToggleTrace()
+		elseif ns.Options and ns.Options.Open then
+			ns.Options.Open("combatText")
+		end
+	elseif cmd == "combatlog" or cmd == "clog" then
+		-- Whether your own hits can be told apart through the combat log chat tab (CombatLogProbe.lua).
+		if not ns.CombatLogProbe then
+			ns.Print("the combat log probe loads after a full restart of the game (a new file).")
+		elseif rest:lower() == "probe" then
+			local ok, err = pcall(ns.CombatLogProbe.Run)
+			if not ok then ns.Print("combat log probe failed: " .. tostring(err)) end
+		elseif rest:lower() == "restore" then
+			ns.CombatLogProbe.Restore()
+		else
+			ns.Print("/sanctuary combatlog probe: records whether your own hits can be read from the combat log tab.")
+		end
 	elseif cmd == "alerts" or cmd == "alert" then
 		local sub = rest:lower()
 		if not ns.Alerts or not ns.AlertProbe then
@@ -1352,6 +1381,7 @@ loader:SetScript("OnEvent", function(_, event)
 		Safe("meter history", ns.MeterHistory and ns.MeterHistory.Init)
 		Safe("meter glory", ns.MeterGlory and ns.MeterGlory.Init)
 		Safe("threat", ns.Threat and ns.Threat.Init)
+		Safe("combat text", ns.CombatText and ns.CombatText.Init)
 		Safe("what's new", ns.WhatsNew and ns.WhatsNew.Init)
 		Safe("alarm clock", ns.Alarm and ns.Alarm.Init)
 		Safe("alarm calendar", ns.AlarmCalendar and ns.AlarmCalendar.Init)

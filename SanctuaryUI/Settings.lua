@@ -473,6 +473,73 @@ ns.DEFAULTS = {
 			mx = 0,
 			my = 0,
 		},
+		-- scrolling combat text (CombatText.lua)
+		combatText = {
+			enabled = true,
+			outgoing = true, -- your hits on enemies: needs its combat log filter, set up with a reload
+			dots = true, -- your damage over time ticks
+			autos = true, -- your white swings and auto shots
+			autosInGroup = true, -- in a group too (another player's hit can land in a swing's gap)
+			misses = true, -- Dodge, Parry, Miss... on the enemy
+			interrupts = true,
+			heals = true, -- your heals on others, over their nameplate when it has one
+			hitsAt = "plate", -- plate: over the enemy's nameplate | spot: the fixed (movable) spot
+			topLimit = 0.85, -- numbers never climb above this share of the screen's height
+			hideWorldNumbers = true, -- the setup turns off Blizzard's damage numbers over enemies
+			critSigil = true, -- the red sigil behind a crit
+			critStyle = "rise", -- rise: with the hit | pow: bursts in place | jiggle: shakes in place | hold: flies up above you
+			critScale = 1,
+			schoolColors = true, -- fire hits orange, frost blue... (physical keeps its kind's colour)
+			icons = true, -- your last cast's icon beside a spell hit (a guess)
+			incoming = true, -- damage on you, at the health globe
+			incomingHeals = true,
+			avoids = true, -- your dodges, parries and misses beside the globe
+			procs = true, -- a skill lit by a proc, over the resource globe
+			hideBlizzard = true, -- Blizzard's own scrolling text over your character goes invisible
+			scale = 1,
+			font = "d3sans", -- numbers
+			wordFont = "exocet", -- Dodge, Parry, procs
+			critPos = { moved = false, mx = 0, my = 0 },
+			freePos = { moved = false, mx = 0, my = 0 }, -- the Your hits area's spot
+			incomingPos = { moved = false, mx = 0, my = 0 },
+			notifyPos = { moved = false, mx = 0, my = 0 },
+			-- The three scroll areas: how text moves in each (style: see CombatText.STYLES).
+			areas = {
+				hits = { style = "spray", height = 95, duration = 1.1, align = "center", size = 1 },
+				incoming = { style = "up", height = 70, duration = 1.3, align = "center", size = 1, place = "globe" }, -- globe | spot
+				notify = { style = "up", height = 60, duration = 1.8, align = "center", size = 1, place = "globe" }, -- over the resource globe | spot
+			},
+			-- Each kind of text: colour, size (at text size 1), sound; on is for kinds without an older switch.
+			events = {
+				hit = { color = { 1, 1, 1 }, size = 26, sound = "none" },
+				crit = { color = { 1, 0.78, 0.22 }, size = 34, sound = "none" },
+				dot = { color = { 0.93, 0.88, 0.78 }, size = 20, sound = "none" },
+				heal = { color = { 0.47, 1, 0.47 }, size = 24, sound = "none" },
+				miss = { color = { 0.8, 0.78, 0.74 }, size = 18, sound = "none" },
+				interrupt = { color = { 1, 0.6, 0.25 }, size = 18, sound = "none" },
+				kill = { on = true, color = { 1, 0.42, 0.2 }, size = 20, sound = "none" }, -- a killing swing (the game sends no number)
+				inDamage = { color = { 1, 0.27, 0.22 }, size = 24, sound = "none" },
+				inCrit = { color = { 1, 0.2, 0.15 }, size = 30, sound = "none" },
+				inHeal = { color = { 0.47, 1, 0.47 }, size = 24, sound = "none" },
+				avoid = { color = { 0.8, 0.78, 0.74 }, size = 18, sound = "none" },
+				proc = { color = { 1, 0.86, 0.45 }, size = 24, sound = "none" },
+				buffGain = { on = true, color = { 0.55, 0.85, 1 }, size = 18, sound = "none" },
+				buffFade = { on = false, color = { 0.6, 0.6, 0.6 }, size = 16, sound = "none" },
+				debuffGain = { on = true, color = { 1, 0.5, 0.4 }, size = 18, sound = "none" },
+				debuffFade = { on = false, color = { 0.6, 0.6, 0.6 }, size = 16, sound = "none" },
+				power = { on = true, color = { 0.55, 0.7, 1 }, size = 18, sound = "none" },
+				combat = { on = true, color = { 1, 0.85, 0.5 }, size = 20, sound = "none" },
+				rep = { on = true, color = { 0.6, 0.6, 1 }, size = 18, sound = "none" },
+				honor = { on = true, color = { 1, 0.6, 0.2 }, size = 18, sound = "none" },
+				xp = { on = true, color = { 0.75, 0.55, 1 }, size = 18, sound = "none" },
+				money = { on = true, color = { 1, 0.85, 0.3 }, size = 18, sound = "none" },
+				loot = { on = true, color = { 1, 1, 1 }, size = 18, sound = "none" },
+				skill = { on = true, color = { 0.45, 0.65, 1 }, size = 18, sound = "none" },
+			},
+			cvarBackup = {}, -- Blizzard CVars the setup changed, to put back
+			setupAsked = false,
+			updateAsked = false, -- the filter update (version 2: killing blows) was offered
+		},
 		-- threat rails, warnings and loose enemies (Threat.lua)
 		threat = {
 			enabled = true,
@@ -1055,6 +1122,7 @@ function ns.Refresh()
 	Run("skill alerts", ns.Alerts and ns.Alerts.ApplySettings)
 	Run("damage meter", ns.Meter and ns.Meter.ApplySettings)
 	Run("threat", ns.Threat and ns.Threat.ApplySettings)
+	Run("combat text", ns.CombatText and ns.CombatText.ApplySettings)
 	Run("what's new", ns.WhatsNew and ns.WhatsNew.ApplySettings)
 	Run("alarm clock", ns.Alarm and ns.Alarm.ApplySettings)
 	Run("alarm calendar", ns.AlarmCalendar and ns.AlarmCalendar.ApplySettings)
