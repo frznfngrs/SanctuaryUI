@@ -26,6 +26,7 @@ local READY_LINGER = 6 -- seconds the ready check's answers stay up after it end
 local DISPEL_PULSE, DISPEL_PULSE_LOW = 0.55, 0.3 -- the dispel halo's pulse: seconds each way, and how far it dims
 local AURA_SIZE = { globes = 18, slab = 20 }
 local AURA_GAP = 2
+local GLOW_REACH, GLOW_ALPHA = 0.2, 0.65 -- the dispellable debuffs' glow: how far it reaches past the icon (of its size), and its strength
 local MAX_BUFFS = 16 -- the most buffs a member's row can show (Options > Party > Most buffs), on one line
 -- The anchor hides only in a raid (raid1 is there in any raid). It does not wait for a party:
 -- the members' own unit watches show them. With [group:party] here, a party joined in combat
@@ -195,7 +196,8 @@ local DISPELS = {
 	PRIEST = { Magic = { 527, 988 }, Disease = { 528, 552 } },
 	PALADIN = { Magic = { 4987 }, Poison = { 1152, 4987 }, Disease = { 1152, 4987 } },
 	DRUID = { Curse = { 2782 }, Poison = { 8946, 2893 } },
-	SHAMAN = { Poison = { 526 }, Disease = { 2870 } },
+	-- Cure Poison and Cure Disease, or the Poison / Disease Cleansing Totem (#57).
+	SHAMAN = { Poison = { 526, 8166 }, Disease = { 2870, 8170 } },
 	MAGE = { Curse = { 475 } },
 	WARLOCK = { Magic = { 19505, 19731, 19734, 19736, pet = true } }, -- the felhunter's Devour Magic
 }
@@ -229,6 +231,7 @@ local function MyDispelTypes()
 	return list, any
 end
 ns.Party.MyDispelTypes = MyDispelTypes -- the Forge's cleanse alerts (Alerts.lua)
+ns.Party.SpellKnown = Known -- the target plate's purge glow (#57)
 
 ---------------------------------------------------------------------------
 -- Health text (the target plate's formats, cut down): percent, hitpoints or missing.
@@ -803,9 +806,10 @@ end
 
 ---------------------------------------------------------------------------
 -- Auras, through the client's aura containers (the target plate explains why): a member's
--- debuffs in D3's debuff frame tinted by dispel type, your buffs on them (HoTs, shields), or
--- everyone's (Options > Party > Whose buffs, #14), in its gold buff frame, and an aura slot that
--- holds the halo while a debuff you can dispel is on them.
+-- debuffs in D3's debuff frame tinted by dispel type (the ones you can remove first, with a
+-- glow in their colour, #57), your buffs on them (HoTs, shields, and a shaman's totem buffs,
+-- #57), or everyone's (Options > Party > Whose buffs, #14), in its gold buff frame, and an
+-- aura slot that holds the halo while a debuff you can dispel is on them.
 
 local function BuffFilter()
 	return Opt().buffsFrom == "all" and "HELPFUL" or "HELPFUL|PLAYER"
@@ -825,12 +829,110 @@ local function AuraSize()
 	return AURA_SIZE[P.Style() or "globes"] or AURA_SIZE.slab
 end
 
+local function MaxDebuffs(opt)
+	return math.min(8, opt.maxDebuffs or 4)
+end
+
+-- Debuffs you can remove get a group of their own at the front of the row, with the glow
+-- (Options > Party > Dispellable glow); the rest follow. Each group may fill the row, but the
+-- row stays ONE line of Most debuffs: a line that grew mid-fight would change the frame's
+-- height, so what overflows is clipped away (DebuffClip), and since the dispellable group is
+-- first, it is the other debuffs that drop. nil when off.
+local function CureTypes(opt)
+	if opt.dispelIcons == false then return nil end
+	local types, any = MyDispelTypes()
+	return any and types or nil
+end
+
+---------------------------------------------------------------------------
+-- Your totems' buffs (#57). In an aura filter PLAYER means cast by you, your pet or your
+-- vehicle, and a buff your totem puts on the party is cast by the totem: so with Whose buffs
+-- on Yours, Windfury and Mana Spring went missing from the row while the hover areas (which
+-- read every buff) still showed their tooltips over the empty places. [Hypothesis from the
+-- report and the filter's documented meaning; not checked in game.]
+-- The totem buffs' spell IDs are learned out of combat from your own buffs while a totem of
+-- yours is down (the buff's name starts with the totem's: Mana Spring Totem gives Mana
+-- Spring), kept for the account, and shown in a group of their own after your other buffs.
+-- The client can't say whose totem a buff came from, so another shaman's counts too.
+
+local TOTEM_SLOTS = 4
+
+local function TotemBuffIDs()
+	local global = ns.db and ns.db.global
+	if not global then return nil end
+	global.totemBuffs = global.totemBuffs or {}
+	return global.totemBuffs
+end
+
+local function IsShaman()
+	return select(2, UnitClass("player")) == "SHAMAN"
+end
+
+-- The totem buffs to show as a set of spell IDs, or nil: only for a shaman showing their own
+-- buffs, once one is known.
+local function TotemSet(opt)
+	if opt.buffsFrom == "all" or opt.totemBuffs == false or not IsShaman() then return nil end
+	local ids = TotemBuffIDs()
+	if not ids or next(ids) == nil then return nil end
+	local set = {}
+	for id in pairs(ids) do set[id] = true end
+	return set
+end
+
+-- A totem's name as its buff's begins: rank and " Totem" off the end.
+function P.TotemBuffStem(name)
+	if type(name) ~= "string" then return nil end
+	name = name:gsub("%s+[IVXLC]+$", "")
+	name = name:gsub("%s*%(?[Rr]ank%s*%d+%)?$", "")
+	name = name:gsub(" Totem$", "")
+	if name == "" or name == "Totem" then return nil end
+	return name
+end
+
+-- Out of combat: any buff on you named after a totem of yours that is down. True when a new
+-- one was learned (the rows then need their filters again).
+function P.LearnTotemBuffs()
+	if InCombatLockdown() or not IsShaman() or not GetTotemInfo then return false end
+	local ids = TotemBuffIDs()
+	if not ids then return false end
+	local stems = {}
+	for slot = 1, TOTEM_SLOTS do
+		local ok, have, name = pcall(GetTotemInfo, slot)
+		if ok and Readable(have) and have and Readable(name) then
+			local stem = P.TotemBuffStem(name)
+			if stem then stems[#stems + 1] = stem end
+		end
+	end
+	if #stems == 0 then return false end
+	local learned = false
+	for _, aura in ipairs((ns.ReadAuras("player", "HELPFUL"))) do
+		local id, name = aura.spellId, aura.name
+		if Readable(id) and Readable(name) and type(name) == "string" and not ids[id] then
+			for _, stem in ipairs(stems) do
+				if name:find(stem, 1, true) == 1 then
+					ids[id] = name
+					learned = true
+					break
+				end
+			end
+		end
+	end
+	return learned
+end
+
+-- How many icons the buff row can hold: Most buffs, and the totem group's four after them.
+local function BuffRowCount(opt)
+	local count = math.min(MAX_BUFFS, opt.maxBuffs or 3)
+	if TotemSet(opt) then count = count + TOTEM_SLOTS end
+	return count
+end
+
 local function ShowFrame(button, kind)
 	local A = ns.Art.PARTY.aura
 	local frame = button:CreateTexture(nil, "OVERLAY")
 	frame:SetAllPoints()
 	if ns.Art.Apply(frame, "partyAura") then
-		local rect = A[kind]
+		local rect = A[kind == "buff" and "buff" or "debuff"]
 		frame:SetTexCoord(rect[1] / A.atlas[1], (rect[1] + rect[3]) / A.atlas[1], rect[2] / A.atlas[2], (rect[2] + rect[4]) / A.atlas[2])
 	else
 		frame:SetColorTexture(0, 0, 0, 0)
@@ -840,10 +942,18 @@ end
 
 -- Called by the client for each aura button it makes, before it locks the button. The icon sits
 -- inside D3's frame; the debuff frame is tinted by the aura's dispel type, by the client.
+-- kind: debuff, cure (a debuff you can remove: the glow too) or buff.
 local function DressAura(button, kind)
 	local size = AuraSize()
 	button:SetSize(size, size)
 	local inset = size * ns.Art.PARTY.aura.inset
+	if kind == "cure" then
+		-- One soft glow behind the icon, reaching about a fifth of its size past the edge.
+		ns.Art.AddDispelGlow(button, size, {
+			showWhenHarmful = true, customDispelColorMap = ColorMap(),
+			reach = GLOW_REACH, alpha = GLOW_ALPHA, under = true,
+		})
+	end
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetPoint("TOPLEFT", inset, -inset)
 	icon:SetPoint("BOTTOMRIGHT", -inset, inset)
@@ -864,7 +974,7 @@ local function DressAura(button, kind)
 	over:EnableMouse(false)
 	over:SetFrameLevel(cooldown:GetFrameLevel() + 1)
 	local frame = ShowFrame(over, kind)
-	if kind == "debuff" then
+	if kind ~= "buff" then
 		local c = DISPEL_COLORS.None
 		frame:SetVertexColor(c[1], c[2], c[3])
 		if button.AddDispelTypeTexture then
@@ -881,19 +991,125 @@ local function DressAura(button, kind)
 	button:EnableMouse(false)
 end
 
+---------------------------------------------------------------------------
 -- Our own hover areas, one over each place an icon can take, asking for the tooltip by the
 -- aura's index instead. Only mouse motion: clicks fall through to what is behind.
-local TIP_FILTER = { debuffs = "HARMFUL", mine = "HELPFUL" } -- what each row really shows
+-- The client fills and sorts the rows itself, so which aura sits in a place is worked out
+-- again here, the way the containers do it (#57: the buff row's areas read every buff by its
+-- raw index, so with Whose buffs on Yours an empty place showed another buff's tooltip, and a
+-- drawn icon could show the wrong one). When the aura data is hidden (combat), the place's
+-- index under the row's own filter is the best guess left.
+
+-- AuraUtil.DefaultAuraCompare, the order each of the containers' groups is sorted in.
+local function FromPlayer(aura)
+	local source = aura.sourceUnit
+	return (source ~= nil) and UnitIsUnit("player", source) or false
+end
+
+local function DefaultOrder(a, b)
+	local aFromPlayer, bFromPlayer = FromPlayer(a), FromPlayer(b)
+	if aFromPlayer ~= bFromPlayer then return aFromPlayer end
+	if a.isPriorityAura ~= b.isPriorityAura then return a.isPriorityAura end
+	if a.canApplyAura ~= b.canApplyAura then return a.canApplyAura end
+	return a.auraInstanceID < b.auraInstanceID
+end
+
+local ORDER_FIELDS = { "auraInstanceID", "sourceUnit", "isPriorityAura", "canApplyAura", "spellId", "dispelName" }
+
+local function CastByYou(unit, aura)
+	local UA = C_UnitAuras
+	if UA and UA.IsAuraFilteredOutByInstanceID then
+		local ok, out = pcall(UA.IsAuraFilteredOutByInstanceID, unit, aura.auraInstanceID, "HELPFUL|PLAYER")
+		if ok and Readable(out) then return not out end
+	end
+	local source = aura.sourceUnit
+	return source == "player" or source == "pet" or source == "vehicle"
+end
+
+-- The auras a row shows, in its order, each with its index under the row's base filter
+-- (HELPFUL or HARMFUL), or nil when anything needed can't be read. row: debuffs or mine;
+-- has: which of the extra groups the member's containers took ({ cure = true, totems = true }).
+function P.RowAuras(unit, row, has)
+	has = has or {}
+	local opt = Opt()
+	local base = row == "debuffs" and "HARMFUL" or "HELPFUL"
+	local list, _, refused = ns.ReadAuras(unit, base)
+	if refused or type(list) ~= "table" then return nil end
+	for i, aura in ipairs(list) do
+		-- One skipped as hidden would shift the rest: no guessing then.
+		if aura.index ~= i then return nil end
+		for _, field in ipairs(ORDER_FIELDS) do
+			if Secret(aura[field]) then return nil end
+		end
+		if aura.auraInstanceID == nil then return nil end
+	end
+	-- The groups, as ConfigureAuras sets them up: { test, most }.
+	local groups
+	if row == "debuffs" then
+		local most = MaxDebuffs(opt)
+		local cure = has.cure and CureTypes(opt)
+		if cure then
+			groups = {
+				{ function(a) return a.dispelName ~= nil and cure[a.dispelName] == true end, most },
+				{ function(a) return not (a.dispelName ~= nil and cure[a.dispelName]) end, most },
+			}
+		else
+			groups = { { function() return true end, most } }
+		end
+	else
+		local most = math.min(MAX_BUFFS, opt.maxBuffs or 3)
+		if opt.buffsFrom == "all" then
+			groups = { { function() return true end, most } }
+		else
+			local totems = has.totems and TotemSet(opt) or {}
+			groups = {
+				{ function(a) return not totems[a.spellId] and CastByYou(unit, a) end, most },
+				{ function(a) return totems[a.spellId] == true end, TOTEM_SLOTS },
+			}
+		end
+	end
+	local shown = {}
+	for _, group in ipairs(groups) do
+		local members = {}
+		for _, aura in ipairs(list) do
+			if group[1](aura) then members[#members + 1] = aura end
+		end
+		if not pcall(table.sort, members, DefaultOrder) then return nil end
+		for i = 1, math.min(#members, group[2]) do shown[#shown + 1] = members[i] end
+	end
+	-- The debuff row is one line of Most debuffs: past it, the other debuffs drop first
+	-- (they come last), so a place never shows what the line doesn't draw.
+	if row == "debuffs" then
+		for i = #shown, MaxDebuffs(opt) + 1, -1 do shown[i] = nil end
+	end
+	return shown, base
+end
 
 local function ShowAuraTip(self)
 	if GameTooltip:IsForbidden() then return end
 	GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-	local ok = pcall(GameTooltip.SetUnitAura, GameTooltip, self.unit, self.index, self.filter)
+	local index, filter = self.index, self.filter
+	if self.row and not P.Previewing() then
+		local b = self:GetParent()
+		local has = { cure = b and b.hasCure, totems = b and b.hasTotems }
+		local ok, shown, base = pcall(P.RowAuras, self.unit, self.row, has)
+		if ok and shown then
+			local aura = shown[self.index]
+			if not aura then
+				GameTooltip:Hide()
+				return
+			end
+			index, filter = aura.index, base
+		end
+	end
+	local ok = pcall(GameTooltip.SetUnitAura, GameTooltip, self.unit, index, filter)
 	local lines = ok and GameTooltip:NumLines() or 0
 	if Readable(lines) and lines > 0 then GameTooltip:Show() else GameTooltip:Hide() end
 end
 
-local function PlaceTips(b, key, at, count, size, unit, filter)
+-- row: which row the places belong to (debuffs, mine); filter: the row's own filter, for when
+-- the auras can't be read.
+local function PlaceTips(b, key, at, count, size, unit, filter, row)
 	b.tips = b.tips or {}
 	local tips = b.tips[key] or {}
 	b.tips[key] = tips
@@ -908,7 +1124,7 @@ local function PlaceTips(b, key, at, count, size, unit, filter)
 			tips[i] = tip
 		end
 		if i <= count then
-			tip.unit, tip.filter = unit, filter
+			tip.unit, tip.filter, tip.row = unit, filter, row
 			tip:SetFrameLevel(b:GetFrameLevel() + 30)
 			tip:SetSize(size, size)
 			tip:ClearAllPoints()
@@ -920,11 +1136,26 @@ local function PlaceTips(b, key, at, count, size, unit, filter)
 	end
 end
 
-local function GroupLayout(size)
+local function GroupLayout(size, lineGap)
+	lineGap = lineGap or AURA_GAP
 	return {
-		elementSpacing = AURA_GAP, lineSpacing = AURA_GAP, groupLineSpacing = AURA_GAP, forceNewLine = false,
+		elementSpacing = AURA_GAP, lineSpacing = lineGap, groupLineSpacing = lineGap, forceNewLine = false,
 		elementWidth = size, elementHeight = size,
 	}
+end
+
+-- The debuff row is one line (#57): a second line, if the two groups together overflow, starts
+-- far enough down to sit outside DebuffClip, which clips the row to its one line and the glow's
+-- reach round it.
+local function OneLine(size) return size * 2 end
+
+local function DebuffClip(b, at, count, size)
+	local clip = b.debuffClip
+	if not clip then return end
+	local pad = math.ceil(size * GLOW_REACH) + 1
+	clip:ClearAllPoints()
+	clip:SetPoint("TOPLEFT", b, "TOPLEFT", at[2] - pad, at[3] + pad)
+	clip:SetSize(math.max(1, count) * (size + AURA_GAP) - AURA_GAP + 2 * pad, size + 2 * pad)
 end
 
 local function Flow(box, count, size)
@@ -1008,23 +1239,46 @@ local function MakeAuras(b)
 	if not HAS_CONTAINERS then return end
 	local method, direction = SortArgs()
 	local ok, err = pcall(function()
-		local debuffs = CreateFrame("AuraContainer", nil, b, "CustomAuraContainerTemplate")
+		local opt = Opt()
+		-- The row's own clip: anything past its one line is not drawn (see DebuffClip).
+		local clip = CreateFrame("Frame", nil, b)
+		clip:EnableMouse(false)
+		if clip.SetClipsChildren then clip:SetClipsChildren(true) end
+		b.debuffClip = clip
+		local debuffs = CreateFrame("AuraContainer", nil, clip, "CustomAuraContainerTemplate")
 		debuffs:SetSize(1, 1)
+		b.debuffBox = debuffs
+		-- The ones you can remove first (#57), each group in the order it was added.
+		local okCure, errCure = pcall(debuffs.AddAuraGroup, debuffs, "cure", "HARMFUL", {
+			maxFrameCount = 0, sortMethod = method, sortDirection = direction,
+			candidateFilters = { includeDispelTypes = {} },
+			initializeFrame = function(button) DressAura(button, "cure") end, layout = GroupLayout(AuraSize(), OneLine(AuraSize())),
+		})
+		b.hasCure = okCure
+		if not okCure and ns.LogError then ns.LogError("party", "dispellable debuffs: " .. tostring(errCure)) end
 		debuffs:AddAuraGroup("debuffs", "HARMFUL", {
-			maxFrameCount = Opt().maxDebuffs or 4, sortMethod = method, sortDirection = direction,
-			initializeFrame = function(button) DressAura(button, "debuff") end, layout = GroupLayout(AuraSize()),
+			maxFrameCount = MaxDebuffs(opt), sortMethod = method, sortDirection = direction,
+			initializeFrame = function(button) DressAura(button, "debuff") end, layout = GroupLayout(AuraSize(), OneLine(AuraSize())),
 		})
 		debuffs:SetUnit(b.unit)
 		debuffs:SetEnabled(true)
 		local buffs = CreateFrame("AuraContainer", nil, b, "CustomAuraContainerTemplate")
 		buffs:SetSize(1, 1)
 		buffs:AddAuraGroup("mine", BuffFilter(), {
-			maxFrameCount = Opt().maxBuffs or 3, sortMethod = method, sortDirection = direction,
+			maxFrameCount = opt.maxBuffs or 3, sortMethod = method, sortDirection = direction,
 			initializeFrame = function(button) DressAura(button, "buff") end, layout = GroupLayout(AuraSize()),
 		})
+		-- A shaman's totem buffs, after the rest (#57); off until one is known.
+		local okTotems, errTotems = pcall(buffs.AddAuraGroup, buffs, "totems", "HELPFUL", {
+			maxFrameCount = 0, sortMethod = method, sortDirection = direction,
+			candidateFilters = { includeSpellIDs = {} },
+			initializeFrame = function(button) DressAura(button, "buff") end, layout = GroupLayout(AuraSize()),
+		})
+		b.hasTotems = okTotems
+		if not okTotems and ns.LogError then ns.LogError("party", "totem buffs: " .. tostring(errTotems)) end
 		buffs:SetUnit(b.unit)
 		buffs:SetEnabled(true)
-		b.debuffBox, b.buffBox = debuffs, buffs
+		b.buffBox = buffs
 	end)
 	if not ok and ns.LogError then ns.LogError("party", "aura containers: " .. tostring(err)) end
 
@@ -1058,21 +1312,46 @@ local function ConfigureAuras(b)
 	-- Previewing, your own buffs stand in for the debuffs on two of the members.
 	local unit = pv and "player" or b.unit
 	local standIn = pv and (b.index == 2 or b.index == 4)
+	local function Sizer(button)
+		button:SetSize(size, size)
+		ns.Art.PlaceDispelGlow(button, size)
+	end
 	if b.debuffBox then
-		local box, max = b.debuffBox, math.min(8, opt.maxDebuffs or 4)
+		local box, max = b.debuffBox, MaxDebuffs(opt)
 		local on = opt.debuffs ~= false and (not pv or standIn)
+		local cure = not standIn and CureTypes(opt) or nil
+		-- The ones you can remove, first: on its own, so a client that refuses part of it
+		-- leaves the plain row as it was (and never shows a debuff twice).
+		if b.hasCure then
+			local cureOn = on and cure ~= nil
+			local okCure = pcall(function()
+				box:SetAuraGroupCandidateFilters("debuffs", cureOn and { excludeDispelTypes = cure } or nil)
+				box:SetAuraGroupCandidateFilters("cure", { includeDispelTypes = cure or {} })
+				box:SetAuraGroupLayout("cure", GroupLayout(size, OneLine(size)))
+				box:SetAuraGroupMaxFrameCount("cure", cureOn and max or 0)
+				box:SetAuraGroupEnabled("cure", cureOn)
+				box.sanctuarySizes = box.sanctuarySizes or {}
+				ns.ResizeAuraButtons(box, "cure", size, Sizer, box.sanctuarySizes)
+			end)
+			if not okCure then
+				b.hasCure = false
+				pcall(box.SetAuraGroupEnabled, box, "cure", false)
+				pcall(box.SetAuraGroupCandidateFilters, box, "debuffs", nil)
+			end
+		end
 		pcall(function()
 			box:SetAuraGroupEnabled("debuffs", on)
 			box:SetAuraGroupMaxFrameCount("debuffs", on and max or 0)
 			box:SetAuraGroupFilterString("debuffs", standIn and "HELPFUL" or "HARMFUL")
-			box:SetAuraGroupLayout("debuffs", GroupLayout(size))
+			box:SetAuraGroupLayout("debuffs", GroupLayout(size, OneLine(size)))
 			box.sanctuarySizes = box.sanctuarySizes or {}
-			ns.ResizeAuraButtons(box, "debuffs", size, function(button) button:SetSize(size, size) end, box.sanctuarySizes)
+			ns.ResizeAuraButtons(box, "debuffs", size, Sizer, box.sanctuarySizes)
 			Flow(box, max, size)
 			box:ClearAllPoints()
 			local at = Shifted(v.debuffAt)
+			DebuffClip(b, at, max, size)
 			box:SetPoint(at[1], b, "TOPLEFT", at[2], at[3])
-			PlaceTips(b, "debuffs", at, on and max or 0, size, unit, standIn and "HELPFUL" or TIP_FILTER.debuffs)
+			PlaceTips(b, "debuffs", at, on and max or 0, size, unit, standIn and "HELPFUL" or "HARMFUL", not standIn and "debuffs" or nil)
 			box:SetUnit(unit)
 			box:SetShown(on)
 			box:UpdateAllAuras()
@@ -1081,18 +1360,41 @@ local function ConfigureAuras(b)
 	if b.buffBox then
 		local box, max = b.buffBox, math.min(MAX_BUFFS, opt.maxBuffs or 3)
 		local on = opt.buffs ~= false and not pv
+		local totems = TotemSet(opt)
+		-- A shaman's totem buffs (#57), on their own for the same reason as the debuffs' first group.
+		if b.hasTotems then
+			local totemsOn = on and totems ~= nil
+			local okTotems = pcall(function()
+				-- Your own group leaves the totem buffs to theirs, in case the client does count
+				-- some as yours: each shows once.
+				box:SetAuraGroupCandidateFilters("mine", totemsOn and { excludeSpellIDs = totems } or nil)
+				box:SetAuraGroupCandidateFilters("totems", { includeSpellIDs = totems or {} })
+				box:SetAuraGroupLayout("totems", GroupLayout(size))
+				box:SetAuraGroupMaxFrameCount("totems", totemsOn and TOTEM_SLOTS or 0)
+				box:SetAuraGroupEnabled("totems", totemsOn)
+				box.sanctuarySizes = box.sanctuarySizes or {}
+				ns.ResizeAuraButtons(box, "totems", size, Sizer, box.sanctuarySizes)
+			end)
+			if not okTotems then
+				b.hasTotems = false
+				pcall(box.SetAuraGroupEnabled, box, "totems", false)
+				pcall(box.SetAuraGroupCandidateFilters, box, "mine", nil)
+			end
+		end
+		local count = (b.hasTotems and BuffRowCount(opt)) or max
 		pcall(function()
 			box:SetAuraGroupEnabled("mine", on)
 			box:SetAuraGroupMaxFrameCount("mine", on and max or 0)
 			box:SetAuraGroupFilterString("mine", BuffFilter())
 			box:SetAuraGroupLayout("mine", GroupLayout(size))
 			box.sanctuarySizes = box.sanctuarySizes or {}
-			ns.ResizeAuraButtons(box, "mine", size, function(button) button:SetSize(size, size) end, box.sanctuarySizes)
-			Flow(box, max, size)
+			ns.ResizeAuraButtons(box, "mine", size, Sizer, box.sanctuarySizes)
+			Flow(box, count, size)
 			box:ClearAllPoints()
 			local at = Shifted(v.buffAt)
 			box:SetPoint(at[1], b, "TOPLEFT", at[2], at[3])
-			PlaceTips(b, "mine", at, on and max or 0, size, unit, TIP_FILTER.mine)
+			-- The places read the row's own filter now, not every buff (#57).
+			PlaceTips(b, "mine", at, on and count or 0, size, unit, BuffFilter(), "mine")
 			box:SetUnit(unit)
 			box:SetShown(on)
 			box:UpdateAllAuras()
@@ -1124,6 +1426,20 @@ local function RefreshAuras(b)
 		if box and box:IsShown() then pcall(box.UpdateAllAuras, box) end
 	end
 end
+
+-- Out of combat, a totem of yours going down (or its buff arriving): learn its buff, and give
+-- the rows their filters again when one is new. Shamans only; a moment's wait lets the buff land.
+local learnQueued = false
+function P.QueueTotemLearn()
+	if learnQueued or InCombatLockdown() or not IsShaman() then return end
+	learnQueued = true
+	C_Timer.After(0.5, function()
+		learnQueued = false
+		local ok, learned = pcall(P.LearnTotemBuffs)
+		if ok and learned and not InCombatLockdown() and P.Layout then P.Layout() end
+	end)
+end
+
 
 ---------------------------------------------------------------------------
 -- Buttons and layout
@@ -1247,8 +1563,8 @@ function P.Layout()
 	--   after  past everything a member shows (name, the longest aura row), targets first
 	--   free   in a block of their own, rows level with the members', dragged while unlocked
 	-- Each is centred on its member's body at its own scale (Size), so offsets divide by it.
-	local auraCount = math.max(opt.debuffs ~= false and math.min(8, opt.maxDebuffs or 4) or 0,
-		opt.buffs ~= false and math.min(MAX_BUFFS, opt.maxBuffs or 3) or 0)
+	local auraCount = math.max(opt.debuffs ~= false and MaxDebuffs(opt) or 0,
+		opt.buffs ~= false and BuffRowCount(opt) or 0)
 	local function Side(frames, block, shown, pos, scale, nx, ny)
 		scale = math.max(0.5, math.min(2, tonumber(scale) or 1))
 		local free = pos == "free"
@@ -1624,6 +1940,14 @@ function P.Init()
 	end
 	events:SetScript("OnUpdate", OnUpdate)
 	P.events = events
+	-- A shaman's totem buffs (#57): learned out of combat as totems go down and their buffs land.
+	if IsShaman() then
+		local learn = CreateFrame("Frame")
+		pcall(learn.RegisterEvent, learn, "PLAYER_TOTEM_UPDATE")
+		pcall(learn.RegisterEvent, learn, "PLAYER_REGEN_ENABLED")
+		pcall(learn.RegisterUnitEvent, learn, "UNIT_AURA", "player")
+		learn:SetScript("OnEvent", P.QueueTotemLearn)
+	end
 
 	P.Layout()
 end

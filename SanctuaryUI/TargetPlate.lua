@@ -20,6 +20,63 @@ local ns = SanctuaryUI
 -- health, text and aura code below is shared. Those frames draw under the bars, D3's over them.
 
 
+-- What you can take off an enemy (#57): Purge, Dispel Magic and the felhunter's Devour Magic
+-- take magic, Spellsteal only what can be stolen. Read from the spellbook (rank IDs of this
+-- client's era), as the party frames read your dispels.
+local PURGES = {
+	SHAMAN = { 370, 8012 }, -- Purge
+	PRIEST = { 527, 988 }, -- Dispel Magic
+	WARLOCK = { 19505, 19731, 19734, 19736, pet = true }, -- Devour Magic
+	MAGE = { 30449, steal = true }, -- Spellsteal
+}
+
+-- "purge", "steal" (stealable buffs only), or nil when you know none of those.
+local function PurgeMode()
+	local list = PURGES[select(2, UnitClass("player")) or ""]
+	if not list then return nil end
+	local known = ns.Party and ns.Party.SpellKnown
+	for _, id in ipairs(list) do
+		if known and known(id, list.pet) then return list.steal and "steal" or "purge" end
+	end
+	return nil
+end
+
+-- The purge glow's colours: the party's dispel colours (Blizzard's DebuffTypeColor family).
+local PURGE_COLORS = { Magic = { 0.2, 0.6, 1.0 }, Curse = { 0.6, 0.0, 1.0 }, Disease = { 0.6, 0.4, 0.0 }, Poison = { 0.0, 0.6, 0.0 } }
+
+local function PurgeColorMap()
+	local map = {}
+	for key, c in pairs(PURGE_COLORS) do
+		map[key] = CreateColor and CreateColor(c[1], c[2], c[3]) or { r = c[1], g = c[2], b = c[3] }
+	end
+	return map
+end
+
+-- The glow's options for the client's dispel textures: buffs with a dispel type, and for a
+-- mage only the ones that can be stolen.
+-- It reaches further past the icon than the party's (30% of its size, not 20%: these icons sit in
+-- a stone socket) and is drawn over the socket, once, at 0.65.
+local function PurgeGlowOptions()
+	local options = {
+		showWhenHarmful = false, showWhenHelpful = true, customDispelColorMap = PurgeColorMap(),
+		reach = 0.3, alpha = 0.65, under = false,
+	}
+	if select(2, UnitClass("player")) == "MAGE" then
+		local E = Enum and Enum.CustomAuraButtonDispelTypeStealableFilter
+		options.stealableFilter = E and E.Stealable or 0
+	end
+	return options
+end
+
+-- Plain icons (clients without aura containers): should this readable buff glow, and in what colour?
+local function PurgeColorOf(aura, mode)
+	if not mode or type(aura) ~= "table" then return nil end
+	local kind, steal = aura.dispelName, aura.isStealable
+	if kind == nil or (issecretvalue and (issecretvalue(kind) or issecretvalue(steal))) then return nil end
+	if mode == "steal" and not steal then return nil end
+	return PURGE_COLORS[kind]
+end
+
 -- The focus frame (Options > Focus) is the same plate for the focus unit: Build runs this whole
 -- file once per unit, filling a module table M from a config (CFG: unit, settings key, global
 -- name prefix, the event for a new unit, its label and its default place). Everything below is
@@ -1090,6 +1147,19 @@ local function MakeAura(parent, name)
 	button.count:SetPoint("BOTTOMRIGHT", 1, 1)
 	button.sanctuarySocket = true
 	ns.Art.AttachRing(button)
+	-- The purge glow (#57): D3's button glow, greyed, tinted by the buff's dispel type.
+	local purge = button:CreateTexture(nil, "OVERLAY", nil, 2)
+	if ns.Art.Apply(purge, "buttonGlow") then purge:SetDesaturated(true) else purge:SetColorTexture(1, 1, 1, 0.2) end
+	purge:SetBlendMode("ADD")
+	purge:SetPoint("TOPLEFT", -10, 10)
+	purge:SetPoint("BOTTOMRIGHT", 10, -10)
+	purge:Hide()
+	button.purge = purge
+	button:HookScript("OnSizeChanged", function(self, w, h)
+		self.purge:ClearAllPoints()
+		self.purge:SetPoint("TOPLEFT", -w * 0.45, h * 0.45)
+		self.purge:SetPoint("BOTTOMRIGHT", w * 0.45, -h * 0.45)
+	end)
 	button:SetScript("OnEnter", ShowAuraTooltip)
 	button:SetScript("OnLeave", GameTooltip_Hide)
 	button:Hide()
@@ -1133,6 +1203,11 @@ local function PaintAura(button, aura, filter, bright)
 	pcall(button.icon.SetTexture, button.icon, aura.icon)
 	button.icon:SetDesaturated(not bright)
 	button:SetAlpha(bright and 1 or 0.6)
+	if button.purge then
+		local c = filter == "HELPFUL" and not Previewing() and Opt().purgeGlow ~= false and PurgeColorOf(aura, PurgeMode())
+		if c then button.purge:SetVertexColor(c[1], c[2], c[3], 0.85) end
+		button.purge:SetShown(c and true or false)
+	end
 	if button.sanctuarySocketTex then
 		if filter == "HELPFUL" then
 			button.sanctuarySocketTex:SetVertexColor(1, 1, 1)
@@ -1415,6 +1490,7 @@ local AURA_LOOK = {
 -- don't run addon layout scripts).
 local function SizeAuraButton(button, size)
 	button:SetSize(size, size)
+	ns.Art.PlaceDispelGlow(button, size)
 	local socket = button.sanctuarySocketTex
 	if socket then
 		local inset = ns.Art.SOCKET_INSET
@@ -1462,6 +1538,13 @@ local function DressAuraButton(button, look, size)
 	local count = over:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	count:SetPoint("BOTTOMRIGHT", 1, 1)
 	button:SetApplicationCount(count)
+
+	-- Buffs you can purge or steal glow in their dispel colour (#57): the client shows the glow,
+	-- since the buff's type can be secret. Off (or nothing to purge with), its frame is see-through.
+	if look == "buffs" then
+		local glow = ns.Art.AddDispelGlow(button, size, PurgeGlowOptions())
+		if glow then glow:SetAlpha((Opt().purgeGlow ~= false and not Previewing() and PurgeMode()) and 1 or 0) end
+	end
 
 	if button.SetTooltipAnchorPoint then button:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT", 0, 0) end
 	button:SetAlpha(style.alpha)
@@ -1559,6 +1642,7 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 	local preview = (Previewing() and not plate.forceReal) and true or false
 	local key = table.concat({
 		tostring(opt.debuffs), tostring(opt.buffs), tostring(same), tostring(preview),
+		tostring(opt.purgeGlow ~= false and PurgeMode() or false),
 		opt.maxDebuffs or 16, opt.maxBuffs or 8,
 		d.pos, d.align, d.grow, d.size, d.cols, d.gap, b.pos, b.align, b.grow, b.size, b.cols, b.gap,
 	}, ":")
@@ -1574,8 +1658,10 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 		box:SetAuraGroupFilterString(group.key, filter)
 		box:SetAuraGroupLayout(group.key, GroupLayout(spec, group.newLine))
 		box.sanctuarySizes = box.sanctuarySizes or {}
+		local purge = (opt.purgeGlow ~= false and not preview and PurgeMode()) and 1 or 0
 		ns.ResizeAuraButtons(box, group.key, spec.size, function(button)
 			SizeAuraButton(button, spec.size)
+			if button.sanctuaryDispelGlow then button.sanctuaryDispelGlow:SetAlpha(purge) end
 		end, box.sanctuarySizes)
 	end
 	local db = plate.debuffBox

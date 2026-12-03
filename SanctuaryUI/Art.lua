@@ -761,6 +761,64 @@ function ns.Art.MaskCircle(texture, anchor)
 	EnsureMask(texture, anchor)
 end
 
+-- A dispel glow round an aura button made by the client's aura containers (#57): D3's
+-- button glow (the halo its action buttons light on hover), greyed, drawn ONCE and additively,
+-- which the client shows and tints by the aura's dispel type (options: the AddDispelTypeTexture
+-- options; style and showWithoutDispelType are set here). It hangs off a frame of ours, so a
+-- resize moves that frame (PlaceDispelGlow), never the textures the client has taken over.
+-- Returns the frame, or nil on a client without dispel textures.
+--
+-- The art is a hollow ring: black inside 37% of its half-width, brightest at 47%, fading out
+-- to nothing by about 72% (button-glow.png, 256 px). So how far the glow reaches past the icon
+-- is set by the frame's size: a reach of R (of the icon's size) needs a frame half-width of
+-- (0.5 + R) / 0.72, which is an outset of that minus 0.5 on each side.
+--   options.reach  how far the glow reaches past the icon's edge, of its size (default 0.2)
+--   options.alpha  its strength (default 0.65): one draw, so two glows side by side stay blue,
+--                  brown or green and never add up to white
+--   options.under  true: behind the icon (a frame level below the button's own), so every
+--                  icon of a row sits over every glow; false: over the button's own art
+local GLOW_FADES_AT = 0.72
+local GLOW_REACH, GLOW_ALPHA = 0.2, 0.65
+
+function ns.Art.PlaceDispelGlow(button, size)
+	local holder = button.sanctuaryDispelGlow
+	if not holder then return end
+	local o = size * ((0.5 + (button.sanctuaryGlowReach or GLOW_REACH)) / GLOW_FADES_AT - 0.5)
+	holder:ClearAllPoints()
+	holder:SetPoint("TOPLEFT", button, "TOPLEFT", -o, o)
+	holder:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", o, -o)
+end
+
+function ns.Art.AddDispelGlow(button, size, options)
+	if not button.AddDispelTypeTexture then return nil end
+	options = options or {}
+	local holder = CreateFrame("Frame", nil, button)
+	holder:EnableMouse(false)
+	if options.under then
+		holder:SetFrameLevel(math.max(0, button:GetFrameLevel() - 1))
+	end
+	button.sanctuaryDispelGlow = holder
+	button.sanctuaryGlowReach = options.reach or GLOW_REACH
+	ns.Art.PlaceDispelGlow(button, size)
+	local style = (Enum and Enum.CustomAuraButtonDispelTypeTextureStyle and Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset) or 3
+	local glow = holder:CreateTexture(nil, "BACKGROUND")
+	glow:SetAllPoints()
+	if ns.Art.Apply(glow, "buttonGlow") then
+		glow:SetDesaturated(true)
+	else
+		glow:SetColorTexture(1, 1, 1, 0.2)
+	end
+	glow:SetBlendMode("ADD")
+	glow:SetAlpha(options.alpha or GLOW_ALPHA)
+	local o = {}
+	for k, v in pairs(options) do
+		if k ~= "reach" and k ~= "alpha" and k ~= "under" then o[k] = v end
+	end
+	o.style, o.showWithoutDispelType = style, false
+	pcall(button.AddDispelTypeTexture, button, glow, o)
+	return holder
+end
+
 -- Stone socket behind the icon and the D3 hover glow above it. Replaces the old metal ring.
 function ns.Art.AttachRing(parent)
 	if parent.sanctuaryRingFrame then
