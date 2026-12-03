@@ -2758,7 +2758,11 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 			buffs = Card(3, "Buffs", {
 				buffs = Third(Toggle(1, "Show buffs", "The " .. WHO .. "'s buffs, laid out on their own.", K, "buffs")),
 				maxBuffs = TargetAura("buffs", Range(2, "How many", nil, K, "maxBuffs", 1, 24, 1)),
-				purgeGlow = Third(TargetAura("buffs", Toggle(2.5, "Purgeable glow", "A glow in the dispel colour (blue for magic) round the " .. WHO .. "'s buffs you can take off: Purge, Dispel Magic or your felhunter's Devour Magic, or for a mage the ones Spellsteal can take. Nothing glows for a class without one.", K, "purgeGlow"))),
+				purgeGlow = Third(TargetAura("buffs", Toggle(2.5, "Purgeable glow", function()
+					-- Greyed while Show buffs is off, but the tooltip still shows (a disabled control keeps its OnEnter).
+					return "Glows in the dispel colour (blue for magic) around " .. WHO .. " buffs you can remove: Purge, Dispel Magic, Devour Magic, or Spellsteal. Nothing glows if your class can't remove buffs."
+						.. (ns.DB()[K].buffs and "" or " Turn on Show buffs to use this.")
+				end, K, "purgeGlow"))),
 				buffSize = TargetAura("buffs", Range(3, "Icon size", nil, K, "buffSize", 14, 48, 1)),
 				buffPos = TargetAura("buffs", Select(4, "Position", "Laid out the same as the debuffs, the buffs start on the line (or column) after them.", K, "buffPos", AURA_POSITIONS, AURA_POSITION_ORDER)),
 				buffAlign = TargetAura("buffs", Select(5, "Align to", "Where each line starts: the bar's left end, centre or right end. Beside the frame: its top, middle or bottom.", K, "buffAlign", AuraAlignValues("buffPos"))),
@@ -3900,9 +3904,9 @@ local function Build()
 						buffsFrom = Select(3.5, "Whose buffs", "Only the ones you cast, or every buff they have. Changes wait for the end of combat.", "party", "buffsFrom",
 							{ mine = "Yours", all = "Everyone's" }, { "mine", "all" }),
 						maxBuffs = Range(4, "Most buffs", nil, "party", "maxBuffs", 1, 16, 1),
-						totemBuffs = Toggle(4.5, "Your totems' buffs", "Shamans, with Whose buffs on Yours: your totems' buffs on each member (Windfury, Mana Spring...), after your other buffs. Each totem's buff is learned out of combat the first time it lands on you. Another shaman's totem of the same kind counts too.", "party", "totemBuffs"),
+						totemBuffs = Toggle(4.5, "Your totems' buffs", "For shamans: shows your totems' buffs on each party member (Windfury, Mana Spring...) after your own buffs. Needs Whose buffs set to Yours. Each totem is learned out of combat the first time its buff lands on you. Another shaman's totem of the same kind counts too.", "party", "totemBuffs"),
 						dispelGlow = Toggle(5, "Dispel halo", "A pulsing halo in the debuff's colour while a member has one you can remove.", "party", "dispelGlow"),
-						dispelIcons = Toggle(6, "Dispellable glow", "Debuffs you can remove move to the front of the row and glow in their colour: blue magic, purple curse, brown disease, green poison. With other debuffs as well, the row can run onto a second line.", "party", "dispelIcons"),
+						dispelIcons = Toggle(6, "Dispellable glow", "Debuffs you can remove move to the front of the row and glow in their colour: blue magic, purple curse, brown disease, green poison.", "party", "dispelIcons"),
 					}),
 				}),
 				pets = Tab(5.5, "Pets", {

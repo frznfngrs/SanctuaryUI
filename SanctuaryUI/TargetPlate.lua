@@ -54,8 +54,13 @@ end
 
 -- The glow's options for the client's dispel textures: buffs with a dispel type, and for a
 -- mage only the ones that can be stolen.
+-- It reaches further past the icon than the party's (30% of its size, not 20%: these icons sit in
+-- a stone socket) and is drawn over the socket, once, at 0.65.
 local function PurgeGlowOptions()
-	local options = { showWhenHarmful = false, showWhenHelpful = true, customDispelColorMap = PurgeColorMap() }
+	local options = {
+		showWhenHarmful = false, showWhenHelpful = true, customDispelColorMap = PurgeColorMap(),
+		reach = 0.3, alpha = 0.65, under = false,
+	}
 	if select(2, UnitClass("player")) == "MAGE" then
 		local E = Enum and Enum.CustomAuraButtonDispelTypeStealableFilter
 		options.stealableFilter = E and E.Stealable or 0
