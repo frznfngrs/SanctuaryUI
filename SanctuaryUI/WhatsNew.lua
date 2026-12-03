@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.41.0", date = "2 December 2026",
+		notes = {
+			{ "Vein kinds to show",
+				"Untick a kind under Options > Rock Bottom > Vein pins to hide its pins on the world map and minimap, even if it still gives skill-ups. Your own finds and other miners' of it go too. The book's Show on the world map still works.",
+				"Options", function() ns.Options.Open("mining") end },
+		},
+	},
+	{
 		version = "0.40.1", date = "30 November 2026",
 		notes = {
 			{ "Each alert's own look",
