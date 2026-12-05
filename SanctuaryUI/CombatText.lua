@@ -857,8 +857,20 @@ local lastWound = { at = -1 }
 local lastCast
 local ICON_WINDOW = 1.5
 
+-- True while you channel: a channel's ticks all come from the one cast.
+local function Channeling()
+	local name = Ask(UnitChannelInfo, "player")
+	return Plain(name) and name ~= nil
+end
+
+-- One cast labels the hits of one instant only: a Cleave's or Whirlwind's targets all share it,
+-- but a proc, or a white swing that lands just after, never wears the cast's icon too (two
+-- "Bloodthirst" numbers for one Bloodthirst). A channel keeps it for every tick.
 local function CastIcon()
-	if not lastCast or GetTime() - lastCast.at > ICON_WINDOW then return nil end
+	local now = GetTime()
+	if not lastCast or now - lastCast.at > ICON_WINDOW then return nil end
+	if lastCast.usedAt and now - lastCast.usedAt > 0.05 and not Channeling() then return nil end
+	lastCast.usedAt = lastCast.usedAt or now
 	local get = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
 	return get and Ask(get, lastCast.id)
 end
@@ -1061,8 +1073,14 @@ Flush = function()
 
 	-- Lines whose hit lands in the same instant.
 	local freshSwings = {}
+	local spellLines = 0
 	for _, l in ipairs(L) do
 		if l.event == "PARTY_KILL" then lastKill = l.at end
+		if SAME_DAMAGE[l.event] then spellLines = spellLines + 1 end
+	end
+	if C.tracing and spellLines > 0 and #wounds > spellLines then
+		-- A spell's hit and a swing's late hit in one instant: which number is which is a guess.
+		Trace("ambiguous: %d hits for %d spell lines, %d swings waiting", #wounds, spellLines, #swings)
 	end
 	for _, l in ipairs(L) do
 		local e = l.event
