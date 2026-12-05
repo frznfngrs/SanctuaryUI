@@ -1496,6 +1496,9 @@ function ns.ActionBar.UpdateMovers(hide)
 	if ns.Threat and ns.Threat.UpdateMovers then
 		ns.Threat.UpdateMovers(unlocked)
 	end
+	if ns.CombatText and ns.CombatText.UpdateMovers then
+		ns.CombatText.UpdateMovers(unlocked)
+	end
 	if ns.Alarm and ns.Alarm.UpdateMovers then
 		ns.Alarm.UpdateMovers(unlocked)
 	end

@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.42.0", date = "4 December 2026",
+		notes = {
+			{ "Scrolling combat text",
+				"Your hits spray off the enemy's plate in D3's white numbers, crits pop with a red sigil, and damage and heals on you rise from the globes. It asks once to set up its own combat log filter (your log tab then lists only what you do) and reload; turning off Show your hits puts it back.",
+				"Options", function() ns.Options.Open("combatText") end },
+			{ "Your way",
+				"Scroll areas, styles, crit looks, school colours and per-event sounds are under Combat > Combat text, and Move spots drags them. Turn it off there if you'd rather not." },
+		},
+	},
+	{
 		version = "0.41.0", date = "2 December 2026",
 		notes = {
 			{ "Vein kinds to show",

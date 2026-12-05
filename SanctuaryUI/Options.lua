@@ -1240,6 +1240,155 @@ local function MiningArgs()
 	}
 end
 
+-- Combat > Combat text (CombatText.lua)
+local CT_LABELS = {
+	hit = "Hits", crit = "Crits", dot = "Damage over time", heal = "Your heals on others", miss = "Dodge, Parry, Miss",
+	interrupt = "Interrupts", kill = "Killing blows", inDamage = "Damage on you", inCrit = "Crits on you", inHeal = "Heals on you",
+	avoid = "Your dodges and parries", proc = "Procs", buffGain = "Buff gained", buffFade = "Buff faded",
+	debuffGain = "Debuff gained", debuffFade = "Debuff faded", power = "Power gains", combat = "Entering and leaving combat",
+	rep = "Reputation", honor = "Honor", xp = "Experience", money = "Money", loot = "Loot", skill = "Skill gains",
+}
+
+-- One kind of text: on/off, colour, size, sound, and a button that shows it now.
+local function CombatTextEvent(order, kind)
+	local path = "combatText.events." .. kind
+	local function cfg() return DB().combatText.events[kind] end
+	local own = ns.CombatText.OWN_SWITCH[kind]
+	local onToggle
+	if own then
+		onToggle = Toggle(1, "Show", nil, "combatText", own)
+	elseif kind == "hit" or kind == "crit" then
+		onToggle = nil
+	else
+		onToggle = Toggle(1, "Show", nil, path, "on")
+	end
+	if onToggle then onToggle.width, onToggle.relWidth = "relative", 0.16 end
+	local function off() return not ns.CombatText.EventOn(kind) end
+	local sound = Select(4, "Sound", nil, path, "sound", function() return (ns.CombatText.Sounds()) end, function()
+		local _, sorting = ns.CombatText.Sounds()
+		return sorting
+	end)
+	sound.disabled, sound.width, sound.relWidth = off, "relative", 0.26
+	local size = Range(3, "Size", nil, path, "size", 10, 60, 1)
+	size.disabled, size.width, size.relWidth = off, "relative", 0.26
+	return Card(order, CT_LABELS[kind] or kind, {
+		on = onToggle,
+		color = Width({
+			type = "color", order = 2, name = "Colour", disabled = off,
+			get = function() local c = cfg().color return c[1], c[2], c[3] end,
+			set = function(_, r, g, b)
+				cfg().color = { r, g, b }
+				Changed()
+			end,
+		}, 0.14),
+		size = size,
+		sound = sound,
+		show = Width({ type = "execute", order = 5, name = "Show", func = function() ns.CombatText.Sample(kind) end, disabled = off }, 0.14),
+	})
+end
+
+-- One scroll area: how its text moves, and where it starts.
+local function CombatTextArea(order, area, title, note, places, placeOrder, posKey)
+	local path = "combatText.areas." .. area
+	local args = {
+		note = Note(1, note),
+		style = Select(2, "Motion", "D3 spray: out to either side and up, like Diablo III. The rest are MikScrollingBattleText's: straight lanes, curves, slides, angled, or fading where it starts.", path, "style", ns.CombatText.STYLES, ns.CombatText.STYLE_ORDER),
+		align = Select(3, "Text alignment", "For the lane styles.", path, "align", { left = "Left", center = "Centre", right = "Right" }, { "left", "center", "right" }),
+		height = Range(5, "Travel", "How far text moves.", path, "height", 0, 300, 5),
+		duration = Range(6, "Time on screen", "Seconds.", path, "duration", 0.5, 4, 0.1),
+		size = Range(7, "Size", nil, path, "size", 0.5, 2, 0.05, true),
+		reset = { type = "execute", order = 8, name = "Reset spot", func = function() ns.CombatText.ResetPosition(posKey) end,
+			disabled = function() return not DB().combatText[posKey].moved end },
+	}
+	if places then
+		args.place = Select(4, "Starts", nil, area == "hits" and "combatText" or path, area == "hits" and "hitsAt" or "place", places, placeOrder)
+	end
+	return Card(order, title, args)
+end
+
+local function CombatTextArgs()
+	local function T(order, name, desc, key) return Toggle(order, name, desc, "combatText", key) end
+	local function off() return not DB().combatText.enabled end
+	local function outOff() return off() or not DB().combatText.outgoing end
+	local events = {}
+	for i, kind in ipairs(ns.CombatText.EVENT_ORDER) do
+		local area = ns.CombatText.EVENT_AREA[kind] or "notify"
+		events[kind] = CombatTextEvent(i + (area == "hits" and 10 or area == "incoming" and 40 or 70), kind)
+	end
+	events.headHits = Header(10, "Your hits")
+	events.headIn = Header(40, "On you")
+	events.headNotify = Header(70, "Notifications")
+	return {
+		intro = Note(1, "Numbers in Diablo III's manner, shaped like MikScrollingBattleText: three scroll areas (your hits, on you, notifications), each with its own motion, and every kind of text with its own colour, size and sound."),
+		enabled = T(2, "Enabled", nil, "enabled"),
+		preview = Width({
+			type = "toggle", order = 3, name = "Preview",
+			desc = "A made-up fight on a loop: hits at the fixed spot, damage and heals on you, a proc and a buff. Turns off when this window closes.",
+			get = function() return ns.CombatText.preview end,
+			set = OwningFlag("combatText", ns.CombatText, function(_, value) ns.CombatText.SetPreview(value) end),
+			disabled = off,
+		}, HALF),
+		general = Tab(4, "General", {
+			hits = Card(1, "Your hits", {
+				note = Note(1, "The game hides who hit what from addons. SanctuaryUI reads your own actions from a combat log filter of its own (the Sanctuary button on the combat log tab), so while this is on your combat log tab lists only what you do. Setting it up also turns off Blizzard's damage numbers over enemies. Both need a reload; turning this off puts them back."),
+				outgoing = Width({
+					type = "toggle", order = 2, name = "Show your hits",
+					get = function() return DB().combatText.outgoing end,
+					set = function(_, value) ns.CombatText.SetOutgoing(value) end,
+				}, HALF),
+				setup = Width({
+					type = "execute", order = 3, name = "Set up",
+					desc = "Pick the Sanctuary combat log filter and turn off Blizzard's damage numbers over enemies, then reload.",
+					func = function() ns.CombatText.Setup() end,
+					disabled = function() return outOff() or ns.CombatText.Ready() end,
+				}, THIRD),
+				status = Note(4, function() return ns.CombatText.Status() end),
+				autos = T(6, "Auto attacks", "Your white swings and auto shots.", "autos"),
+				autosInGroup = T(7, "Auto attacks in a group", "A swing's number reaches the enemy a moment after the swing (up to a second and a half with a slow weapon), and in a group another player's hit can land in that moment. When two physical hits land on your target at once, neither is shown; now and then a groupmate's hit could still show as yours.", "autosInGroup"),
+				hideWorldNumbers = T(11, "Turn off Blizzard's numbers", "Setting up turns off Blizzard's own damage numbers over enemies, so they don't show twice.", "hideWorldNumbers"),
+			}, { disabled = off }),
+			crits = Card(2, "Crits", {
+				critStyle = Select(1, "Style", "With the hit: pops big and rises with the rest (D3). Pow: bursts big where it lands, stays, fades. Jiggle: stays where it lands and trembles. Hold above you: flies from the enemy up to a spot above your character and holds there; several stack.", "combatText", "critStyle", ns.CombatText.CRIT_STYLES, ns.CombatText.CRIT_STYLE_ORDER),
+				critSigil = T(2, "Red sigil", "The Forge's rune sigil flares and spins out behind a crit.", "critSigil"),
+				critScale = Range(3, "Crit size", nil, "combatText", "critScale", 0.6, 2, 0.05, true),
+				reset = { type = "execute", order = 4, name = "Reset hold spot", func = function() ns.CombatText.ResetPosition("critPos") end,
+					disabled = function() return not DB().combatText.critPos.moved end,
+					hidden = function() return DB().combatText.critStyle ~= "hold" end },
+			}, { disabled = off }),
+			onYou = Card(3, "On you", {
+				hideBlizzard = T(1, "Hide Blizzard's own", "Blizzard's scrolling text over your character goes invisible, so nothing shows twice.", "hideBlizzard"),
+				note = Note(2, "Which kinds show, and their colours, are on the Events tab."),
+			}, { disabled = off }),
+		}),
+		areas = Tab(5, "Areas", {
+			note = Note(0, "Each spot can be dragged, or hovered and nudged with the arrow keys: turn on Move spots, or unlock all frames on the General page."),
+			moving = Width({
+				type = "toggle", order = 0.5, name = "Move spots",
+				desc = "Shows only combat text's spots, ready to drag: your hits' fixed spot, plus the On you and Notifications spots when they start At a spot, and the crit hold spot with Hold above you. Right-click a spot, turn this off, or start a fight to finish.",
+				get = function() return ns.CombatText.moving end,
+				set = function(_, value) ns.CombatText.SetMoving(value) end,
+			}, HALF),
+			hits = CombatTextArea(1, "hits", "Your hits", "Hits, crits, damage over time, your heals on others, misses and interrupts.",
+				{ plate = "Over the enemy", spot = "At a fixed spot" }, { "plate", "spot" }, "freePos"),
+			topLimit = Range(1.5, "Highest point", "Your hits never climb above this height on the screen: a big or distant enemy's nameplate near the top edge starts its numbers lower, over its body.", "combatText", "topLimit", 0.4, 1, 0.01, true),
+			incoming = CombatTextArea(2, "incoming", "On you", "Damage, crits and heals on you, and your dodges and parries.",
+				{ globe = "Off the health globe", spot = "At a spot" }, { "globe", "spot" }, "incomingPos"),
+			notify = CombatTextArea(3, "notify", "Notifications", "Procs, buffs and debuffs, power gains, combat, reputation, honor, experience, money, loot and skill gains.",
+				{ globe = "Over the resource globe", spot = "At a spot" }, { "globe", "spot" }, "notifyPos"),
+		}, { disabled = off }),
+		events = Tab(6, "Events", events, { disabled = off }),
+		look = Tab(7, "Look", {
+			look = Card(1, "Text", {
+				scale = Range(1, "Text size", "All of it.", "combatText", "scale", 0.5, 2, 0.05, true),
+				font = Select(2, "Number font", "Diablo Sans is D3's own.", "combatText", "font", TEXT_FONTS, TEXT_FONT_ORDER),
+				wordFont = Select(3, "Word font", "Dodge, Parry, Interrupted, procs and combat.", "combatText", "wordFont", TEXT_FONTS, TEXT_FONT_ORDER),
+				schoolColors = T(4, "Spell school colours", "Your hits and the hits on you in their school's colour: fire orange, frost blue, nature green, shadow purple, arcane pink, holy yellow. Physical keeps its kind's colour.", "schoolColors"),
+				icons = T(5, "Spell icons", "The icon of your last cast beside your spell hits and heals. The game doesn't say which spell hit, so it's a guess and now and then wrong; swings and damage over time get none.", "icons"),
+			}),
+		}, { disabled = off }),
+	}
+end
+
 local function ThreatArgs()
 	local function warnOff() return not DB().threat.warn end
 	return {
@@ -3615,6 +3764,7 @@ local function Build()
 			sectionCombat = Section(36, "Combat"),
 			meter = Page(37, "Damage meter", MeterArgs(), "tab"),
 			threat = Page(37.5, "Threat", ThreatArgs(), "tab"),
+			combatText = Page(37.6, "Combat text", CombatTextArgs(), "tab"),
 			castbar = Page(37.8, "Cast bar", CastArgs()),
 			swing = Page(38, "Swing timer", SwingArgs()),
 			alerts = Page(38.2, "Skill alerts", AlertArgs()),
