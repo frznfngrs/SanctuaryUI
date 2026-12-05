@@ -2797,6 +2797,7 @@ local function GearArgs()
 			arrows = Toggle(4, "Arrows in the bag and bank windows", "A small arrow on items that are upgrades, in SanctuaryUI's own bag and bank windows.", "gear", "arrows"),
 			arrowMin = Range(5, "Arrows from", "Only mark upgrades at least this big (percent).", "gear", "arrowMin", 0, 25, 1),
 			quest = Toggle(6, "Mark the best quest reward", "Rings the reward that's the biggest upgrade, or the best vendor price when none is. It never picks for you.", "gear", "questHelper"),
+			loot = Toggle(7, "Say it on loot rolls", "A line over group loot rolls: an upgrade for you (and how much), or not.", "gear", "lootHelper"),
 		}, { disabled = off }),
 		weights = Tab(4, "Weights", {
 			note = Note(1, function()

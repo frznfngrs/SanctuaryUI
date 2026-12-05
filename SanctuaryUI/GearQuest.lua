@@ -100,10 +100,76 @@ function Q.Update()
 	m:Show()
 end
 
+-- Group loot rolls (Options: the same toggle family, "lootHelper"): a line above Blizzard's roll
+-- frame saying whether the item is an upgrade for you. Our own frame, anchored to theirs.
+local rollTags = {}
+
+local function RollFrame(rollID)
+	for i = 1, 8 do
+		local f = _G["GroupLootFrame" .. i]
+		if f and f:IsShown() and f.rollID == rollID then return f end
+	end
+end
+
+local function RollTag(i)
+	local t = rollTags[i]
+	if t then return t end
+	t = CreateFrame("Frame", nil, UIParent)
+	t:SetSize(200, 14)
+	t:SetFrameStrata("DIALOG")
+	t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	t.text:SetPoint("BOTTOMLEFT")
+	t:SetScript("OnUpdate", function(self, dt)
+		self.t = (self.t or 0) + dt
+		if self.t < 0.25 then return end
+		self.t = 0
+		if not (self.owner and self.owner:IsShown() and self.owner.rollID == self.rollID) then self:Hide() end
+	end)
+	rollTags[i] = t
+	return t
+end
+
+function Q.Roll(rollID)
+	local Gear = ns.Gear
+	if not (Gear and Gear.Enabled() and Gear.Opt().lootHelper) or not GetLootRollItemLink then return end
+	local link = GetLootRollItemLink(rollID)
+	if not link or ns.Secret(link) then return end
+	local owner = RollFrame(rollID)
+	if not owner then return end
+	local result, why = Gear.Compare(link)
+	if why == "loading" then C_Timer.After(0.5, function() Q.Roll(rollID) end) return end
+	local text, r, g, b
+	if why == "cantuse" then
+		text, r, g, b = "Can't use", 0.70, 0.65, 0.56
+	elseif result and result.delta > 0 then
+		local gain = result.newSlot and "new slot" or ns.GearScore.FormatGain(result.slotGain or result.overallGain) or ""
+		text, r, g, b = "Upgrade " .. gain .. (result.unrated and " (+?)" or ""), 0.56, 0.72, 0.47
+	elseif result then
+		text, r, g, b = "Not an upgrade for you", 0.70, 0.65, 0.56
+	end
+	if not text then return end
+	local slot = 1
+	for i, t in ipairs(rollTags) do
+		if not t:IsShown() then slot = i break end
+		slot = i + 1
+	end
+	local t = RollTag(slot)
+	t.owner, t.rollID = owner, rollID
+	t:ClearAllPoints()
+	t:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 8, 0)
+	t.text:SetText(text)
+	t.text:SetTextColor(r, g, b)
+	t:Show()
+end
+
 local frame = CreateFrame("Frame")
 function Q.Init()
-	for _, e in ipairs({ "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_ITEM_UPDATE" }) do pcall(frame.RegisterEvent, frame, e) end
-	frame:SetScript("OnEvent", function(_, event)
+	for _, e in ipairs({ "QUEST_DETAIL", "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_ITEM_UPDATE", "START_LOOT_ROLL" }) do pcall(frame.RegisterEvent, frame, e) end
+	frame:SetScript("OnEvent", function(_, event, rollID)
+		if event == "START_LOOT_ROLL" then
+			C_Timer.After(0.2, function() pcall(Q.Roll, rollID) end)
+			return
+		end
 		if event == "QUEST_FINISHED" then
 			if mark then mark:Hide() end
 			return
