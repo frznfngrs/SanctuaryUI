@@ -116,8 +116,8 @@ function C.Loadout()
 	local out, complete = {}, true
 	for _, s in ipairs(G.SLOTS) do
 		if GetInventoryItemLink("player", s.inv) then
-			local rec = I.Worn(s.inv)
-			if rec then out[s.key] = rec else complete = false end
+			local rec, notGear = I.Worn(s.inv)
+			if rec then out[s.key] = rec elseif not notGear then complete = false end -- (still loading)
 		end
 	end
 	return out, complete

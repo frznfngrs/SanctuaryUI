@@ -100,10 +100,21 @@ function Gear.State()
 	if not preset then return end
 	local loadout, complete = C.Loadout()
 	local owned = C.BagGear()
-	rev = rev + 1
-	state = { preset = ScoringPreset(preset), name = preset.name, id = preset.id, auto = auto, ctx = C.Ctx(preset, owned), loadout = loadout, rev = rev }
-	results = {}
+	local scoring = ScoringPreset(preset)
+	-- What the comparisons depend on: the weights, your level, what you wear. Bags changing
+	-- (looting, selling) only refreshes what you own; it doesn't start everything over.
+	local links = {}
+	for _, s in ipairs(G.SLOTS) do links[#links + 1] = loadout[s.key] and loadout[s.key].link or "-" end
+	local sig = table.concat({ tostring(preset.id), ns.GearJSON.Encode({ scoring.stats, scoring.caps, scoring.effectValues, scoring.options }),
+		tostring(C.Level()), tostring(Gear.Opt().content), table.concat(links, ";") }, "|")
 	dirty = not complete -- an unloaded worn item: try again on the next ask
+	if state and state.sig == sig then
+		state.ctx.owned = owned
+		return state
+	end
+	rev = rev + 1
+	state = { preset = scoring, name = preset.name, id = preset.id, auto = auto, ctx = C.Ctx(preset, owned), loadout = loadout, rev = rev, sig = sig }
+	results = {}
 	if auto and preset.id ~= lastAuto then
 		if lastAuto then Say("weights now %s (your talents changed).", preset.name) end
 		lastAuto = preset.id

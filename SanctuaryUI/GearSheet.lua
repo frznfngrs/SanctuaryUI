@@ -81,7 +81,7 @@ local function BadgeTooltip(self)
 		local src = o and o.source and Plan.SourceLine(o.source) or "Where it comes from isn't known yet."
 		GameTooltip:AddLine("   " .. src .. (o and o.label and ("  ·  " .. o.label) or ""), TAN[1], TAN[2], TAN[3], true)
 	end
-	GameTooltip:AddLine("Click: put the best on your shopping list.", 0.6, 0.6, 0.6)
+	GameTooltip:AddLine(#list > 3 and ("Click: all %d in the Upgrades panel."):format(#list) or "Click: list them in the Upgrades panel.", 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end
 
@@ -104,12 +104,10 @@ local function Badge(slot)
 	b:SetScript("OnEnter", BadgeTooltip)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	b:SetScript("OnClick", function(self)
-		local e = self.entries and self.entries[1]
-		if e then
-			Plan.Add(e)
-			Gear().Say("%s is on your shopping list.", e.item.name or "it")
-			Sheet.Refresh()
-		end
+		-- the panel lists every upgrade for this slot (click again: back to all)
+		Sheet.view = Sheet.view ~= self.slot and self.slot or nil
+		Opt().enabled = true
+		Sheet.Refresh()
 	end)
 	b:Hide()
 	badges[slot] = b
@@ -149,6 +147,7 @@ end
 
 local panel
 local rows, shopRows = {}, {}
+local rowsUsed = 0
 
 local function Row(parent, i, list)
 	local r = list[i]
@@ -299,6 +298,15 @@ local function Build()
 	panel.first = Text(panel, TitleFont(), 12, GOLD)
 	panel.first:SetPoint("TOPLEFT", PAD, -HEADER - 44)
 	panel.first:SetText("GET THESE FIRST")
+	local back = CreateFrame("Button", nil, panel)
+	back:SetSize(90, 14)
+	back:SetPoint("TOPRIGHT", -PAD, -HEADER - 43)
+	back.t = Text(back, BodyFont(), 11, AMBER, "RIGHT")
+	back.t:SetAllPoints()
+	back.t:SetText("back to all")
+	back:SetScript("OnClick", function() Sheet.view = nil Sheet.Refresh() end)
+	back:Hide()
+	panel.back = back
 	panel.status = Text(panel, BodyFont(), 11, TAN)
 	panel.status:SetWordWrap(true)
 	panel.tonight = Text(panel, BodyFont(), 11, GOLD)
@@ -353,23 +361,19 @@ local function Fill()
 		C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end)
 	else
 		panel.status:Hide()
-		-- one per slot (the badges hold the rest), and an item name only once
-		local shown, slots, names = 0, {}, {}
-		for _, e in ipairs(r.top) do
-			if shown >= ROWS then break end
-			local slot = e.result.replaced[1]
-			if not slots[slot] and not names[e.item.name or e.id] then
-			slots[slot], names[e.item.name or e.id] = true, true
-			shown = shown + 1
-			local row = Row(panel, shown, rows)
+		local function Put(e)
+			local row = Row(panel, rowsUsed + 1, rows)
+			rowsUsed = rowsUsed + 1
 			row.entry, row.shop = e, false
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", PAD, y)
 			row:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
 			row.icon:SetTexture(Icon(e.id))
+			row.icon:SetDesaturated(false)
 			row.name:SetText(e.item.name or ("item " .. e.id))
 			row.name:SetTextColor(QualityColor(e.item.quality))
-			row.gain:SetText((e.atLevel and ("|cffb3a78f" .. e.atLevel .. "|r  ") or "") .. (e.result.newSlot and "new slot" or (Score.FormatGain(e.overallGain or e.slotGain) or "")))
+			local gain = Sheet.view and e.slotGain or (e.overallGain or e.slotGain)
+			row.gain:SetText((e.atLevel and ("|cffb3a78f" .. e.atLevel .. "|r  ") or "") .. (e.result.newSlot and "new slot" or (Score.FormatGain(gain) or "")))
 			local o = e.option
 			row.line:SetText((o and o.source and Plan.SourceLine(o.source) or "Source unknown") .. (o and o.label and ("  ·  " .. o.label) or ""))
 			row:SetScript("OnClick", function()
@@ -379,10 +383,49 @@ local function Fill()
 					return
 				end
 				Plan.Add(e)
+				Gear().Say("%s is on your shopping list.", e.item.name or "it")
 				Sheet.Refresh()
 			end)
 			row:Show()
 			y = y - 38
+		end
+		rowsUsed = 0
+		local shown = 0
+		if Sheet.view then
+			-- one slot's upgrades, all of them that fit, by how much better they are
+			local list = {}
+			for _, e in ipairs(r.slots[Sheet.view] or {}) do
+				if not e.future then list[#list + 1] = e end
+			end
+			panel.first:SetText(("%s: %d UPGRADE%s"):format(G.SLOT[Sheet.view].label:upper(), #list, #list == 1 and "" or "S"))
+			panel.back:Show()
+			local room = math.floor((panel:GetHeight() + y - 30) / 38)
+			for _, e in ipairs(list) do
+				if shown >= room then break end
+				shown = shown + 1
+				Put(e)
+			end
+			if shown == 0 then
+				panel.status:SetText("No upgrade for this slot in the levels shown.")
+				panel.status:Show()
+			end
+			panel.tonight:Hide()
+			panel.shopTitle:Hide()
+			panel.foot:SetText(#list > shown and ("%d more: hover the slot's badge, or widen the level window."):format(#list - shown) or "")
+			return
+		end
+		panel.first:SetText("GET THESE FIRST")
+		panel.back:Hide()
+		panel.shopTitle:Show()
+		-- one per slot (the badges hold the rest), and an item name only once
+		local slots, names = {}, {}
+		for _, e in ipairs(r.top) do
+			if shown >= ROWS then break end
+			local slot = e.result.replaced[1]
+			if not slots[slot] and not names[e.item.name or e.id] then
+				slots[slot], names[e.item.name or e.id] = true, true
+				shown = shown + 1
+				Put(e)
 			end
 		end
 		if shown == 0 then
@@ -447,7 +490,8 @@ local function Fill()
 	panel.foot:SetPoint("BOTTOMLEFT", PAD, 8)
 	panel.foot:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
 	local meta = ns.GearSources.Meta()
-	panel.foot:SetText((alts and (alts .. "\n") or "") .. (meta and ("Data: build " .. tostring(meta.build) .. ", " .. tostring(meta.generatedAt)) or ""))
+	panel.foot:SetText((Plan.building and "Updating for your new gear...\n" or "") .. (alts and (alts .. "\n") or "") .. (meta and ("Data: build " .. tostring(meta.build) .. ", " .. tostring(meta.generatedAt)) or ""))
+	if Plan.building then C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end) end
 end
 
 -- "2 items in your bags would suit Spellsy." (from this character's bags and bank)

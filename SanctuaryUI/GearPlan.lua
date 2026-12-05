@@ -281,7 +281,9 @@ function Plan.Start(onDone)
 	local worn = {}
 	for _, item in pairs(st.loadout) do worn[item.id] = true end
 	job = { ids = ids, i = 0, slots = {}, all = {}, unknown = 0, rev = st.rev, level = level, onDone = onDone, window = { lo, hi } }
-	Plan.results = { done = false, progress = 0, slots = job.slots, top = {}, rev = st.rev, window = lo .. "-" .. hi }
+	-- the last ranking stays up (Plan.results) while the new one is worked out (Plan.building)
+	Plan.building = { done = false, progress = 0, slots = job.slots, top = {}, rev = st.rev, window = lo .. "-" .. hi }
+	if not Plan.results then Plan.results = Plan.building end
 	local money = GetMoney and GetMoney() or nil
 	local opts = { maxLevel = hi, professions = ns.GearChar.Professions(), showFuture = opt.showFuture, playstyle = opt.playstyle, goldPerHour = (opt.goldPerHour or 0) > 0 and opt.goldPerHour or nil, money = money and not ns.Secret(money) and money or nil }
 	local frame = Plan.frame or CreateFrame("Frame")
@@ -319,7 +321,7 @@ function Plan.Start(onDone)
 				end
 			end
 		end
-		Plan.results.progress = #job.ids > 0 and job.i / #job.ids or 1
+		Plan.building.progress = #job.ids > 0 and job.i / #job.ids or 1
 		if job.i >= #job.ids then
 			frame:SetScript("OnUpdate", nil)
 			Plan.Finish()
@@ -355,12 +357,23 @@ end
 
 function Plan.Finish()
 	for _, list in pairs(job.slots) do Plan.Sort(list, "biggest") end
+	local recheck = Plan.results and Plan.results.recheckOf
+	Plan.results = Plan.building
+	Plan.building = nil
 	Plan.results.top = Plan.Sort(job.all, Plan.mode or "value")
 	-- the top picks scored from data: ask the game for them, so red tooltip lines (reputation,
 	-- rank, class) and server-added stats count on the next ranking
-	for i, e in ipairs(Plan.results.top) do
-		if i > 30 then break end
-		if e.from == "data" then ns.GearSources.Want(e.id) end
+	-- (once per gear and weights: a recheck's own ranking doesn't ask again)
+	if recheck ~= Plan.results.rev then
+		Plan.results.recheckOf = Plan.results.rev
+		local asked = 0
+		for i, e in ipairs(Plan.results.top) do
+			if i > 30 then break end
+			if e.from == "data" then ns.GearSources.Want(e.id) asked = asked + 1 end
+		end
+		Plan.results.wantRecheck = asked > 0
+	else
+		Plan.results.recheckOf = recheck
 	end
 	Plan.results.done = true
 	Plan.results.unknown = job.unknown
@@ -368,7 +381,12 @@ end
 
 function Plan.Stale()
 	local st = ns.Gear.State()
-	if not Plan.results or not st or Plan.results.rev ~= st.rev then return true end
+	local cur = Plan.building or Plan.results
+	if not cur or not st or cur.rev ~= st.rev then return true end
+	if Plan.building then
+		local lo, hi = Plan.Window(ns.GearChar.Level(), ns.Gear.Opt())
+		return Plan.building.window ~= lo .. "-" .. hi
+	end
 	local lo, hi = Plan.Window(ns.GearChar.Level(), ns.Gear.Opt())
 	return Plan.results.window ~= lo .. "-" .. hi
 end

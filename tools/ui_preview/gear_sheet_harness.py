@@ -212,6 +212,32 @@ io.write(("     top: %s %s, %s\n"):format(top.item.name, ns.GearScore.FormatGain
 local badgeCount = 0
 for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badgeCount = badgeCount + 1 end end
 ok(badgeCount >= 3, "slot badges: " .. badgeCount)
+-- standing still: no rebuilds (refreshes, timers, item loads, bag updates)
+local starts = 0
+local realStart = Plan.Start
+Plan.Start = function(...) starts = starts + 1 return realStart(...) end
+for i = 1, 20 do
+  Sheet.Refresh()
+  RunTimers()
+  RunJob()
+  Fire("GET_ITEM_INFO_RECEIVED", 99999, true)
+  RunTimers()
+end
+ok(starts <= 1, "standing still: " .. starts .. " rebuilds (at most the one recheck)")
+starts = 0
+Fire("BAG_UPDATE_DELAYED") RunTimers() Sheet.Refresh() RunJob() RunTimers() Sheet.Refresh()
+ok(starts == 0, "a bag update doesn't rebuild: " .. starts)
+-- slot view: click a badge
+local badge
+for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badge = badge or f end end
+badge.scripts.OnClick(badge)
+ok(Sheet.view == badge.slot and panel.first.text:find("UPGRADE"), "badge click lists the slot: " .. tostring(panel.first.text))
+local listed = 0
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then listed = listed + 1 end end
+ok(listed >= 1 and panel.back.shown, "slot rows: " .. listed .. ", back link shown")
+panel.back.scripts.OnClick(panel.back)
+ok(Sheet.view == nil and panel.first.text == "GET THESE FIRST", "back to all")
+Plan.Start = realStart
 -- worn item tooltip names the best upgrade
 local l = AddTip(LINK(14849))
 ok(l[1] and l[1]:find("^Best upgrade:"), "worn helm tooltip: " .. table.concat(l, " / "))

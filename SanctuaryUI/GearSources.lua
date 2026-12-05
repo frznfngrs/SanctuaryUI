@@ -203,9 +203,13 @@ local function Pump()
 		pumping = nil
 		-- everything asked for has had its chance to load: rank again with the game's own numbers
 		C_Timer.After(1.5, function()
-			if #queue == 0 and ns.GearPlan.results and ns.GearPlan.results.done then
-				ns.GearPlan.results.rev = nil
-				if ns.Gear.onChange then pcall(ns.Gear.onChange) end
+			local r = ns.GearPlan.results
+			if #queue == 0 and r and r.done and r.wantRecheck and not ns.GearPlan.building then
+				r.wantRecheck = nil
+				-- rank once more with the game's own numbers for the top picks
+				local keep = r.rev
+				ns.GearPlan.Start(function() if ns.Gear.onChange then pcall(ns.Gear.onChange) end end)
+				if ns.GearPlan.building then ns.GearPlan.building.recheckOf = keep end
 			end
 		end)
 		return

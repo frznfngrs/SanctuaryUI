@@ -272,7 +272,7 @@ end
 function I.Worn(inv)
 	local link = GetInventoryItemLink("player", inv)
 	if not link then return end
-	return I.Get(link, { inv = inv })
+	return I.Get(link, { inv = inv }) -- (record, or nil + true when it isn't gear)
 end
 
 local frame = CreateFrame("Frame")
