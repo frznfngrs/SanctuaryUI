@@ -211,7 +211,24 @@ function I.Get(link, where)
 	if lines then
 		for i, line in ipairs(lines) do
 			local left = line.left or ""
-			if i > 1 and line.red then rec.cantUse = rec.cantUse or left end
+			if i > 1 and line.red then
+				-- a red line is a requirement you don't meet; some you can still earn
+				local lvl = left:match("^Requires Level (%d+)$")
+				local faction, standing = left:match("^Requires (.+) %- (%a[%a ]*)$")
+				local skill, rank = left:match("^Requires (.-) %((%d+)%)$")
+				if lvl then
+					rec.needsLevel = tonumber(lvl)
+				elseif left:find("[Rr]ank") and not skill then
+					rec.needsRank = left
+				elseif faction then
+					rec.needsRep = { faction = faction, standing = standing }
+				elseif skill then
+					rec.needsSkill = { name = skill, rank = tonumber(rank) }
+				else
+					rec.cantUse = rec.cantUse or left -- class, race, armor or weapon you can't use
+				end
+			end
+			if line.right and line.red then rec.cantUse = rec.cantUse or line.right end
 			if left == "Unique" or left:find("^Unique%-Equipped") or left:find("^Unique %(") then rec.unique = true end
 			local speed = line.right and line.right:match("Speed (%d+%.%d+)")
 			if speed then rec.weapon = { speed = tonumber(speed) } end

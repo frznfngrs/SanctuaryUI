@@ -919,14 +919,14 @@ def pan_header() -> Image.Image:
 
 # book-headers.png: every book's slim header and its profession window's, 600 x SLIM_H each, in
 # rows of 80 (Lua: the books' spec.header, BookDock.lua's DOCKS).
-HEADER_ROWS = ["journal", "fishing", "cookbook", "cooking", "rockbottom", "smelting"]
+HEADER_ROWS = ["journal", "fishing", "cookbook", "cooking", "rockbottom", "smelting", "upgrades"]
 
 
 def book_headers() -> None:
     full = {
         "journal": header(), "fishing": bobber_header(),
         "cookbook": cook_header(), "cooking": pan_header(),
-        "rockbottom": mine_header(), "smelting": smelt_header(),
+        "rockbottom": mine_header(), "smelting": smelt_header(), "upgrades": gear_header(),
     }
     atlas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     for i, key in enumerate(HEADER_ROWS):
@@ -944,6 +944,94 @@ def rockbottom() -> None:
     TABS = journal_tabs
     atlas.save(OUT / "rockbottom.png")
     print("wrote", OUT / "rockbottom.png")
+
+
+# ---------------------------------------------------------------------------
+# Gear Upgrades' book (SanctuaryUI/GearBook.lua): upgrades.png holds its own header (a great helm
+# over a rising green chevron in steel-blue glass) and its chapters' tabs, laid out like
+# journal.png's. Its slim header is book-headers.png's "upgrades" row.
+
+# Next up (rising hero), slots (chest), shopping list (sack), alts (eye), weights (potion and
+# scroll), sync & data (tome).
+GEAR_TABS = [24, 19, 30, 8, 14, 27]
+
+
+def helm_shapes(w: float, h: float):
+    """Polygons in a w x h box: a great helm's dome and cheek plates, the T of its visor, the
+    rivets along its brow band, and a chevron rising behind its right cheek."""
+    def P(x, y):
+        return (x * w, y * h)
+
+    dome = [P(0.5 + 0.30 * math.cos(a), 0.40 - 0.30 * math.sin(a)) for a in np.linspace(0, math.pi, 30)]
+    shell = dome + [P(0.20, 0.82), P(0.32, 0.92), P(0.68, 0.92), P(0.80, 0.82)]
+    shell = [shell[0]] + shell[1:]
+    brow = [P(0.20, 0.38), P(0.80, 0.38), P(0.80, 0.46), P(0.20, 0.46)]
+    visor = [P(0.28, 0.52), P(0.72, 0.52), P(0.72, 0.58), P(0.54, 0.58), P(0.54, 0.84), P(0.46, 0.84), P(0.46, 0.58), P(0.28, 0.58)]
+    rivets = [(0.26 + 0.12 * i, 0.42) for i in range(5)]
+    chevron = [P(0.70, 0.30), P(0.88, 0.10), P(1.06, 0.30), P(0.97, 0.38), P(0.88, 0.27), P(0.79, 0.38)]
+    return shell, brow, visor, rivets, chevron
+
+
+def gear_header() -> Image.Image:
+    """D3's inventory header with a great helm and a rising chevron leaded into the medallion's
+    glass: steel blue, lit from the upper left."""
+    head = Image.open(OUT / "bag-frame.png").convert("RGBA").crop((0, 0, 600, 155))
+    ss = 6
+    R = int(GLASS_R + 2)
+    size = 2 * R
+    S = size * ss
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) / ss - R
+    mott = noise((S, S), 2.5 * ss, 41) * 0.5 + noise((S, S), 0.8 * ss, 42) * 0.25
+    lamp = np.clip(1 - np.hypot(xx + 0.45 * R, yy + 0.50 * R) / (1.5 * R), 0, 1)[..., None] ** 1.6
+    base = np.stack([22 + 0 * yy, 34 + 0 * yy, 52 + 0 * yy], -1) * (0.85 + 0.2 * (1 - lamp)) + np.array([60, 96, 140]) * lamp * 0.7
+    glass = base * (1 + mott[..., None] * 0.35)
+    canvas = Image.fromarray(glass.clip(0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    d = ImageDraw.Draw(canvas)
+    lead = (18, 16, 16, 255)
+    for a in (-2.6, -1.9, -1.2, -0.5):
+        d.line([((R + 16 * math.cos(a)) * ss, (R + 16 * math.sin(a)) * ss),
+                ((R + 44 * math.cos(a)) * ss, (R + 44 * math.sin(a)) * ss)], fill=lead, width=int(1.4 * ss))
+    pw, ph = int(60 * ss), int(60 * ss)
+    shell, brow, visor, rivets, chevron = helm_shapes(pw, ph)
+    art = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(art)
+    fy, fx = np.mgrid[0:ph, 0:pw].astype(np.float32)
+    fn = noise((ph, pw), 1.6 * ss, 43)
+    shine = np.clip(1 - np.hypot((fx - pw * 0.32) / (pw * 0.55), (fy - ph * 0.22) / (ph * 0.55)), 0, 1)[..., None]
+
+    def fill(polys, color_fn):
+        m = Image.new("L", (pw, ph), 0)
+        md = ImageDraw.Draw(m)
+        for poly in polys:
+            md.polygon(poly, fill=255)
+        mask = np.asarray(m, np.float32) / 255
+        col = color_fn() * (1 + fn[..., None] * 0.12)
+        art.alpha_composite(rgba(col, mask))
+
+    # The chevron first, so the helm's cheek sits over its tail: upgrade green.
+    fill([chevron], lambda: np.concatenate([90 + 60 * shine, 170 + 60 * shine, 80 + 40 * shine], -1))
+    steel = lambda: np.concatenate([96 + 120 * shine, 104 + 118 * shine, 116 + 112 * shine], -1)
+    fill([shell], steel)
+    fill([brow], lambda: np.concatenate([150 + 80 * shine, 112 + 60 * shine, 44 + 30 * shine], -1))  # a brass band
+    fill([visor], lambda: np.concatenate([12 + 0 * shine, 12 + 0 * shine, 16 + 0 * shine], -1))  # the dark slit
+    for poly in (shell, brow, visor, chevron):
+        ad.line(poly + [poly[0]], fill=lead, width=int(1.4 * ss), joint="curve")
+    for rx, ry in rivets:
+        r = 0.018 * pw
+        ad.ellipse((rx * pw - r, ry * ph - r, rx * pw + r, ry * ph + r), fill=(230, 210, 150, 255), outline=lead, width=int(0.6 * ss))
+    canvas.alpha_composite(art, (int((R - 35) * ss), int((R - 27) * ss)))
+    return seat_glass(head, canvas, R)
+
+
+def upgrades() -> None:
+    atlas = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    atlas.alpha_composite(gear_header(), (0, 0))
+    global TABS
+    journal_tabs, TABS = TABS, GEAR_TABS
+    tabs(atlas)
+    TABS = journal_tabs
+    atlas.save(OUT / "upgrades.png")
+    print("wrote", OUT / "upgrades.png")
 
 
 # ---------------------------------------------------------------------------
@@ -1062,6 +1150,9 @@ def main() -> None:
     if "rockbottom" in sys.argv[1:]:  # only Rock Bottom's atlas
         rockbottom()
         return
+    if "upgrades" in sys.argv[1:]:  # only the Upgrades book's atlas
+        upgrades()
+        return
     if "headers" in sys.argv[1:]:  # only the slim headers
         book_headers()
         return
@@ -1076,6 +1167,7 @@ def main() -> None:
     cookbook()
     run_report()
     rockbottom()
+    upgrades()
     book_headers()
 
 

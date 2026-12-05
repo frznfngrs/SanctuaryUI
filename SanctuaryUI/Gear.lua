@@ -326,6 +326,7 @@ function Gear.Init()
 	end
 	I.OnLoaded(function() results = {} if Gear.onChange then pcall(Gear.onChange) end end)
 	if ns.GearTooltip and ns.GearTooltip.Init then ns.GearTooltip.Init() end
+	if ns.GearBook and ns.GearBook.Start then ns.GearBook.Start() end
 	if ns.GearBags and ns.GearBags.Init then ns.GearBags.Init() end
 	if ns.GearQuest and ns.GearQuest.Init then ns.GearQuest.Init() end
 	if ns.GearCapture and ns.GearCapture.Init then ns.GearCapture.Init() end

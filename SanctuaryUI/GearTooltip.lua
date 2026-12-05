@@ -89,6 +89,11 @@ function T.Lines(link, where, shift)
 		if cap then out[#out + 1] = C(COLOR.up, "Gets you to the " .. cap:lower():gsub(" %(.*%)", "")) end
 		if result.unknown then out[#out + 1] = C(COLOR.tan, "Stats we don't weigh: " .. table.concat(result.unknown, ", ")) end
 	end
+	local item = result.item
+	if item.needsLevel then out[#out + 1] = C(COLOR.tan, ("Usable at level %d"):format(item.needsLevel)) end
+	if item.needsRep then out[#out + 1] = C(COLOR.tan, ("Needs %s %s"):format(item.needsRep.standing, item.needsRep.faction)) end
+	if item.needsRank then out[#out + 1] = C(COLOR.tan, "Needs a PvP rank") end
+	if item.needsSkill then out[#out + 1] = C(COLOR.tan, ("Needs %s %d"):format(item.needsSkill.name, item.needsSkill.rank)) end
 	if result.unrated then
 		out[#out + 1] = C(COLOR.tan, "Has an effect we can't score" .. (shift and ": /sug rate <item> <worth>" or ""))
 	end

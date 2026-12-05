@@ -110,8 +110,11 @@ GearPresets.lua
 GearItems.lua
 GearChar.lua
 GearSync.lua
+GearSources.lua
+GearPlan.lua
 Gear.lua
 GearTooltip.lua
+GearBook.lua
 GearProbe.lua
 Options.lua
 Minimap.lua

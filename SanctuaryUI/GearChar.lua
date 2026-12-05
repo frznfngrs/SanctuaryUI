@@ -191,6 +191,32 @@ function C.Ctx(preset, owned)
 	}
 end
 
+-- Your standing with a faction, 0 (Hated) .. 7 (Exalted), and its name; nil if unknown.
+function C.Standing(factionId)
+	local R = C_Reputation
+	if not (R and R.GetFactionDataByID and factionId) then return end
+	local ok, data = pcall(R.GetFactionDataByID, factionId)
+	if not (ok and type(data) == "table") then return end
+	local reaction = data.reaction
+	if not Plain(reaction) or type(reaction) ~= "number" then return nil, Plain(data.name) and data.name or nil end
+	return reaction - 1, Plain(data.name) and data.name or nil
+end
+
+-- Your professions: { [skillLineID] = { name, rank, max } }.
+function C.Professions()
+	local out = {}
+	if not (GetProfessions and GetProfessionInfo) then return out end
+	local ok, a, b, c, d, e = pcall(GetProfessions)
+	if not ok then return out end
+	for _, idx in pairs({ a, b, c, d, e }) do
+		if Plain(idx) and idx then
+			local ok2, name, _, rank, max, _, _, line = pcall(GetProfessionInfo, idx)
+			if ok2 and Plain(line) and line then out[line] = { name = name, rank = Plain(rank) and rank or 0, max = max } end
+		end
+	end
+	return out
+end
+
 -- Identity ----------------------------------------------------------------------------------
 
 local function NewId()
