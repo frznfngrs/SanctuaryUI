@@ -58,7 +58,24 @@ function T.Lines(link, where, shift)
 		return out
 	end
 	if why == "worn" then
-		if shift then out[1] = C(COLOR.tan, "Worn now") end
+		-- what you wear: the best upgrade for its slot, when one is known
+		local st = Gear.State()
+		local r = ns.GearPlan and ns.GearPlan.results
+		local slot
+		for key, item in pairs(st and st.loadout or {}) do
+			if item.link == link then slot = key end
+		end
+		local best
+		for _, e in ipairs(slot and r and r.done and r.slots[slot] or {}) do
+			if not e.future then best = e break end
+		end
+		if best then
+			local o = best.option
+			out[1] = C(COLOR.up, ("Best upgrade: %s %s"):format(best.item.name or "?", best.result.newSlot and "" or (Score.FormatGain(best.slotGain) or "")))
+			if o and o.source then out[2] = C(COLOR.tan, ns.GearPlan.SourceLine(o.source)) end
+		elseif shift then
+			out[1] = C(COLOR.tan, "Worn now")
+		end
 		return out
 	end
 	if not result then return out end

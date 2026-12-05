@@ -7,7 +7,7 @@ local Gear = ns.Gear
 -- addon) where they come from. This file holds it together: the saved state, the weights in use
 -- for this character (picked by spec unless you chose some), the worn loadout and its cached
 -- comparisons, alts, /sug, and the login lines. GearScore does the maths, GearItems reads items,
--- GearTooltip draws the tooltip line, GearBook is the window.
+-- GearTooltip draws the tooltip line, GearSheet the badges and panel on the character sheet.
 --
 -- Zero setup: on, with weights picked from your spec and level. Nothing here runs in combat;
 -- in combat the tooltip only reads what was worked out before.
@@ -294,7 +294,7 @@ function Gear.ApplySettings()
 	if not Gear.sv then return end
 	Gear.Invalidate()
 	if ns.GearBags and ns.GearBags.ApplySettings then ns.GearBags.ApplySettings() end
-	if ns.GearBook and ns.GearBook.ApplySettings then ns.GearBook.ApplySettings() end
+	if ns.GearSheet and ns.GearSheet.ApplySettings then ns.GearSheet.ApplySettings() end
 end
 
 local function ApplyInbox()
@@ -326,7 +326,7 @@ function Gear.Init()
 	end
 	I.OnLoaded(function() results = {} if Gear.onChange then pcall(Gear.onChange) end end)
 	if ns.GearTooltip and ns.GearTooltip.Init then ns.GearTooltip.Init() end
-	if ns.GearBook and ns.GearBook.Start then ns.GearBook.Start() end
+	if ns.GearSheet and ns.GearSheet.Start then ns.GearSheet.Start() end
 	if ns.GearBags and ns.GearBags.Init then ns.GearBags.Init() end
 	if ns.GearQuest and ns.GearQuest.Init then ns.GearQuest.Init() end
 	if ns.GearCapture and ns.GearCapture.Init then ns.GearCapture.Init() end
@@ -337,7 +337,7 @@ function Gear.Init()
 		if opt.enabled and not opt.welcomed then
 			opt.welcomed = true
 			local p = Gear.Preset()
-			Say("on. Hover any item to see how it compares with yours%s. /sug opens the Upgrades book.", p and (", weighed for " .. p.name) or "")
+			Say("on. Hover any item to see how it compares with yours%s. Your character sheet (C) shows what to get next.", p and (", weighed for " .. p.name) or "")
 		end
 		if opt.enabled and opt.contribute and not opt.shareNoticed then
 			opt.shareNoticed = true
@@ -349,12 +349,12 @@ end
 -- /sug ---------------------------------------------------------------------------------------
 
 local function Help()
-	ns.Print("/sug opens the Upgrades book. /sug weights | import | export | score <item link> | sync | probe | rate <item link> <value>")
+	ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export | pawn | score <item link> | sync | probe | rate <item link> <value>")
 end
 
 local function ShowString(title, text)
-	if ns.GearBook and ns.GearBook.ShowText then
-		ns.GearBook.ShowText(title, text)
+	if ns.GearSheet and ns.GearSheet.ShowText then
+		ns.GearSheet.ShowText(title, text)
 	else
 		ns.Print(title .. ": " .. text)
 	end
@@ -368,10 +368,18 @@ function Gear.Slash(msg)
 		ns.Print("Gear Upgrades is new: exit the game and start it again to load it (a /reload can't see new files).")
 		return
 	end
-	if cmd == "" or cmd == "book" then
-		if ns.GearBook and ns.GearBook.Toggle then ns.GearBook.Toggle() else Help() end
+	if cmd == "" or cmd == "panel" then
+		if ns.GearSheet then ns.GearSheet.Toggle() else Help() end
 	elseif cmd == "weights" then
-		if ns.GearBook and ns.GearBook.Open then ns.GearBook.Open("weights") end
+		if ns.Options and ns.Options.Open then ns.Options.Open("gear") end
+	elseif cmd == "now" or cmd == "ahead" or cmd == "range" then
+		local o = Gear.Opt()
+		o.levelWindow = cmd
+		local a, b = rest:match("^(%d+)%s*%-?%s*(%d*)$")
+		if cmd == "ahead" and a then o.levelAhead = math.max(1, math.min(30, tonumber(a))) end
+		if cmd == "range" and a and b ~= "" then o.levelMin, o.levelMax = tonumber(a), tonumber(b) end
+		Say("showing upgrades %s.", ns.GearPlan.WindowLabel(ns.GearChar.Level(), o))
+		if ns.GearSheet then ns.GearSheet.Refresh() end
 	elseif cmd == "probe" then
 		ns.GearProbe.Run()
 		ns.Print("Gear probe written to the log: type /reload, then /sanctuary log (or send WTF's SanctuaryUI.lua).")
@@ -407,8 +415,8 @@ function Gear.Slash(msg)
 		if rest ~= "" then
 			local ok, text = Gear.Import(rest)
 			ns.Print("Gear: " .. text)
-		elseif ns.GearBook and ns.GearBook.Open then
-			ns.GearBook.Open("sync")
+		elseif ns.Options and ns.Options.Open then
+			ns.Options.Open("gear")
 		end
 	elseif cmd == "rate" then
 		local link, value = rest:match("^(.-)%s+(%-?[%d%.]+)$")

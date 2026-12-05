@@ -179,7 +179,7 @@ end
 function Plan.Best(gain, sources, opts, item)
 	local best
 	for _, s in ipairs(sources) do
-		if s.open == false and not (opts and opts.showFuture) then
+		if (s.open == false and not (opts and opts.showFuture)) or not Plan.Reachable(s, opts and opts.maxLevel) then
 			-- a raid that isn't open on Forever yet (or a quest that needs one): not a way to get it today
 		else
 		local o = Plan.Requirements(Plan.Option(s, opts), item)
@@ -207,9 +207,50 @@ function Plan.Why(entry)
 	local o = entry.option
 	if not o or not o.plannable then return "We can't plan for this one: " .. (o and o.label or "no known source") .. "." end
 	local gain = ns.GearScore.FormatGain(entry.overallGain or entry.slotGain) or "an upgrade"
+	if entry.atLevel then gain = gain .. (" from level %d"):format(entry.atLevel) end
 	if o.tier == "now" then return ("Quick: %s overall for about %s."):format(gain, Plan.Hours(o.hours or 0)) end
 	if o.weeks then return ("%s overall, but raid lockouts make it about %d week%s."):format(gain, o.weeks, o.weeks == 1 and "" or "s") end
 	return ("%s overall for about %s."):format(gain, Plan.Hours(o.hours or 0))
+end
+
+-- The level window (Options > Gear upgrades, or the panel's "Showing" line): which items and
+-- sources count. "now": what you can wear at your level from places your level can do; "ahead":
+-- up to levelAhead levels above you; "range": levelMin..levelMax. Returns min, max required level.
+function Plan.Window(level, opt)
+	opt = opt or {}
+	local mode = opt.levelWindow or "now"
+	if mode == "ahead" then return 1, math.min(60, level + (opt.levelAhead or 5)) end
+	if mode == "range" then
+		local lo, hi = opt.levelMin or 1, opt.levelMax or 60
+		if hi < lo then lo, hi = hi, lo end
+		return lo, hi
+	end
+	return 1, level
+end
+
+function Plan.WindowLabel(level, opt)
+	local lo, hi = Plan.Window(level, opt)
+	local mode = (opt or {}).levelWindow or "now"
+	if mode == "ahead" then return ("for levels up to %d"):format(hi) end
+	if mode == "range" then return ("for levels %d-%d"):format(lo, hi) end
+	return ("usable now (level %d)"):format(level)
+end
+
+function Plan.AnyReachable(sources, maxLevel)
+	for _, s in ipairs(sources) do
+		if s.open ~= false and Plan.Reachable(s, maxLevel) then return true end
+	end
+	return false
+end
+
+-- Can your level (or the window's top) reach this source? Quests by their level, drops by the
+-- mob's (three over is still fair game in a group).
+function Plan.Reachable(s, maxLevel)
+	if not maxLevel then return true end
+	if s.kind == "quest" and s.quest and (s.quest.minLevel or 0) > maxLevel then return false end
+	if s.kind == "drop" and s.npc and (s.npc.minLv or 0) > maxLevel + 3 then return false end
+	if s.kind == "world" and (s.minLevel or 0) > maxLevel then return false end
+	return true
 end
 
 -- The ranking job --------------------------------------------------------------------------
@@ -230,17 +271,19 @@ function Plan.Start(onDone)
 	if not (st and d) then return false end
 	local level = ns.GearChar.Level()
 	local opt = Gear.Opt()
+	local lo, hi = Plan.Window(level, opt)
 	local ids = {}
 	for id, r in pairs(d.items) do
-		if (r[4] or 0) <= level + 2 then ids[#ids + 1] = id end
+		local req = r[4] or 0
+		if req >= lo and req <= hi then ids[#ids + 1] = id end
 	end
 	table.sort(ids)
 	local worn = {}
 	for _, item in pairs(st.loadout) do worn[item.id] = true end
-	job = { ids = ids, i = 0, slots = {}, all = {}, unknown = 0, rev = st.rev, level = level, onDone = onDone }
-	Plan.results = { done = false, progress = 0, slots = job.slots, top = {}, rev = st.rev }
+	job = { ids = ids, i = 0, slots = {}, all = {}, unknown = 0, rev = st.rev, level = level, onDone = onDone, window = { lo, hi } }
+	Plan.results = { done = false, progress = 0, slots = job.slots, top = {}, rev = st.rev, window = lo .. "-" .. hi }
 	local money = GetMoney and GetMoney() or nil
-	local opts = { professions = ns.GearChar.Professions(), showFuture = opt.showFuture, playstyle = opt.playstyle, goldPerHour = (opt.goldPerHour or 0) > 0 and opt.goldPerHour or nil, money = money and not ns.Secret(money) and money or nil }
+	local opts = { maxLevel = hi, professions = ns.GearChar.Professions(), showFuture = opt.showFuture, playstyle = opt.playstyle, goldPerHour = (opt.goldPerHour or 0) > 0 and opt.goldPerHour or nil, money = money and not ns.Secret(money) and money or nil }
 	local frame = Plan.frame or CreateFrame("Frame")
 	Plan.frame = frame
 	frame:SetScript("OnUpdate", function()
@@ -260,7 +303,7 @@ function Plan.Start(onDone)
 						local sources = Src.Sources(id)
 						local available, opens = Plan.Available(sources)
 						local e = { id = id, item = rec, from = from, result = r, sources = sources, slotGain = r.slotGain, overallGain = r.overallGain,
-							future = (rec.reqLevel or 0) > level or (not available and not opt.showFuture), opens = opens }
+							atLevel = (rec.reqLevel or 0) > level and rec.reqLevel or nil, opens = opens }
 						local info = Src.Info(id)
 						opts.buy = info and info.buy
 						e.option = Plan.Best(r.overallGain or r.slotGain or 0, sources, opts, rec)
@@ -268,6 +311,9 @@ function Plan.Start(onDone)
 						local slot = r.replaced[1]
 						job.slots[slot] = job.slots[slot] or {}
 						table.insert(job.slots[slot], e)
+						-- in the list when some source is open and within reach of the window
+						-- (Best skips sources that are shut or out of reach: no option means none is usable)
+						e.future = e.option == nil or (not available and not opt.showFuture)
 						if not e.future then job.all[#job.all + 1] = e end
 					end
 				end
@@ -322,7 +368,9 @@ end
 
 function Plan.Stale()
 	local st = ns.Gear.State()
-	return not Plan.results or not st or Plan.results.rev ~= st.rev
+	if not Plan.results or not st or Plan.results.rev ~= st.rev then return true end
+	local lo, hi = Plan.Window(ns.GearChar.Level(), ns.Gear.Opt())
+	return Plan.results.window ~= lo .. "-" .. hi
 end
 
 -- Shopping list -----------------------------------------------------------------------------

@@ -155,62 +155,112 @@ C_AddOns = { LoadAddOn = function(name)
 """)
 lua.execute('DATA = "/home/codym/sanctuary-gear/dist/addon"')
 lua.execute('assert(loadfile(DATA .. "/SanctuaryUI_GearData/Meta.lua"))()')
-for f in ['Book', 'GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearBook']:
+for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearSheet']:
     load(f'{SRC}/{f}.lua')
 
 result = lua.execute(r"""
 local ns = SanctuaryUI
-local Gear, GB = ns.Gear, ns.GearBook
+local Gear, Sheet, Plan = ns.Gear, ns.GearSheet, ns.GearPlan
 local FAILS = 0
 local function ok(c, m) if not c then FAILS = FAILS + 1 io.write("FAIL " .. m .. "\n") else io.write("ok   " .. m .. "\n") end end
--- a level-60 warrior in middling gear, from the data's own items
+-- the character sheet and its slot buttons (ours only reads them)
+CharacterFrame = CreateFrame("Frame", "CharacterFrame")
+function CharacterFrame:GetFrameStrata() return "MEDIUM" end
+function CharacterFrame:GetHeight() return 424 end
+CharacterFrame.shown = false
+PaperDollFrame = CreateFrame("Frame", "PaperDollFrame")
+function PaperDollFrame:IsVisible() return CharacterFrame.shown end
+for _, n in pairs(ns.GearSheet.SLOT_BUTTON) do local b = CreateFrame("Button", n) function b:GetFrameLevel() return 3 end end
+function C_Item.GetItemIconByID(id) return 1000 + id end
+function C_Item.GetItemQualityColor(q) return 1, 1, 1 end
 LEVEL = 60
 ITEM(14849, { name = "Sunscale Helmet", loc = "INVTYPE_HEAD", sub = 4, stats = { ITEM_MOD_AGILITY_SHORT = 6, RESISTANCE0_NAME = 411, ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_STRENGTH_SHORT = 16 } })
 ITEM(2915, { name = "Taran Icebreaker", loc = "INVTYPE_2HWEAPON", class = 2, sub = 5, speed = 3.8, stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 49.7, ITEM_MOD_STAMINA_SHORT = 14 } })
 WORN = { [1] = 14849, [16] = 2915 }
 Gear.Init()
 RunTimers()
-ok(ns.GearSources.Load() ~= nil, "class data loaded")
-local n = 0 for _ in pairs(ns.GearSources.Load().items) do n = n + 1 end
-ok(n > 1000, "items in the data: " .. n)
-local srcs = ns.GearSources.Sources(11815)
-ok(srcs[1] and srcs[1].kind == "drop" and srcs[1].place and srcs[1].place.name == "Blackrock Depths", "Hand of Justice drops in BRD: " .. tostring(srcs[1] and srcs[1].place and srcs[1].place.name))
-ok(ns.GearPlan.SourceLine(srcs[1]):find("Emperor Dagran Thaurissan, Blackrock Depths %- about 1 in 5"), "source line: " .. ns.GearPlan.SourceLine(srcs[1]))
-local okT, err = pcall(GB.Toggle, "next")
-ok(okT, "book opens on Next up: " .. tostring(err))
--- run the ranking job to the end
-local frame = ns.GearPlan.frame
-local guard = 0
-while frame and frame.scripts.OnUpdate and guard < 5000 do frame.scripts.OnUpdate(frame, 0.016) guard = guard + 1 end
-local r = ns.GearPlan.results
-ok(r and r.done, "ranking finished in " .. guard .. " frames")
-ok(r and #r.top > 0, "upgrades found: " .. tostring(r and #r.top))
-if r and r.top[1] then
-  local e = r.top[1]
-  io.write(("     top: %s %s, %s, %s\n"):format(e.item.name, ns.GearScore.FormatGain(e.overallGain) or "?", e.option and e.option.label or "-", e.why or ""))
-  for i = 2, 5 do local x = r.top[i] if x then io.write(("     %d: %s %s, %s\n"):format(i, x.item.name, ns.GearScore.FormatGain(x.overallGain) or "?", x.option and x.option.label or "-")) end end
+local function RunJob()
+  local frame = Plan.frame
+  local guard = 0
+  while frame and frame.scripts.OnUpdate and guard < 5000 do frame.scripts.OnUpdate(frame, 0.016) guard = guard + 1 end
+  return guard
 end
-for _, ch in ipairs(GB.CHAPTERS) do
-  local okC, errC = pcall(GB.Open, ch.key)
-  ok(okC, "chapter " .. ch.key .. " renders: " .. tostring(errC))
+-- sheet closed: nothing shown
+Sheet.Refresh()
+ok(not (rawget(_G, "SanctuaryUIGearPanel") and SanctuaryUIGearPanel.shown), "closed sheet: no panel")
+-- open the sheet: the watcher notices
+CharacterFrame.shown = true
+local w
+for _, f in ipairs(ALL) do if f.scripts.OnUpdate and not rawget(f, "name") and f ~= Plan.frame then w = w or f end end
+Sheet.Refresh()
+local frames = RunJob()
+local r = Plan.results
+ok(r and r.done, "ranking done in " .. frames .. " frames")
+Sheet.Refresh()
+local panel = SanctuaryUIGearPanel
+ok(panel and panel.shown, "panel beside the sheet")
+local p1 = panel.points[1]
+ok(p1 and p1[1] == "TOPLEFT" and p1[2] == CharacterFrame and p1[3] == "TOPRIGHT", "docked to the sheet's right edge")
+ok(panel.window.t.text and panel.window.t.text:find("usable now %(level 60%)"), "window line: " .. tostring(panel.window.t.text))
+local rowsShown = 0
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then rowsShown = rowsShown + 1 end end
+ok(rowsShown == 5, "five 'get these first' rows: " .. rowsShown)
+local top = r.top[1]
+io.write(("     top: %s %s, %s\n"):format(top.item.name, ns.GearScore.FormatGain(top.overallGain) or "", top.option and top.option.label or "-"))
+-- badges
+local badgeCount = 0
+for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badgeCount = badgeCount + 1 end end
+ok(badgeCount >= 3, "slot badges: " .. badgeCount)
+-- worn item tooltip names the best upgrade
+local l = AddTip(LINK(14849))
+ok(l[1] and l[1]:find("^Best upgrade:"), "worn helm tooltip: " .. table.concat(l, " / "))
+-- levelling: at 30, nothing needs a higher level, and no source above reach
+LEVEL = 30
+Gear.Invalidate()
+Sheet.Refresh() RunJob() Sheet.Refresh()
+r = Plan.results
+local over, unreachable = 0, 0
+for _, e in ipairs(r.top) do
+  if (e.item.reqLevel or 0) > 30 then over = over + 1 end
+  local s = e.option and e.option.source
+  if s and s.kind == "quest" and (s.quest.minLevel or 0) > 30 then unreachable = unreachable + 1 end
+  if s and s.kind == "drop" and (s.npc.minLv or 0) > 33 then unreachable = unreachable + 1 end
 end
--- shopping list round trip
-if r and r.top[1] then
-  ns.GearPlan.Add(r.top[1])
-  local groups = ns.GearPlan.Shopping()
-  ok(#groups == 1 and #groups[1].entries == 1, "shopping list has it, under " .. tostring(groups[1] and groups[1].title))
-  local okS, errS = pcall(GB.Open, "shopping")
-  ok(okS, "shopping chapter with an entry: " .. tostring(errS))
-end
--- weights: reorder makes a copy
-local before = Gear.Preset().id
-CTRL = false
-local okW = pcall(GB.Open, "weights")
-ok(okW, "weights chapter")
-local tonight = ns.GearPlan.Tonight(r.top, 10)
-ok(type(tonight) == "table", "tonight: " .. tostring(tonight[1] and (tonight[1].title .. " covers " .. tonight[1].covers)))
+ok(#r.top > 0 and over == 0 and unreachable == 0, ("level 30, usable now: %d upgrades, %d above level, %d out of reach"):format(#r.top, over, unreachable))
+io.write(("     level 30 top: %s (req %d) %s\n"):format(r.top[1].item.name, r.top[1].item.reqLevel or 0, r.top[1].option.label or ""))
+Gear.Opt().levelWindow = "ahead"
+Gear.Opt().levelAhead = 5
+ok(Plan.Stale(), "changing the window makes the ranking stale")
+Sheet.Refresh() RunJob() Sheet.Refresh()
+local maxReq, ahead = 0, 0
+for _, e in ipairs(Plan.results.top) do maxReq = math.max(maxReq, e.item.reqLevel or 0) if e.atLevel then ahead = ahead + 1 end end
+ok(maxReq <= 35 and ahead > 0, ("next 5 levels: up to req %d, %d marked 'from level N'"):format(maxReq, ahead))
+ok(panel.window.t.text:find("up to 35"), "window line: " .. panel.window.t.text)
+Gear.Opt().levelWindow = "range" Gear.Opt().levelMin = 20 Gear.Opt().levelMax = 25
+Sheet.Refresh() RunJob() Sheet.Refresh()
+local inRange = true
+for _, e in ipairs(Plan.results.top) do local q = e.item.reqLevel or 0 if q < 20 or q > 25 then inRange = false end end
+ok(inRange and #Plan.results.top > 0, "range 20-25: " .. #Plan.results.top .. " upgrades, all in range")
+Gear.Opt().levelWindow = "now"
+-- shopping list rows
+Plan.Add(Plan.results.top[1])
+Sheet.Refresh()
+local shop = 0
+for _, f in ipairs(ALL) do if rawget(f, "shop") and f.shown then shop = shop + 1 end end
+ok(shop == 1, "shopping list row on the panel")
+-- close the panel with x, sheet closing hides all
+Gear.Slash("")
+ok(not panel.shown, "/sug hides the panel")
+Gear.Slash("")
+ok(panel.shown, "/sug shows it again")
+CharacterFrame.shown = false
+Sheet.Refresh()
+ok(not panel.shown, "panel hides with the sheet")
+local anyBadge = false
+for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then anyBadge = true end end
+ok(not anyBadge, "badges hide with the sheet")
 local errs = {}
-for _, l in ipairs(LOG) do if l:find("error") or l:find("ERR") then errs[#errs + 1] = l end end
+for _, l in ipairs(LOG) do if l:find("error") or l:find("gear panel") then errs[#errs + 1] = l end end
 ok(#errs == 0, "no errors logged " .. table.concat(errs, " | "))
 return FAILS
 """)

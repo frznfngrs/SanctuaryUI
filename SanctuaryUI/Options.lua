@@ -2788,7 +2788,7 @@ local function GearArgs()
 		return out, order
 	end
 	return {
-		intro = Note(1, "How every item compares with what you wear, picked for your class and talents with no setup: hover an item for its \"Upgrade +4.2%\" line, hold Shift for the stats behind it. /sug opens the Upgrades book (where things come from, what to get first, your alts)."),
+		intro = Note(1, "How every item compares with what you wear, picked for your class and talents with no setup: hover an item for its \"Upgrade +4.2%\" line, hold Shift for the stats behind it. Your character sheet badges the slots that have an upgrade, and a panel beside it says what to get first and where."),
 		enabled = Width(Toggle(2, "Gear upgrades on", nil, "gear", "enabled"), 1),
 		basics = Tab(3, "Tooltips", {
 			tooltip = Toggle(1, "Upgrade line on item tooltips", "\"Upgrade +4.2% (Head: Barbaric Iron Helm)\" on bags, loot, vendors, quest rewards, the auction house and links.", "gear", "tooltip"),
@@ -2796,6 +2796,10 @@ local function GearArgs()
 			alts = Toggle(3, "Mention my alts", "Bind-on-equip items that would be an upgrade for another of your characters say so: \"Also an upgrade for ...\".", "gear", "alts"),
 			arrows = Toggle(4, "Arrows in the bag and bank windows", "A small arrow on items that are upgrades, in SanctuaryUI's own bag and bank windows.", "gear", "arrows"),
 			arrowMin = Range(5, "Arrows from", "Only mark upgrades at least this big (percent).", "gear", "arrowMin", 0, 25, 1),
+			panel = Toggle(5.1, "Upgrades panel beside the character sheet", "What to get first, tonight's dungeon and your shopping list, docked to the sheet's right edge.", "gear.sheet", "enabled"),
+			badges = Toggle(5.2, "Badges on the character sheet's slots", "A green badge on slots with an upgrade; hover for the best few and where they come from.", "gear.sheet", "badges"),
+			docked = Toggle(5.3, "Dock the panel to the sheet", "Off: drag the panel by its header anywhere.", "gear.sheet", "docked"),
+			panelScale = Range(5.4, "Panel size", nil, "gear.sheet", "scale", 0.6, 1.6, 0.01, true),
 			quest = Toggle(6, "Mark the best quest reward", "Rings the reward that's the biggest upgrade, or the best vendor price when none is. It never picks for you.", "gear", "questHelper"),
 			loot = Toggle(7, "Say it on loot rolls", "A line over group loot rolls: an upgrade for you (and how much), or not.", "gear", "lootHelper"),
 		}, { disabled = off }),
@@ -2815,10 +2819,6 @@ local function GearArgs()
 			}, 0.666),
 			content = Select(3, "At level 60", "Raid weights count hit up to the raid cap; dungeon weights up to the dungeon cap.", "gear", "content", { raid = "Raids", dungeon = "Dungeons" }, { "raid", "dungeon" }),
 			enchants = Toggle(4, "Count enchants", "Your worn enchants count toward what you wear, so a bare item isn't compared with an enchanted one unfairly.", "gear", "assumeEnchants"),
-			open = { type = "execute", order = 5, name = "Edit weights in the book", func = function()
-				LibStub("AceConfigDialog-3.0"):Close(APP)
-				if ns.GearBook and ns.GearBook.Open then ns.GearBook.Open("weights") end
-			end },
 		}, { disabled = off }),
 		advanced = Tab(4.5, "Advanced", (function()
 			-- Numbers for every stat the weights use (and any you add), the caps, and enchants.
@@ -2918,6 +2918,10 @@ local function GearArgs()
 		play = Tab(6, "How you play", {
 			note = Note(1, "Used to rank what to get first: how often you'd win a drop, and what your time is worth in gold."),
 			group = Select(2, "Loot", nil, "gear", "playstyle", { solo = "Mostly solo or personal loot", guild = "Guild groups", pug = "Pick-up groups" }, { "solo", "guild", "pug" }),
+			window = Select(2.1, "Upgrades to show", "Usable now: what you can wear at your level, from quests and dungeons your level can do. Next levels: aim ahead. Range: pick the levels yourself.", "gear", "levelWindow", { now = "Usable now", ahead = "The next few levels", range = "A level range" }, { "now", "ahead", "range" }),
+			ahead = Range(2.2, "Levels ahead", nil, "gear", "levelAhead", 1, 20, 1),
+			levelMin = Range(2.3, "From level", nil, "gear", "levelMin", 1, 60, 1),
+			levelMax = Range(2.4, "To level", nil, "gear", "levelMax", 1, 60, 1),
 			gold = Range(3, "Gold per hour", "What an hour of farming earns you, to weigh buying against farming. 0: the data's estimate.", "gear", "goldPerHour", 0, 500, 5),
 			future = Toggle(4, "Show items not in the game yet", "Above the level cap or never put in: listed dimmed.", "gear", "showFuture"),
 			classic = Toggle(5, "Show Classic-only sources", "Where a source is known only from Classic data, list it marked \"Classic data\".", "gear", "showClassic"),
@@ -2934,6 +2938,23 @@ local function GearArgs()
 					type(inbox) == "table" and inbox.generatedAt and ("last wrote " .. date("%d %b %H:%M", inbox.generatedAt)) or "not seen",
 					sv.outbox.pending and "yes (saved on /reload or logout)" or "none", "sanctuary.umacorp.org")
 			end),
+			conflicts = Card(3, "Conflicts", (function()
+				local args = { none = Note(0, function()
+					local sv = Gear() and Gear().sv
+					return (sv and #sv.sync.conflicts > 0) and "The same setting changed in game and on the web; the later change won. Undo puts the other back." or "None: nothing has been changed in two places at once."
+				end) }
+				for i = 1, 5 do
+					args["c" .. i] = Width({ type = "execute", order = i,
+						hidden = function() local sv = Gear() and Gear().sv return not (sv and sv.sync.conflicts[i]) end,
+						name = function()
+							local c = Gear().sv.sync.conflicts[i]
+							return c and (("Undo: %s (%s won)"):format(ns.GearSync.PathLabel(c.path), c.from == "web" and "the web" or "the game") .. (c.undone and " - undone" or "")) or ""
+						end,
+						disabled = function() local c = Gear().sv.sync.conflicts[i] return not c or c.undone end,
+						func = function() ns.GearSync.Undo(Gear().sv, i) Gear().Invalidate() end }, 1)
+				end
+				return args
+			end)()),
 			contribute = Width(Toggle(2, "Share anonymous gear data", "Notes what drops where, vendor prices, quest rewards and item stats this client sees, with no names, chat or gold, for the shared database. Only the companion app sends it. Off: nothing is noted.", "gear", "contribute"), 1),
 		}, { disabled = off }),
 	}

@@ -20,9 +20,9 @@ local RELEASES = {
 			{ "Gear upgrades",
 				"Every item tooltip now says how it compares with what you wear (\"Upgrade +4.2%\"), weighed for your class and talents with no setup. Hold Shift for the stats behind it. Bags get a small arrow on upgrades.",
 				"Options", function() ns.Options.Open("gear") end },
-			{ "The Upgrades book",
-				"/sug opens it: what to get first and where it drops, every slot's upgrades, a shopping list by where to go, and your alts. Where things come from needs the SanctuaryUI Gear Data addon.",
-				"Open", function() if ns.GearBook then ns.GearBook.Open("next") end end },
+			{ "On your character sheet",
+				"Slots with an upgrade wear a green badge (hover: the best few and where they drop), and a panel beside the sheet lists what to get first, tonight's dungeon and your shopping list. It shows what you can use now; switch to the next few levels or your own range there.",
+				"Options", function() ns.Options.Open("gear") end },
 		},
 	},
 	{
