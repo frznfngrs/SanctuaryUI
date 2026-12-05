@@ -339,6 +339,10 @@ function Gear.Init()
 			local p = Gear.Preset()
 			Say("on. Hover any item to see how it compares with yours%s. /sug opens the Upgrades book.", p and (", weighed for " .. p.name) or "")
 		end
+		if opt.enabled and opt.contribute and not opt.shareNoticed then
+			opt.shareNoticed = true
+			Say("it notes anonymous gear data (what drops where, vendor prices, item stats; never names, chat or gold) for the shared database. Only the companion app sends it. Turn it off in /sug > Sync & data or Options > Gear upgrades.")
+		end
 	end)
 end
 

@@ -2861,7 +2861,7 @@ local function GearArgs()
 					type(inbox) == "table" and inbox.generatedAt and ("last wrote " .. date("%d %b %H:%M", inbox.generatedAt)) or "not seen",
 					sv.outbox.pending and "yes (saved on /reload or logout)" or "none", "sanctuary.umacorp.org")
 			end),
-			contribute = Width(Toggle(2, "Share anonymous gear data", "What drops where, vendor prices and item stats this client sees, with no names, chat or gold. Only sent by the companion app; off keeps it on your PC.", "gear", "contribute"), 1),
+			contribute = Width(Toggle(2, "Share anonymous gear data", "Notes what drops where, vendor prices, quest rewards and item stats this client sees, with no names, chat or gold, for the shared database. Only the companion app sends it. Off: nothing is noted.", "gear", "contribute"), 1),
 		}, { disabled = off }),
 	}
 end

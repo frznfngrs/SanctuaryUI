@@ -114,6 +114,9 @@ GearSources.lua
 GearPlan.lua
 Gear.lua
 GearTooltip.lua
+GearBags.lua
+GearQuest.lua
+GearCapture.lua
 GearBook.lua
 GearProbe.lua
 Options.lua

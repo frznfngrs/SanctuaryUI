@@ -243,6 +243,11 @@ local function UpdateSlot(win, button)
 		filtered = true
 	end
 	button:SetAlpha(filtered and 0.25 or 1)
+	-- Gear Upgrades' arrow (GearBags.lua) and anything else that marks slots.
+	if W.onSlot then
+		local ok, err = pcall(W.onSlot, button, info)
+		if not ok then ns.Log("bag slot mark: %s", tostring(err)) end
+	end
 end
 
 ---------------------------------------------------------------------------

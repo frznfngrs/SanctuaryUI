@@ -264,6 +264,7 @@ function I.Get(link, where)
 	count = count + 1
 	if count > MAX_CACHE then Wipe() end
 	cache[link] = rec
+	if I.onRecord then pcall(I.onRecord, rec) end -- GearCapture: the game's own stats, for the shared data
 	return rec
 end
 

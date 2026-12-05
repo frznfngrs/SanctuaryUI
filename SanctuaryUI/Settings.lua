@@ -835,6 +835,7 @@ ns.DEFAULTS = {
 			showClassic = true, -- list sources known only from Classic data (marked)
 			assumeEnchants = true,
 			welcomed = false,
+			shareNoticed = false, -- the one-time notice about sharing has been shown
 			book = { scale = 1, point = "CENTER", x = 0, y = 0, moved = false, chapter = "next" },
 		},
 		-- Rock Bottom (Mining.lua), the miner's memoir. Its page fonts, text size and the diary

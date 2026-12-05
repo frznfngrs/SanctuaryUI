@@ -127,7 +127,8 @@ ns.Secret = function() return false end
 SanctuaryUIDB = nil
 ns.InitDB()
 ''')
-for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'Gear', 'GearTooltip', 'GearProbe']:
+lua.execute('ns_InvWindow = {} SanctuaryUI.InvWindow = ns_InvWindow')
+for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearBags', 'GearQuest', 'GearCapture', 'GearProbe']:
     load(f'{SRC}/{f}.lua')
 
 result = lua.execute(r'''
@@ -283,6 +284,65 @@ ok(PRINTED[1] and PRINTED[1]:find("applied web rev 5"), "/sug sync: " .. tostrin
 local okP, lines = pcall(ns.GearProbe.Run)
 ok(okP and #lines > 15, "probe ran (" .. (okP and #lines or tostring(lines)) .. " lines)")
 if okP then for i = 1, 4 do io.write("     " .. tostring(lines[i]) .. "\n") end end
+
+-- capture: loot, vendor, quest, item stats
+local sv2 = SanctuaryUIGear
+local before = #sv2.obs
+function GetNumLootItems() return 2 end
+function GetLootSlotLink(i) return i == 1 and LINK(200) or nil end
+function GetLootSourceInfo(i) return "Creature-0-4372-0-1-9019-000012AB", 1 end
+function GetInstanceInfo() return "Blackrock Depths", "party", 1, "Normal", 5, 0, false, 230 end
+Fire("LOOT_OPENED")
+RunTimers()
+local o = sv2.obs[#sv2.obs]
+ok(o and o.t == "loot" and o.npc == 9019 and o.inst == 230 and o.items[1] and o.items[1].id == 200 and o.opened == 1, "loot observation: npc 9019 in BRD, Lionheart Helm")
+Fire("LOOT_OPENED") RunTimers()
+ok(sv2.obs[#sv2.obs] == o, "the same corpse isn't counted twice")
+function UnitGUID(u) return u == "npc" and "Creature-0-4372-0-1-1234-00001" or "G-Forearms" end
+function GetMerchantNumItems() return 2 end
+function GetMerchantItemLink(i) return i == 1 and LINK(204) or LINK(203) end
+C_MerchantFrame = { GetItemInfo = function(i) return { price = 12345, numAvailable = -1 } end }
+Fire("MERCHANT_SHOW") RunTimers()
+o = sv2.obs[#sv2.obs]
+ok(o and o.t == "vendor" and o.npc == 1234 and #o.items == 1 and o.items[1].cost == 12345, "vendor observation: only the gear, with its price")
+function GetQuestID() return 777 end
+function GetNumQuestChoices() return 2 end
+function GetNumQuestRewards() return 0 end
+function GetQuestItemLink(kind, i) return LINK(i == 1 and 200 or 208) end
+Fire("QUEST_COMPLETE") RunTimers()
+o = sv2.obs[#sv2.obs]
+ok(o and o.t == "quest" and o.q == 777 and #o.choices == 2, "quest observation")
+local itemObs = 0
+for _, x in ipairs(sv2.obs) do if x.t == "item" then itemObs = itemObs + 1 end end
+ok(itemObs > 0, "item observations from items read: " .. itemObs)
+local flat = ns.GearJSON.Encode(sv2.obs)
+ok(not flat:find("Forearms") and not flat:find("Whitemale"), "no names in observations")
+SanctuaryUIDB.profiles.Default.gear.contribute = false
+local n0 = #sv2.obs
+Fire("QUEST_DETAIL") RunTimers()
+function GetQuestID() return 778 end
+Fire("QUEST_COMPLETE") RunTimers()
+ok(#sv2.obs == n0, "sharing off: nothing noted")
+SanctuaryUIDB.profiles.Default.gear.contribute = true
+
+-- bag arrow
+local btn = CreateFrame("Button")
+btn.BagID, btn.SlotID = 0, 1
+ns.InvWindow.onSlot(btn, { hyperlink = LINK(200) })
+ok(rawget(btn, "sanctuaryUpgrade") and rawget(btn, "sanctuaryUpgrade").shown, "bag arrow on an upgrade")
+ns.InvWindow.onSlot(btn, { hyperlink = LINK(208) })
+ok(not rawget(btn, "sanctuaryUpgrade").shown, "no arrow on a downgrade")
+
+-- quest reward mark
+local b1, b2 = CreateFrame("Button"), CreateFrame("Button")
+function b1:IsVisible() return true end
+function b2:IsVisible() return true end
+QuestInfoRewardsFrame = { RewardButtons = { b1, b2 } }
+function GetQuestItemLink(kind, i) return LINK(i == 1 and 208 or 200) end
+ns.GearQuest.Update()
+local m
+for _, w in ipairs(ALL) do if rawget(w, "button") == b2 then m = w end end
+ok(m and m.shown and rawget(m, "text") and m.text.text and m.text.text:find("Best for you"), "best quest reward marked: " .. tostring(m and m.text.text))
 
 -- levelling preset below 60
 LEVEL = 30
