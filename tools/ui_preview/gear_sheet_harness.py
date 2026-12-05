@@ -198,8 +198,23 @@ local frames = RunJob()
 local r = Plan.results
 ok(r and r.done, "ranking done in " .. frames .. " frames")
 Sheet.Refresh()
+ok(not (rawget(_G, "SanctuaryUIGearPanel") and SanctuaryUIGearPanel.shown), "pane closed until its button is clicked")
+local btn = SanctuaryUIGearSheetButton
+ok(btn and btn.shown, "Upgrades button on the sheet")
+btn.scripts.OnClick(btn)
 local panel = SanctuaryUIGearPanel
-ok(panel and panel.shown, "panel beside the sheet")
+ok(panel and panel.shown and Gear.Opt().sheet.open == true, "button opens the pane")
+ok(panel.w == 460, "pane width 460: " .. tostring(panel.w))
+ok(panel.listTop and panel.listTop > 100, "list starts below the chips and tabs: " .. tostring(panel.listTop))
+-- chips and tabs don't overlap: every chip sits above the tab row
+local tabY = panel.tabUp.points[1][5]
+local overlap = false
+for _, c in ipairs(panel.chips) do if c.points[1][5] <= tabY + 10 then overlap = true end end
+if panel.onePer.points[1][5] <= tabY + 10 then overlap = true end
+ok(not overlap, "chips above the tabs (tab row y " .. tabY .. ")")
+local when
+for _, f in ipairs(ALL) do if rawget(f, "chip") and f.shown and f.chip.text and f.chip.text ~= "" then when = when or f.chip.text end end
+ok(when and (when:find("^Now") or when:find("^Soon") or when:find("^Later")), "row says when: " .. tostring(when))
 local p1 = panel.points[1]
 ok(p1 and p1[1] == "TOPLEFT" and p1[2] == CharacterFrame and p1[3] == "TOPRIGHT", "docked to the sheet's right edge")
 ok(panel.window.t.text and panel.window.t.text:find("usable now %(level 60%)"), "window line: " .. tostring(panel.window.t.text))
@@ -329,9 +344,9 @@ ok(shop == 1, "shopping list row on the panel")
 Sheet.tab = nil
 -- close the panel with x, sheet closing hides all
 Gear.Slash("")
-ok(not panel.shown, "/sug hides the panel")
+ok(not panel.shown, "/sug closes the pane")
 Gear.Slash("")
-ok(panel.shown, "/sug shows it again")
+ok(panel.shown, "/sug opens it again")
 CharacterFrame.shown = false
 Sheet.Refresh()
 ok(not panel.shown, "panel hides with the sheet")

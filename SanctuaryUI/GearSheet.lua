@@ -19,7 +19,7 @@ local CREAM = { 0.91, 0.86, 0.75 }
 local TAN = { 0.70, 0.65, 0.56 }
 local UP = { 0.56, 0.72, 0.47 }
 local AMBER = { 0.85, 0.56, 0.29 }
-local WIDTH, HEADER, PAD, ROWS = 300, 30, 10, 5
+local HEADER, PAD = 30, 10
 
 -- Blizzard's slot buttons, by our slot keys.
 local SLOT_BUTTON = {
@@ -106,7 +106,7 @@ local function Badge(slot)
 	b:SetScript("OnClick", function(self)
 		-- the panel lists every upgrade for this slot (click again: back to all)
 		Sheet.view = Sheet.view ~= self.slot and self.slot or nil
-		Opt().enabled = true
+		Opt().enabled, Opt().open = true, true
 		Sheet.Refresh()
 	end)
 	b:Hide()
@@ -151,7 +151,6 @@ end
 local panel
 local rows = {}
 local ROW_H = 34
-local LIST_TOP = HEADER + 118 -- the list starts this far below the panel's top
 
 local KINDS = {
 	{ key = "quest", label = "Quests" }, { key = "dungeon", label = "Dungeons" }, { key = "raid", label = "Raids" },
@@ -187,14 +186,15 @@ local function Row(parent, i)
 	r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	r.name = Text(r, BodyFont(), 12, CREAM)
 	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
-	r.name:SetPoint("RIGHT", r, "RIGHT", -60, 0)
+	r.name:SetPoint("RIGHT", r, "RIGHT", -70, 0)
 	r.gain = Text(r, BodyFont(), 12, UP, "RIGHT")
 	r.gain:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
 	r.line = Text(r, BodyFont(), 10, TAN)
 	r.line:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 6, -1)
-	r.line:SetPoint("RIGHT", r, "RIGHT", -64, 0)
+	r.line:SetPoint("RIGHT", r, "RIGHT", -128, 0)
 	r.chip = Text(r, BodyFont(), 10, AMBER, "RIGHT")
 	r.chip:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 1)
+	r.chip:SetWidth(120)
 	r:SetScript("OnEnter", function(self)
 		local e = self.entry
 		if not e then return end
@@ -269,7 +269,7 @@ local OFF = { 0.40, 0.37, 0.32 }
 
 local function Build()
 	panel = CreateFrame("Frame", "SanctuaryUIGearPanel", UIParent)
-	panel:SetSize(WIDTH, 420)
+	panel:SetSize(Sheet.Width(), 420)
 	panel:SetClampedToScreen(true)
 	panel:SetMovable(true)
 	panel:EnableMouse(true)
@@ -310,15 +310,13 @@ local function Build()
 	glassEdge:SetAllPoints()
 	glassEdge:SetColorTexture(0.04, 0.03, 0.024, 1)
 	panel.glass = {}
-	local L = ns.Meter and ns.Meter.Lib
-	if L and L.LayGlass then L.LayGlass(head, panel.glass, WIDTH - 14, HEADER - 4) end
+	panel.head = head
 	panel.title = Text(head, TitleFont(), 15, GOLD)
 	panel.title:SetPoint("LEFT", 10, -1)
 	panel.title:SetText("Upgrades")
 	local close = Word(head, "x", 14, function()
-		Opt().enabled = false
+		Opt().open = false
 		Sheet.Refresh()
-		Gear().Say("the Upgrades panel is off; /sug or Options > Gear upgrades turns it back on.")
 	end)
 	close:SetPoint("RIGHT", -8, 0)
 
@@ -340,7 +338,7 @@ local function Build()
 	-- search and sort
 	local search = CreateFrame("EditBox", nil, panel)
 	search:SetPoint("TOPLEFT", PAD, -HEADER - 44)
-	search:SetSize(WIDTH - 2 * PAD - 90, 18)
+	search:SetHeight(18)
 	search:SetFont(BodyFont(), 12, "")
 	search:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
 	search:SetAutoFocus(false)
@@ -376,7 +374,6 @@ local function Build()
 
 	-- chips: where it comes from, how it binds, one per slot
 	panel.chips = {}
-	local x, y = PAD, -HEADER - 68
 	for _, k in ipairs(KINDS) do
 		local c = Word(panel, k.label, 11, function()
 			local f = Filters()
@@ -395,13 +392,8 @@ local function Build()
 			Sheet.offset = 0
 			Sheet.Refresh()
 		end)
-		c:ClearAllPoints()
-		c:SetPoint("TOPLEFT", x, y)
-		x = x + (c:GetWidth() or 40) + 8
-		if x > WIDTH - 50 then x, y = PAD, y - 15 end
 		panel.chips[#panel.chips + 1] = c
 	end
-	x, y = PAD, y - 15
 	for _, k in ipairs(BINDS) do
 		local c = Word(panel, k.label, 11, function()
 			local f = Filters()
@@ -409,9 +401,7 @@ local function Build()
 			Sheet.offset = 0
 			Sheet.Refresh()
 		end, k.key == "boe" and "Bind on equip: you can also buy these from other players or the auction house, or send them to an alt." or "Bind on pickup (and quest items): you have to get these yourself.")
-		c.key = k.key
-		c:SetPoint("TOPLEFT", x, y)
-		x = x + (c:GetWidth() or 30) + 8
+		c.key, c.bind = k.key, true
 		panel.chips[#panel.chips + 1] = c
 	end
 	panel.onePer = Word(panel, "One per slot", 11, function()
@@ -420,20 +410,16 @@ local function Build()
 		Sheet.offset = 0
 		Sheet.Refresh()
 	end, "The best upgrade for each slot only (each item once). Off: every upgrade, ranked.")
-	panel.onePer:SetPoint("TOPLEFT", x + 10, y)
 
 	-- tabs
 	panel.tabUp = Word(panel, "UPGRADES", 12, function() Sheet.tab = "up" Sheet.offset = 0 Sheet.Refresh() end)
 	panel.tabUp.t:SetFont(TitleFont(), 12, "")
-	panel.tabUp:SetPoint("TOPLEFT", PAD, -HEADER - 98)
 	panel.tabShop = Word(panel, "SHOPPING LIST", 12, function() Sheet.tab = "shop" Sheet.offset = 0 Sheet.Refresh() end)
 	panel.tabShop.t:SetFont(TitleFont(), 12, "")
 	panel.tabShop:SetPoint("LEFT", panel.tabUp, "RIGHT", 14, 0)
 	panel.back = Word(panel, "back to all", 11, function() Sheet.view = nil Sheet.offset = 0 Sheet.Refresh() end)
-	panel.back:SetPoint("TOPRIGHT", -PAD, -HEADER - 99)
 	local rule = panel:CreateTexture(nil, "ARTWORK")
-	rule:SetPoint("TOPLEFT", PAD, -HEADER - 114)
-	rule:SetPoint("TOPRIGHT", -PAD, -HEADER - 114)
+	panel.rule = rule
 	rule:SetHeight(1)
 	rule:SetColorTexture(0.42, 0.33, 0.18, 0.7)
 
@@ -449,9 +435,48 @@ local function Build()
 	end)
 end
 
+function Sheet.Width()
+	return math.max(360, math.min(700, Opt().width or 460))
+end
+
+-- Lay the panel out for its width: the glass, the search box, the chips (wrapping), the tabs
+-- and where the list starts (panel.listTop).
+local function Layout()
+	local W = Sheet.Width()
+	panel:SetWidth(W)
+	local L = ns.Meter and ns.Meter.Lib
+	if L and L.LayGlass then L.LayGlass(panel.head, panel.glass, W - 14, HEADER - 4) end
+	panel.search:SetWidth(W - 2 * PAD - 120)
+	local x, y = PAD, -HEADER - 70
+	local function Put(c, gap)
+		local w = c:GetWidth() or 40
+		if x > PAD and x + w > W - PAD then x, y = PAD, y - 17 end
+		c:ClearAllPoints()
+		c:SetPoint("TOPLEFT", x, y)
+		x = x + w + (gap or 10)
+	end
+	local lastKind = true
+	for _, c in ipairs(panel.chips) do
+		if c.bind and lastKind then x, lastKind = x + 10, false end
+		Put(c)
+	end
+	x = x + 10
+	Put(panel.onePer)
+	y = y - 26
+	panel.tabUp:ClearAllPoints()
+	panel.tabUp:SetPoint("TOPLEFT", PAD, y)
+	panel.back:ClearAllPoints()
+	panel.back:SetPoint("TOPRIGHT", -PAD, y - 1)
+	panel.rule:ClearAllPoints()
+	panel.rule:SetPoint("TOPLEFT", PAD, y - 17)
+	panel.rule:SetPoint("TOPRIGHT", -PAD, y - 17)
+	panel.listTop = -(y - 24)
+end
+
 local function Place()
 	local opt = Opt()
 	panel:SetScale(opt.scale or 1)
+	Layout()
 	panel:ClearAllPoints()
 	if opt.docked ~= false and CharacterFrame then
 		panel:SetFrameStrata(CharacterFrame:GetFrameStrata())
@@ -532,6 +557,24 @@ local function Visible(r)
 	return out
 end
 
+-- "Now · 5 min", "Soon · ~2 h", "Later · ~3 weeks": when it's worth doing and how long it takes.
+local TIER = { now = "Now", soon = "Soon", later = "Later" }
+function Sheet.When(o)
+	local M, m = ns.GearPlanModel, Plan.model
+	local tier = (M and m) and M.tierOf(o, m.char, m.style) or "later"
+	local time
+	if o.weeks and o.weeks > 1 then
+		time = ("~%d weeks"):format(o.weeks)
+	elseif o.kind == "vendor" or o.kind == "ah" then
+		time = M.fmtGold(o.gold)
+	elseif o.hoursLo and o.hoursHi then
+		time = "~" .. M.hoursRangeText(o.hoursLo, o.hoursHi)
+	else
+		time = (o.kind == "dungeon" or o.kind == "raid" or o.kind == "mob" or o.kind == "world") and ("~" .. M.hoursText(o.timeHours or o.hours)) or M.hoursText(o.timeHours or o.hours)
+	end
+	return TIER[tier] .. "  \194\183  " .. time
+end
+
 local function ShowUpgrades(r, top)
 	local list = Visible(r)
 	local room = math.max(1, math.floor((panel:GetHeight() - top - 34) / ROW_H))
@@ -553,7 +596,7 @@ local function ShowUpgrades(r, top)
 		local gain = Sheet.view and e.slotGain or e.overallGain
 		row.gain:SetText((e.atLevel and ("|cffb3a78f" .. e.atLevel .. "|r  ") or "") .. (e.result.newSlot and "new slot" or (Score.FormatGain(gain) or "")))
 		row.line:SetText(o.label)
-		row.chip:SetText(o.effort)
+		row.chip:SetText(Sheet.When(o))
 		row:SetScript("OnClick", function()
 			if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
 				local _, link = C_Item.GetItemInfo(e.id)
@@ -643,22 +686,22 @@ local function Fill()
 	panel.back:SetShown(Sheet.view ~= nil and not shop)
 	local note
 	if shop then
-		ShowShopping(LIST_TOP)
+		ShowShopping(panel.listTop)
 	elseif not data then
 		panel.status:ClearAllPoints()
-		panel.status:SetPoint("TOPLEFT", PAD, -LIST_TOP)
+		panel.status:SetPoint("TOPLEFT", PAD, -panel.listTop)
 		panel.status:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
 		panel.status:SetText("Where upgrades come from needs the SanctuaryUI Gear Data addon (WowUp: github.com/frznfngrs/SanctuaryUI-GearData). Tooltips work without it.")
 		panel.status:Show()
 	elseif not (r and r.done) then
 		panel.status:ClearAllPoints()
-		panel.status:SetPoint("TOPLEFT", PAD, -LIST_TOP)
+		panel.status:SetPoint("TOPLEFT", PAD, -panel.listTop)
 		panel.status:SetPoint("RIGHT", panel, "RIGHT", -PAD, 0)
 		panel.status:SetText(InCombatLockdown() and "Waits for the end of combat." or ("Working it out... %d%%"):format(math.floor((((Plan.building and Plan.building.progress) or 0)) * 100)))
 		panel.status:Show()
 		C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end)
 	else
-		local _, more = ShowUpgrades(r, LIST_TOP)
+		local _, more = ShowUpgrades(r, panel.listTop)
 		note = more
 		local t = r.tonight and r.tonight[1]
 		if t and t.covers > 1 and not Sheet.view then note = (note and (note .. "\n") or "") .. t.sentence .. "." end
@@ -703,8 +746,11 @@ end
 function Sheet.Refresh()
 	local opt = Opt()
 	local shown = SheetShown() and Gear().Enabled() and true or false
+	-- the badges need the ranking whether the pane is open or not
+	if shown and not InCombatLockdown() and ns.GearSources.Load() then Results() end
 	UpdateBadges(shown)
-	if shown and opt.enabled then
+	Sheet.UpdateButton(shown)
+	if shown and opt.enabled and opt.open then
 		if not panel then Build() end
 		Place()
 		panel:Show()
@@ -713,6 +759,67 @@ function Sheet.Refresh()
 	elseif panel then
 		panel:Hide()
 	end
+end
+
+-- The button on the sheet that opens and closes the pane: our own, below Blizzard's side tabs
+-- (Character, Reputation, ...), dressed like them.
+local button
+function Sheet.UpdateButton(shown)
+	if not (shown and Gear().Enabled() and Opt().enabled) then
+		if button then button:Hide() end
+		return
+	end
+	if not button then
+		button = CreateFrame("Button", "SanctuaryUIGearSheetButton", UIParent)
+		button:SetSize(40, 40)
+		local bg = button:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(0.05, 0.045, 0.04, 0.95)
+		local border = button:CreateTexture(nil, "BORDER")
+		border:SetPoint("TOPLEFT", -2, 2)
+		border:SetPoint("BOTTOMRIGHT", 2, -2)
+		border:SetColorTexture(0.55, 0.42, 0.2, 1)
+		bg:SetDrawLayer("BACKGROUND", 1)
+		local icon = button:CreateTexture(nil, "ARTWORK")
+		icon:SetPoint("TOPLEFT", 6, -6)
+		icon:SetPoint("BOTTOMRIGHT", -6, 6)
+		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
+			icon:SetAtlas("bags-greenarrow")
+		else
+			icon:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
+			icon:SetTexCoord(0, 1, 1, 0)
+		end
+		button.icon = icon
+		local hl = button:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(0.85, 0.56, 0.29, 0.25)
+		button.glow = button:CreateTexture(nil, "OVERLAY")
+		button.glow:SetPoint("TOPLEFT", -3, 3)
+		button.glow:SetPoint("BOTTOMRIGHT", 3, -3)
+		button.glow:SetColorTexture(0.85, 0.56, 0.29, 0.35)
+		button:SetScript("OnClick", function() Sheet.Toggle() end)
+		button:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine("Upgrades", GOLD[1], GOLD[2], GOLD[3])
+			GameTooltip:AddLine("What to get next for this character, where it comes from, and your shopping list.", 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		button:SetScript("OnLeave", GameTooltip_Hide)
+	end
+	button:SetFrameStrata(ABOVE[CharacterFrame:GetFrameStrata()] or "HIGH")
+	button:ClearAllPoints()
+	local last
+	for i = 8, 1, -1 do
+		local tab = _G["CharacterFrameModeTab" .. i]
+		if tab and tab:IsShown() then last = tab break end
+	end
+	if last then
+		button:SetPoint("TOP", last, "BOTTOM", 0, -8)
+	else
+		button:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 4, -60)
+	end
+	button.glow:SetShown(Opt().open and true or false)
+	button:Show()
 end
 
 -- The watcher: the sheet opening or closing, without touching it.
@@ -731,9 +838,10 @@ end)
 
 function Sheet.Toggle()
 	local opt = Opt()
-	opt.enabled = not opt.enabled
+	opt.open = not opt.open
+	if opt.open then opt.enabled = true end
 	if not SheetShown() then
-		Gear().Say("the Upgrades panel is %s; it opens beside your character sheet (C).", opt.enabled and "on" or "off")
+		Gear().Say("the Upgrades pane will %s with your character sheet (C).", opt.open and "open" or "stay closed")
 	end
 	Sheet.Refresh()
 end
