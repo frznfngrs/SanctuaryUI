@@ -4,6 +4,7 @@
 -- (packages/scoring/vectors, copied here by its `npm run gen`); the portal's TypeScript engine
 -- passes the same file, so game and web show the same numbers. Within 1e-6, as the spec asks.
 SanctuaryUI = nil
+dofile("tools/wow_format_guard.lua")
 
 local function Load(path)
 	local chunk = assert(loadfile(path))

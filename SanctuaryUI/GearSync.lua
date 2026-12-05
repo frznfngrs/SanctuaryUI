@@ -27,9 +27,10 @@ S.CONFLICT_DAYS = 30
 
 S.Now = function() return math.floor(time() * 1000) end -- tests replace it
 
--- "ms(13)-counter(4)-device": compares as a string.
+-- "ms(13)-counter(4)-device": compares as a string. (%013.0f: WoW's %d is 32-bit, and
+-- milliseconds since 1970 aren't.)
 function S.Clock(ms, n, device)
-	return ("%013d-%04d-%s"):format(ms, n, device or "-")
+	return ("%013.0f-%04d-%s"):format(ms, n, device or "-")
 end
 
 function S.ParseClock(c)

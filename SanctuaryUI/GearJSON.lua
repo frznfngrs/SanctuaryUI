@@ -37,7 +37,7 @@ end
 
 local function EncodeNumber(n)
 	if n ~= n or n == math.huge or n == -math.huge then return "null" end
-	if n == math.floor(n) and math.abs(n) < 1e15 then return ("%d"):format(n) end
+	if n == math.floor(n) and math.abs(n) < 1e15 then return ("%.0f"):format(n) end -- (not %d: 32-bit in WoW)
 	return ("%.17g"):format(n)
 end
 

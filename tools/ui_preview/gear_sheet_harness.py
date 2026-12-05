@@ -18,6 +18,7 @@ def load(p):
 
 
 load(REPO + '/tools/ui_preview/wow.lua')
+lua.execute('dofile("' + REPO + '/tools/wow_format_guard.lua")')
 lua.execute(r'''
 time, date = os.time, os.date
 function GetRealmName() return "Realm" end

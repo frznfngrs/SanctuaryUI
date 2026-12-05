@@ -67,6 +67,7 @@ end
 -- Badges -------------------------------------------------------------------------------------
 
 local badges = {}
+local ABOVE = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN" }
 
 local function BadgeTooltip(self)
 	local list = self.entries or {}
@@ -129,8 +130,8 @@ local function UpdateBadges(shown)
 		if button and #entries > 0 then
 			local b = Badge(slot)
 			b.entries = entries
-			b:SetFrameStrata(CharacterFrame:GetFrameStrata())
-			b:SetFrameLevel(button:GetFrameLevel() + 10)
+			-- one layer above the sheet: it raises itself over anything at its own layer
+			b:SetFrameStrata(ABOVE[CharacterFrame:GetFrameStrata()] or "DIALOG")
 			b:ClearAllPoints()
 			b:SetPoint("TOPRIGHT", button, "TOPRIGHT", 3, 3)
 			local best = entries[1]
@@ -314,7 +315,14 @@ local function Place()
 	panel:ClearAllPoints()
 	if opt.docked ~= false and CharacterFrame then
 		panel:SetFrameStrata(CharacterFrame:GetFrameStrata())
-		panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 4, 0)
+		-- past the sheet's side tabs (Character, Reputation, Skills, ...), which hang off its right edge
+		local gap = 4
+		local tab = _G.CharacterFrameModeTab1
+		local right, tabRight = CharacterFrame:GetRight(), tab and tab:IsShown() and tab:GetRight()
+		if right and tabRight and tabRight > right then
+			gap = (tabRight - right) * (tab:GetEffectiveScale() / CharacterFrame:GetEffectiveScale()) + 4
+		end
+		panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", gap, 0)
 		panel:SetHeight(math.max(360, (CharacterFrame:GetHeight() or 420)) / (opt.scale or 1))
 	else
 		panel:SetFrameStrata("MEDIUM")
@@ -345,9 +353,13 @@ local function Fill()
 		C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end)
 	else
 		panel.status:Hide()
-		local shown = 0
+		-- one per slot (the badges hold the rest), and an item name only once
+		local shown, slots, names = 0, {}, {}
 		for _, e in ipairs(r.top) do
 			if shown >= ROWS then break end
+			local slot = e.result.replaced[1]
+			if not slots[slot] and not names[e.item.name or e.id] then
+			slots[slot], names[e.item.name or e.id] = true, true
 			shown = shown + 1
 			local row = Row(panel, shown, rows)
 			row.entry, row.shop = e, false
@@ -371,6 +383,7 @@ local function Fill()
 			end)
 			row:Show()
 			y = y - 38
+			end
 		end
 		if shown == 0 then
 			panel.status:SetText("No upgrades found at your level with these weights.")

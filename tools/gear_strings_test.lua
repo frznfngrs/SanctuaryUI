@@ -4,6 +4,7 @@
 -- TS side to decode; without it, this decodes tools/gear_vectors/ts_strings.json (made by the TS
 -- side) and checks the payloads.
 SanctuaryUI = nil
+dofile("tools/wow_format_guard.lua")
 LibStub = nil
 strmatch = string.match
 assert(loadfile("SanctuaryUI/libs/LibStub/LibStub.lua"))()
