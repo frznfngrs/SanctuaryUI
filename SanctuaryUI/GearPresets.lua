@@ -234,15 +234,12 @@ function P.Diff(a, b)
 	return out
 end
 
--- Rating points per 1% at a level. Level 60 comes from the data; below it, ratings scale the
--- way they did in the rating era: (level - 8) / 52 of the level-60 value, flat below 10.
--- [UNVERIFIED on Forever]
+-- Rating points per 1%. Forever keeps them flat at every level (probe 2026-12-05: a level-51
+-- warrior read 10 hit, 14 crit, 10 haste, 12 dodge, 15 parry, 5 block per 1%), unlike the old
+-- rating era, which scaled them down below 60. level stays in the signature for that reason.
 function P.RatingPerPercent(level, base)
 	base = base or (ns.GearPresetData and ns.GearPresetData.RATING_PER_PERCENT) or {}
-	level = level or 60
-	local f = 1
-	if level < 60 then f = (math.max(level, 10) - 8) / 52 end
 	local out = {}
-	for k, v in pairs(base) do out[k] = v * f end
+	for k, v in pairs(base) do out[k] = v end
 	return out
 end

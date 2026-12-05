@@ -20,13 +20,56 @@ function C.Class()
 	return Plain(token) and token or nil
 end
 
--- "WARRIOR:FURY" from the client's specialization, as the shipped presets name trees.
+-- The talent tree with the most points spent, by name ("Fury"). Forever's specialization API
+-- names the class itself ("Warrior", probe 2026-12-05); its talent frame (Blizzard_PlayerSpells,
+-- Camelot) splits the class's one trait tree into three groups and reads each group's spent
+-- points, so this does the same. nil below 10 or with no points spent.
+function C.TalentTree()
+	local T = C_Traits
+	if not (T and T.GetConfigInfo and T.GetGroupDisplayInfoByTreeID and T.GetGroupCurrencyInfo) then return end
+	local configID
+	local S = C_SpecializationInfo
+	if S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+		local ok, group = pcall(S.GetActiveSpecGroup)
+		if ok and Plain(group) then
+			local ok2, id = pcall(S.GetCombatConfigIDForSpecGroup, group)
+			if ok2 and Plain(id) then configID = id end
+		end
+	end
+	if not configID and C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+		local ok, id = pcall(C_ClassTalents.GetActiveConfigID)
+		if ok and Plain(id) then configID = id end
+	end
+	if not configID then return end
+	local okC, config = pcall(T.GetConfigInfo, configID)
+	local treeID = okC and type(config) == "table" and type(config.treeIDs) == "table" and config.treeIDs[1]
+	if not treeID then return end
+	local okD, displays = pcall(T.GetGroupDisplayInfoByTreeID, treeID)
+	if not (okD and type(displays) == "table") then return end
+	local groupIDs = {}
+	for i, d in ipairs(displays) do groupIDs[i] = d.groupID end
+	local okG, groups = pcall(T.GetGroupCurrencyInfo, configID, groupIDs)
+	if not (okG and type(groups) == "table") then return end
+	local best, bestSpent = nil, 0
+	for _, d in ipairs(displays) do
+		for _, g in ipairs(groups) do
+			if g.traitNodeGroupID == d.groupID then
+				local cur = type(g.currencyInfos) == "table" and g.currencyInfos[1]
+				local spent = cur and Plain(cur.spent) and cur.spent or 0
+				if spent > bestSpent and Plain(d.displayName) then best, bestSpent = d.displayName, spent end
+			end
+		end
+	end
+	return best, bestSpent
+end
+
+-- "WARRIOR:FURY" from the talent tree with the most points, as the shipped presets name trees.
 function C.SpecKey()
 	local class = C.Class()
 	if not class then return end
 	local S = C_SpecializationInfo
-	local name
-	if S and S.GetSpecialization and S.GetSpecializationInfo then
+	local name = C.TalentTree()
+	if not name and S and S.GetSpecialization and S.GetSpecializationInfo then
 		local ok, idx = pcall(S.GetSpecialization)
 		if ok and Plain(idx) and idx and idx > 0 then
 			local ok2, _, n = pcall(S.GetSpecializationInfo, idx)

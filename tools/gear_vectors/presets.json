@@ -370,7 +370,7 @@
    },
    "expect": {
     "rpp": {
-     "HIT_RATING": 5
+     "HIT_RATING": 10
     }
    }
   },
@@ -378,11 +378,13 @@
    "op": "ratingPerPercent",
    "level": 5,
    "base": {
-    "HIT_RATING": 10
+    "HIT_RATING": 10,
+    "CRIT_RATING": 14
    },
    "expect": {
     "rpp": {
-     "HIT_RATING": 0.38461538461538464
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
     }
    }
   }

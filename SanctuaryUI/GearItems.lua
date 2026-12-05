@@ -86,8 +86,12 @@ function I.ParseEffect(text)
 			return p[2], v
 		end
 	end
-	-- "+8 Strength", "+15 Fire Resistance", "+3 All Stats" (enchants, set bonuses)
+	-- "+8 Strength", "+15 Fire Resistance", "+3 All Stats" (enchants, set bonuses), and
+	-- Forever's enchant order "Strength +15"
 	local n, what = text:match("^%+(%d+) (.+)$")
+	if not n then
+		what, n = text:match("^(.-) %+(%d+)%.?$")
+	end
 	if n then
 		what = what:gsub("%.$", ""):lower()
 		local map = { strength = "STRENGTH", agility = "AGILITY", stamina = "STAMINA", intellect = "INTELLECT", spirit = "SPIRIT",
@@ -193,8 +197,10 @@ function I.Get(link, where)
 	local raw = C_Item.GetItemStats and C_Item.GetItemStats(link)
 	for k, v in pairs(type(raw) == "table" and raw or {}) do
 		if Plain(k) and Plain(v) and type(v) == "number" and not k:find("^EMPTY_SOCKET") then
+			-- two client keys can carry the same stat (RESISTANCE3_NAME and
+			-- ITEM_MOD_NATURE_RESISTANCE_SHORT both said 10 on one item): the same value, not twice
 			local key = I.StatKey(k)
-			rec.stats[key] = (rec.stats[key] or 0) + v
+			rec.stats[key] = math.max(rec.stats[key] or 0, v)
 		end
 	end
 	if classID == 4 and ARMOR_KIND[subclassID] then rec.stats[ARMOR_KIND[subclassID]] = 1 end
