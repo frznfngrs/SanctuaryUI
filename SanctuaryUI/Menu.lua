@@ -15,6 +15,13 @@ end
 -- seconds per panel. Blizzard's own key opens it as always, and so does the Talents button
 -- (a secure click on Blizzard's button). Out of combat it opens as before.
 --
+-- Out of combat isn't safe either (#61): opened from addon code, that OnShow writes each
+-- kept Blizzard bar's showAllButtons tainted, and every later grid change reads it back, so
+-- closing the book in combat (even with Blizzard's key) is blocked a hundred times. The
+-- flyout's Spellbook and Professions plates therefore click Blizzard's own micro buttons
+-- securely, like Character and Talents; the refusal above is only the fallback for a client
+-- without those buttons.
+--
 -- Binding names that open each panel on this client: the first one that has a key bound is
 -- used. Forever's Player Spells window may use TOGGLEPLAYERSPELLS for either tab.
 local SPELL_BINDINGS = { "TOGGLESPELLBOOK", "TOGGLEPLAYERSPELLS" }
@@ -73,10 +80,9 @@ local function RefusedInCombat(label, bindings)
 end
 
 -- Addon-owned, non-protected buttons whose click is refused in combat (the flyout's
--- Spellbook plate, the Spellbook & Panels button when it is only a spellbook, and the
--- Talents button when it has no Blizzard micro button to click securely). Their plate is
--- dimmed and our tooltip gets an amber line. The secure Talents button is left alone: it
--- still opens in combat, and we don't change a protected frame mid-fight.
+-- Spellbook plate and the Talents button when they have no Blizzard micro button to click
+-- securely). Their plate is dimmed and our tooltip gets an amber line. The secure buttons
+-- are left alone: they still open in combat, and we don't change a protected frame mid-fight.
 local combatHintButtons = {}
 
 local function CombatTipLine(bindings)
@@ -207,6 +213,8 @@ local FLYOUT = {
 		key = "spellbook",
 		label = SPELLBOOK or "Spellbook", -- Professions has its own button
 		binding = "TOGGLESPELLBOOK",
+		-- Blizzard's button opens it, so the window's OnShow runs untainted (#61).
+		secureClick = "SpellbookMicroButton",
 		toggle = ToggleSpells,
 		available = function() return PlayerSpellsUtil or ToggleSpellBook or SpellBookFrame end,
 	},
@@ -214,6 +222,8 @@ local FLYOUT = {
 		key = "professions",
 		label = PROFESSIONS_BUTTON or TRADE_SKILLS or "Professions",
 		binding = "TOGGLEPROFESSIONBOOK",
+		-- The professions book lights the bars' empty slots the same way.
+		secureClick = "ProfessionMicroButton",
 		toggle = ToggleProfessions,
 		available = function()
 			return ToggleProfessionsBook or (PlayerSpellsUtil and PlayerSpellsUtil.ToggleProfessionsBook) or (ToggleSpellBook and BOOKTYPE_PROFESSION)
@@ -401,13 +411,33 @@ end
 
 local ToggleFlyout
 
-local function MakeMenuButton(parent, entry)
+-- The first of an entry's secureClick buttons this client has.
+local function SecureDelegate(entry)
 	local delegate
 	for _, name in ipairs(type(entry.secureClick) == "table" and entry.secureClick or { entry.secureClick }) do
 		delegate = delegate or _G[name]
 	end
+	return delegate
+end
+
+-- The flyout holds secure plates, so it is a protected frame: addon code can't show or hide
+-- it in combat. The menu button toggles it in restricted code instead (the flyout is handed
+-- over as a frame ref in Init).
+local TOGGLE_FLYOUT = [[
+	local flyout = self:GetFrameRef("flyout")
+	if not flyout then return end
+	if flyout:IsShown() then flyout:Hide() else flyout:Show() end
+]]
+
+local function MakeMenuButton(parent, entry)
+	local delegate = SecureDelegate(entry)
 	local button
-	if delegate then
+	if entry.flyout then
+		button = CreateFrame("Button", "SanctuaryUIMenu_" .. entry.key, parent, "SecureHandlerClickTemplate")
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		button:SetAttribute("_onclick", TOGGLE_FLYOUT)
+		button:HookScript("OnClick", function() ToggleFlyout() end)
+	elseif delegate then
 		-- The secure template clicks Blizzard's (hidden) button for us, out of the addon's taint.
 		button = CreateFrame("Button", "SanctuaryUIMenu_" .. entry.key, parent, "SecureActionButtonTemplate")
 		button:RegisterForClicks("AnyUp", "AnyDown")
@@ -417,9 +447,7 @@ local function MakeMenuButton(parent, entry)
 		button = CreateFrame("Button", "SanctuaryUIMenu_" .. entry.key, parent)
 		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		button:SetScript("OnClick", function(_, mouseButton)
-			if entry.flyout then
-				ToggleFlyout()
-			elseif mouseButton == "RightButton" and entry.right then
+			if mouseButton == "RightButton" and entry.right then
 				Run(entry, entry.right)
 			else
 				Run(entry, entry.toggle)
@@ -469,10 +497,25 @@ local function FlyoutState(button)
 	end
 end
 
+local CLOSE_FLYOUT = [[
+	if not down then self:GetParent():Hide() end
+]]
+
 local function MakeFlyoutButton(flyout, entry)
-	local button = CreateFrame("Button", "SanctuaryUIMenuFlyout_" .. entry.key, flyout)
+	-- Every plate is protected (the flyout is): one with a Blizzard button behind it clicks
+	-- that button securely, the rest run their toggle from addon code as before.
+	local delegate = SecureDelegate(entry)
+	local button
+	if delegate then
+		button = CreateFrame("Button", "SanctuaryUIMenuFlyout_" .. entry.key, flyout, "SecureActionButtonTemplate")
+		button:RegisterForClicks("LeftButtonUp", "LeftButtonDown")
+		button:SetAttribute("type", "click")
+		button:SetAttribute("clickbutton", delegate)
+	else
+		button = CreateFrame("Button", "SanctuaryUIMenuFlyout_" .. entry.key, flyout, "SecureFrameTemplate")
+		button:RegisterForClicks("LeftButtonUp")
+	end
 	button.entry = entry
-	button:RegisterForClicks("LeftButtonUp")
 	button.Art = button:CreateTexture(nil, "ARTWORK")
 	button.Art:SetAllPoints()
 	if not ns.Art.Apply(button.Art, "menuFlyout") then
@@ -493,19 +536,23 @@ local function MakeFlyoutButton(flyout, entry)
 	end)
 	button:SetScript("OnMouseDown", function(self) self.sanctuaryDown = true; FlyoutState(self) end)
 	button:SetScript("OnMouseUp", function(self) self.sanctuaryDown = false; FlyoutState(self) end)
-	button:SetScript("OnClick", function()
-		flyout:Hide()
-		Run(entry, entry.toggle)
-	end)
+	if not delegate then
+		button:SetScript("OnClick", function() Run(entry, entry.toggle) end)
+	end
+	-- Closing the protected flyout has to happen in restricted code (it also works in combat).
+	-- A secure plate acts on the down or the up click, by the key-down setting; the flyout
+	-- closes on the up one either way.
+	flyout:WrapScript(button, "OnClick", CLOSE_FLYOUT)
 	FlyoutState(button)
-	if entry.key == "spellbook" then
+	if entry.key == "spellbook" and not delegate then
 		MarkCombatHint(button, SPELL_BINDINGS)
 	end
 	return button
 end
 
 local function MakeFlyout(parent)
-	local flyout = CreateFrame("Frame", "SanctuaryUIMenuFlyout", parent)
+	-- A secure header: it holds secure plates, and its plates close it from restricted code.
+	local flyout = CreateFrame("Frame", "SanctuaryUIMenuFlyout", parent, "SecureHandlerBaseTemplate")
 	flyout:SetFrameStrata("DIALOG")
 	flyout:SetClampedToScreen(true)
 	flyout:EnableMouse(true) -- the panel itself takes clicks, so none fall through between plates
@@ -518,8 +565,10 @@ local function MakeFlyout(parent)
 	back:SetPoint("TOPLEFT", 1, -1)
 	back:SetPoint("BOTTOMRIGHT", -1, 1)
 	back:SetColorTexture(0.02, 0.015, 0.01, 0.94)
-	-- Escape closes it, like a panel.
-	tinsert(UISpecialFrames, flyout:GetName())
+	-- Escape closes it, like a panel, out of combat (see EscapeCloses).
+	if not InCombatLockdown() then
+		tinsert(UISpecialFrames, flyout:GetName())
+	end
 	ns.Menu.flyoutItems = {}
 	for _, entry in ipairs(FLYOUT) do
 		if entry.available() then
@@ -540,20 +589,37 @@ local function MakeFlyout(parent)
 	flyout:SetScript("OnEvent", function(self)
 		local button = ns.Menu.flyoutButton
 		if self:IsMouseOver() or (button and button:IsMouseOver()) then return end
+		-- Protected: in combat it stays open until a plate or the menu button closes it.
+		if InCombatLockdown() then return end
 		self:Hide()
 	end)
 	return flyout
 end
 
+-- Escape hides UISpecialFrames entries in a loop that reads our (tainted) entry, so in combat
+-- hiding the protected flyout that way would be blocked. It leaves the list for each fight;
+-- in a fight the menu button or a plate closes it.
+local function EscapeCloses(on)
+	local name = "SanctuaryUIMenuFlyout"
+	for i = #UISpecialFrames, 1, -1 do
+		if UISpecialFrames[i] == name then
+			if on then return end
+			tremove(UISpecialFrames, i)
+		end
+	end
+	if on then tinsert(UISpecialFrames, name) end
+end
+
+-- After the menu button's restricted click has shown or hidden the flyout.
 ToggleFlyout = function()
 	local flyout = ns.Menu.flyout
 	if not flyout then return end
-	-- No panel available on this client: the button is just the spellbook.
+	-- No panel available on this client: the button is just the spellbook (no frame ref was
+	-- handed over, so the restricted click did nothing).
 	if #ns.Menu.flyoutItems == 0 then
 		ToggleSpells()
 		return
 	end
-	flyout:SetShown(not flyout:IsShown())
 	GameTooltip_Hide()
 end
 
@@ -722,6 +788,8 @@ function ns.Menu.Init()
 	-- No flyout panels on this client: the button itself calls ToggleSpells.
 	if ns.Menu.flyoutButton and #(ns.Menu.flyoutItems or {}) == 0 then
 		MarkCombatHint(ns.Menu.flyoutButton, SPELL_BINDINGS)
+	elseif ns.Menu.flyoutButton then
+		ns.Menu.flyoutButton:SetFrameRef("flyout", ns.Menu.flyout)
 	end
 	ns.HearthButton = MakeHearth(parent)
 	ns.Menu.KeyBindable(ns.HearthButton, "SANCTUARYUIHEARTH", "Hearthstone")
@@ -739,6 +807,7 @@ function ns.Menu.Init()
 		end
 		if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then
 			RefreshCombatHints()
+			EscapeCloses(event ~= "PLAYER_REGEN_DISABLED" and not InCombatLockdown())
 		end
 		ns.Menu.UpdateHearth()
 	end)
