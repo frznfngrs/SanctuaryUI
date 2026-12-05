@@ -156,7 +156,7 @@ C_AddOns = { LoadAddOn = function(name)
 """)
 lua.execute('DATA = "/home/codym/sanctuary-gear/dist/addon"')
 lua.execute('assert(loadfile(DATA .. "/SanctuaryUI_GearData/Meta.lua"))()')
-for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearSheet']:
+for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlanModel', 'GearPlan', 'Gear', 'GearTooltip', 'GearSheet']:
     load(f'{SRC}/{f}.lua')
 
 result = lua.execute(r"""
@@ -205,7 +205,7 @@ ok(p1 and p1[1] == "TOPLEFT" and p1[2] == CharacterFrame and p1[3] == "TOPRIGHT"
 ok(panel.window.t.text and panel.window.t.text:find("usable now %(level 60%)"), "window line: " .. tostring(panel.window.t.text))
 local rowsShown = 0
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then rowsShown = rowsShown + 1 end end
-ok(rowsShown == 5, "five 'get these first' rows: " .. rowsShown)
+ok(rowsShown >= 5, "upgrade rows shown: " .. rowsShown)
 local top = r.top[1]
 io.write(("     top: %s %s, %s\n"):format(top.item.name, ns.GearScore.FormatGain(top.overallGain) or "", top.option and top.option.label or "-"))
 -- badges
@@ -247,12 +247,45 @@ ok(starts == 0, "a bag update doesn't rebuild: " .. starts)
 local badge
 for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badge = badge or f end end
 badge.scripts.OnClick(badge)
-ok(Sheet.view == badge.slot and panel.first.text:find("UPGRADE"), "badge click lists the slot: " .. tostring(panel.first.text))
+ok(Sheet.view == badge.slot and panel.tabUp.t.text == ns.GearStats.SLOT[badge.slot].label:upper(), "badge click lists the slot: " .. tostring(panel.tabUp.t.text))
 local listed = 0
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then listed = listed + 1 end end
 ok(listed >= 1 and panel.back.shown, "slot rows: " .. listed .. ", back link shown")
 panel.back.scripts.OnClick(panel.back)
-ok(Sheet.view == nil and panel.first.text == "GET THESE FIRST", "back to all")
+ok(Sheet.view == nil and panel.tabUp.t.text == "UPGRADES", "back to all")
+-- search, chips, sort, one per slot
+local function shownRows() local n = 0 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then n = n + 1 end end return n end
+Gear.Opt().sheet.filters = nil
+panel.onePer.scripts.OnClick(panel.onePer)
+ok(Gear.Opt().sheet.filters.onePerSlot == false and shownRows() >= 5, "one per slot off: " .. shownRows() .. " rows")
+panel.search:SetText("bracers") panel.search.scripts.OnTextChanged(panel.search)
+local allBracers = true
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not f.name.text:lower():find("bracers") and not f.line.text:lower():find("bracers") then allBracers = false end end
+ok(allBracers, "search 'bracers': " .. shownRows() .. " rows, all matching")
+panel.search:SetText("") panel.search.scripts.OnTextChanged(panel.search)
+local questChip
+for _, c in ipairs(panel.chips) do if c.key == "quest" then questChip = c end end
+IsShiftKeyDown = function() return true end
+questChip.scripts.OnClick(questChip)
+IsShiftKeyDown = function() return SHIFT end
+local onlyQuests = true
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not f.line.text:find("^Reward from") then onlyQuests = false end end
+ok(onlyQuests and shownRows() > 0, "shift-click Quests: only quest rewards (" .. shownRows() .. ")")
+for _, c in ipairs(panel.chips) do Gear.Opt().sheet.filters[c.key] = true end
+Gear.Opt().sheet.filters.bop = false
+Sheet.Refresh()
+local boeOnly = true
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then local inf = ns.GearSources.Info(f.entry.id) local b = f.entry.item.bind or (inf and inf.bind) if not (b == 2 or b == 3) then boeOnly = false end end end
+ok(boeOnly, "BoP off: only bind-on-equip left (" .. shownRows() .. ")")
+Gear.Opt().sheet.filters.bop = true
+panel.sort.scripts.OnClick(panel.sort)
+ok(panel.sort.t.text == "Sort: Biggest", "sort switch: " .. panel.sort.t.text)
+local before = Sheet.offset or 0
+panel.scripts.OnMouseWheel(panel, -1)
+ok((Sheet.offset or 0) > before, "mouse wheel scrolls: offset " .. tostring(Sheet.offset))
+panel.tabShop.scripts.OnClick(panel.tabShop)
+ok(Sheet.tab == "shop" and panel.tabShop.t.text:find("SHOPPING LIST"), "shopping tab")
+panel.tabUp.scripts.OnClick(panel.tabUp)
 Plan.Start = realStart
 -- worn item tooltip names the best upgrade
 local l = AddTip(LINK(14849))
@@ -288,9 +321,12 @@ Gear.Opt().levelWindow = "now"
 -- shopping list rows
 Plan.Add(Plan.results.top[1])
 Sheet.Refresh()
+Sheet.tab = "shop"
+Sheet.Refresh()
 local shop = 0
 for _, f in ipairs(ALL) do if rawget(f, "shop") and f.shown then shop = shop + 1 end end
 ok(shop == 1, "shopping list row on the panel")
+Sheet.tab = nil
 -- close the panel with x, sheet closing hides all
 Gear.Slash("")
 ok(not panel.shown, "/sug hides the panel")

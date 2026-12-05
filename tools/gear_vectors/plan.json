@@ -1,0 +1,10157 @@
+{
+ "version": 1,
+ "note": "Planner vectors (spec 8.8/8.9). Run each op against the case data/char/style (an op may override char, style or data); compare the projection in plan_project.ts: numbers within 1e-6, strings bytewise.",
+ "cases": [
+  {
+   "name": "formatting is locale-free and rounds half up",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "fmt",
+     "fn": "gold",
+     "x": 425000,
+     "expect": {
+      "text": "42g 50s"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gold",
+     "x": 10000,
+     "expect": {
+      "text": "1g"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gold",
+     "x": 1234,
+     "expect": {
+      "text": "12s 34c"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gold",
+     "x": 99.6,
+     "expect": {
+      "text": "1s"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gold",
+     "x": 0,
+     "expect": {
+      "text": "0c"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gain",
+     "x": 0.0123,
+     "expect": {
+      "text": "+1.2%"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gain",
+     "x": 0.00049,
+     "expect": {
+      "text": "under +0.1%"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "gain",
+     "x": 0.105,
+     "expect": {
+      "text": "+10.5%"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "hours",
+     "x": 0.3,
+     "expect": {
+      "text": "about 20 min"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "hours",
+     "x": 0.01,
+     "expect": {
+      "text": "about 5 min"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "hours",
+     "x": 2.25,
+     "expect": {
+      "text": "about 2.3 h"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "hours",
+     "x": 14.6,
+     "expect": {
+      "text": "about 15 h"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "range",
+     "x": 0.2,
+     "y": 0.5,
+     "expect": {
+      "text": "10–30 min"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "range",
+     "x": 0.7,
+     "y": 2.94,
+     "expect": {
+      "text": "0.7–2.9 h"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "range",
+     "x": 1.01,
+     "y": 1.04,
+     "expect": {
+      "text": "1.0 h"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "oneIn",
+     "x": 0.125,
+     "expect": {
+      "text": "1 in 8"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "oneIn",
+     "x": 0.7,
+     "expect": {
+      "text": "1 in 1"
+     }
+    },
+    {
+     "op": "fmt",
+     "fn": "fmt1",
+     "x": 0.05,
+     "expect": {
+      "text": "0.1"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Beta smoothing, chance band, reputation points",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "smoothedChance",
+     "p0": 0.1,
+     "kills": 30,
+     "drops": 6,
+     "expect": {
+      "p": 0.16
+     }
+    },
+    {
+     "op": "smoothedChance",
+     "p0": 0.125,
+     "kills": 0,
+     "drops": 0,
+     "expect": {
+      "p": 0.125
+     }
+    },
+    {
+     "op": "smoothedChance",
+     "p0": 0.2,
+     "kills": 200,
+     "drops": 10,
+     "expect": {
+      "p": 0.06363636363636363
+     }
+    },
+    {
+     "op": "chanceBand",
+     "p": 0.125,
+     "kills": 0,
+     "expect": {
+      "lo": 0.052831216351296784,
+      "hi": 0.19716878364870322
+     }
+    },
+    {
+     "op": "chanceBand",
+     "p": 0.02,
+     "kills": 0,
+     "expect": {
+      "lo": 0.005,
+      "hi": 0.05055050463303894
+     }
+    },
+    {
+     "op": "chanceBand",
+     "p": 0.9,
+     "kills": 5,
+     "expect": {
+      "lo": 0.8411651594585449,
+      "hi": 0.9588348405414552
+     }
+    },
+    {
+     "op": "repNeeded",
+     "from": 3,
+     "to": 5,
+     "expect": {
+      "points": 9000
+     }
+    },
+    {
+     "op": "repNeeded",
+     "from": 5,
+     "to": 5,
+     "expect": {
+      "points": 0
+     }
+    },
+    {
+     "op": "repNeeded",
+     "from": 0,
+     "to": 7,
+     "expect": {
+      "points": 84000
+     }
+    }
+   ]
+  },
+  {
+   "name": "dungeon drop: runs = 1/(p·share) × 40 min, range while under 20 kills",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "itemOptions",
+     "itemId": 100,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9019",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 8.88888888888889,
+        "timeHours": 8.88888888888889,
+        "hoursLo": 5.635329744138323,
+        "hoursHi": 21.031336922528343,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.125,
+        "chance": 0.075,
+        "confidence": "classic",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Emperor Dagran Thaurissan, Blackrock Depths — about 1 in 8",
+        "effort": "~5.6–21 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 100,
+     "style": {
+      "group": "solo",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9019",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 5.333333333333333,
+        "timeHours": 5.333333333333333,
+        "hoursLo": 3.3811978464829946,
+        "hoursHi": 12.618802153517004,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.125,
+        "chance": 0.125,
+        "confidence": "classic",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Emperor Dagran Thaurissan, Blackrock Depths — about 1 in 8",
+        "effort": "~3.4–13 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 100,
+     "style": {
+      "group": "pug",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9019",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 17.77777777777778,
+        "timeHours": 17.77777777777778,
+        "hoursLo": 11.270659488276646,
+        "hoursHi": 42.062673845056686,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.125,
+        "chance": 0.0375,
+        "confidence": "classic",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Emperor Dagran Thaurissan, Blackrock Depths — about 1 in 8",
+        "effort": "~11–42 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 100,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10",
+      "lootMode": "personal"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9019",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 5.333333333333333,
+        "timeHours": 5.333333333333333,
+        "hoursLo": 3.3811978464829946,
+        "hoursHi": 12.618802153517004,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.125,
+        "chance": 0.125,
+        "confidence": "classic",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Emperor Dagran Thaurissan, Blackrock Depths — about 1 in 8",
+        "effort": "~3.4–13 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 118,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9019",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 12.121212121212123,
+        "timeHours": 12.121212121212123,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.09166666666666666,
+        "chance": 0.05499999999999999,
+        "confidence": "confirmed",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Emperor Dagran Thaurissan, Blackrock Depths — about 1 in 11",
+        "effort": "~12 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 119,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:9020",
+        "kind": "dungeon",
+        "filter": "dungeon",
+        "plannable": false,
+        "gate": null,
+        "reason": "no drop rate known",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "place:230",
+        "destName": "Blackrock Depths",
+        "label": "Drops from Lord Incendius, Blackrock Depths — chance unknown",
+        "effort": "Can't plan",
+        "opens": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "raid boss without a rate: Guess prior 1/(5·bosses), weekly lockout in weeks",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "itemOptions",
+     "itemId": 101,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:11502",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.083333333333333,
+        "timeHours": 2.083333333333333,
+        "hoursLo": 1.4503490943735684,
+        "hoursHi": 3.6967097291558426,
+        "gold": 0,
+        "weeks": 13,
+        "dropChance": 0.2,
+        "chance": 0.08000000000000002,
+        "confidence": "guess",
+        "dest": "npc:11502",
+        "destName": "Ragnaros",
+        "label": "Drops from Ragnaros (raid boss) — chance unknown (guess: 1 in 5)",
+        "effort": "~13 weeks",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 102,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:11502",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 4.166666666666666,
+        "timeHours": 4.166666666666666,
+        "hoursLo": 2.518150317754333,
+        "hoursHi": 12.065183015578993,
+        "gold": 0,
+        "weeks": 25,
+        "dropChance": 0.1,
+        "chance": 0.04000000000000001,
+        "confidence": "guess",
+        "dest": "npc:11502",
+        "destName": "Ragnaros",
+        "label": "Drops from Ragnaros (raid boss) — chance unknown (guess: 1 in 10)",
+        "effort": "~25 weeks",
+        "opens": null
+       },
+       {
+        "sourceId": "drop:11583",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 4.166666666666666,
+        "timeHours": 4.166666666666666,
+        "hoursLo": 2.518150317754333,
+        "hoursHi": 12.065183015578993,
+        "gold": 0,
+        "weeks": 25,
+        "dropChance": 0.1,
+        "chance": 0.04000000000000001,
+        "confidence": "guess",
+        "dest": "npc:11583",
+        "destName": "Nefarian",
+        "label": "Drops from Nefarian (raid boss) — chance unknown (guess: 1 in 10)",
+        "effort": "~25 weeks",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 115,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:803",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.777777777777778,
+        "timeHours": 2.777777777777778,
+        "hoursLo": 1.8281318632906316,
+        "hoursHi": 5.780563788883283,
+        "gold": 0,
+        "weeks": 9,
+        "dropChance": 0.15,
+        "chance": 0.06,
+        "confidence": "classic",
+        "dest": "place:309",
+        "destName": "Zul'Gurub",
+        "label": "Drops from Bloodlord Mandokir, Zul'Gurub — about 1 in 7",
+        "effort": "~9 weeks",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 101,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": false,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:11502",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": "raids",
+        "reason": null,
+        "hours": 2.083333333333333,
+        "timeHours": 2.083333333333333,
+        "hoursLo": 1.4503490943735684,
+        "hoursHi": 3.6967097291558426,
+        "gold": 0,
+        "weeks": 13,
+        "dropChance": 0.2,
+        "chance": 0.08000000000000002,
+        "confidence": "guess",
+        "dest": "npc:11502",
+        "destName": "Ragnaros",
+        "label": "Drops from Ragnaros (raid boss) — chance unknown (guess: 1 in 5)",
+        "effort": "~13 weeks",
+        "opens": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "vendors, reputation and the auction house",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "itemOptions",
+     "itemId": 103,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:500",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.95,
+        "timeHours": 0.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 425000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:500",
+        "destName": "Vendor Ann",
+        "label": "Sold by Vendor Ann for 42g 50s",
+        "effort": "Buy: 42g 50s",
+        "opens": null
+       },
+       {
+        "sourceId": "ah",
+        "kind": "ah",
+        "filter": "ah",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.75,
+        "timeHours": 0.15,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 300000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "observed",
+        "dest": "ah",
+        "destName": "Auction house",
+        "label": "On the auction house for about 30g",
+        "effort": "AH: 30g",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 104,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:501",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 20.213528,
+        "timeHours": 20.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 56764,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:501",
+        "destName": "Rep Quartermaster",
+        "label": "Sold by Rep Quartermaster for 5g 67s (Needs Honored League of Arathor)",
+        "effort": "Buy: 5g 67s + rep ~20 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 104,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      },
+      "reps": {
+       "509": 6
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:501",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.213528,
+        "timeHours": 0.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 56764,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:501",
+        "destName": "Rep Quartermaster",
+        "label": "Sold by Rep Quartermaster for 5g 67s",
+        "effort": "Buy: 5g 67s",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 104,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      },
+      "reps": {
+       "509": 4
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:501",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 20.213528,
+        "timeHours": 20.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 56764,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:501",
+        "destName": "Rep Quartermaster",
+        "label": "Sold by Rep Quartermaster for 5g 67s (Needs Honored League of Arathor)",
+        "effort": "Buy: 5g 67s + rep ~20 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 104,
+     "data": {
+      "items": {
+       "100": {
+        "name": "Dungeon Helm",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "101": {
+        "name": "Raid Ring",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "102": {
+        "name": "Shared Raid Ring",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "103": {
+        "name": "Vendor Belt",
+        "reqLevel": 40,
+        "bind": 2,
+        "buy": 425000
+       },
+       "104": {
+        "name": "Rep Girdle",
+        "reqLevel": 58,
+        "bind": 1,
+        "buy": 56764,
+        "minRep": [
+         509,
+         5
+        ]
+       },
+       "105": {
+        "name": "Quest Boots",
+        "reqLevel": 50,
+        "bind": 1
+       },
+       "106": {
+        "name": "Crafted Gauntlets",
+        "reqLevel": 50,
+        "bind": 2
+       },
+       "107": {
+        "name": "World Trinket",
+        "reqLevel": 45,
+        "bind": 2
+       },
+       "108": {
+        "name": "Rare Mob Cloak",
+        "reqLevel": 52,
+        "bind": 2
+       },
+       "109": {
+        "name": "Trash Necklace",
+        "reqLevel": 40,
+        "bind": 2
+       },
+       "110": {
+        "name": "Future Helm",
+        "reqLevel": 63,
+        "bind": 1
+       },
+       "111": {
+        "name": "Level Helm",
+        "reqLevel": 59,
+        "bind": 1
+       },
+       "112": {
+        "name": "Paladin Libram",
+        "reqLevel": 40,
+        "bind": 1,
+        "allowClass": 2
+       },
+       "113": {
+        "name": "Horde Vendor Boots",
+        "reqLevel": 40,
+        "bind": 2,
+        "buy": 10000
+       },
+       "114": {
+        "name": "Chest Ring",
+        "reqLevel": 40,
+        "bind": 2
+       },
+       "115": {
+        "name": "ZG Bracers",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "116": {
+        "name": "BRD Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "117": {
+        "name": "Strat Legs",
+        "reqLevel": 56,
+        "bind": 1
+       },
+       "118": {
+        "name": "Observed Helm",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "119": {
+        "name": "Rateless Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "120": {
+        "name": "Warrior Only",
+        "reqLevel": 40,
+        "bind": 1,
+        "allowClass": 1
+       },
+       "121": {
+        "name": "Unknown Boss Cloak",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "122": {
+        "name": "Marshal Boots",
+        "reqLevel": 58,
+        "bind": 1,
+        "buy": 50000,
+        "pvpRank": 3
+       },
+       "123": {
+        "name": "Token Belt",
+        "reqLevel": 55,
+        "bind": 1,
+        "buy": 0
+       },
+       "124": {
+        "name": "Gurubashi Reward",
+        "reqLevel": 56,
+        "bind": 1
+       },
+       "125": {
+        "name": "Giant Elder Ring",
+        "reqLevel": 50,
+        "bind": 2
+       },
+       "126": {
+        "name": "Late World Charm",
+        "reqLevel": 45,
+        "bind": 2
+       },
+       "127": {
+        "name": "BRD Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       }
+      },
+      "sources": {
+       "100": [
+        [
+         "drop",
+         9019,
+         1250,
+         null
+        ]
+       ],
+       "101": [
+        [
+         "drop",
+         11502,
+         0,
+         null
+        ]
+       ],
+       "102": [
+        [
+         "drop",
+         11502,
+         0,
+         null
+        ],
+        [
+         "drop",
+         11583,
+         0,
+         null
+        ]
+       ],
+       "103": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "104": [
+        [
+         "vendor",
+         501,
+         56764
+        ]
+       ],
+       "105": [
+        [
+         "quest",
+         600,
+         1
+        ]
+       ],
+       "106": [
+        [
+         "craft",
+         700
+        ]
+       ],
+       "107": [
+        [
+         "world",
+         45
+        ]
+       ],
+       "108": [
+        [
+         "drop",
+         800,
+         3000,
+         null
+        ]
+       ],
+       "109": [
+        [
+         "drop",
+         801,
+         5,
+         null
+        ]
+       ],
+       "110": [
+        [
+         "drop",
+         9019,
+         1000,
+         null
+        ]
+       ],
+       "111": [
+        [
+         "drop",
+         9019,
+         1000,
+         null
+        ]
+       ],
+       "112": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "113": [
+        [
+         "vendor",
+         502,
+         null
+        ]
+       ],
+       "114": [
+        [
+         "object",
+         4000,
+         100
+        ]
+       ],
+       "115": [
+        [
+         "drop",
+         803,
+         1500,
+         null
+        ]
+       ],
+       "116": [
+        [
+         "drop",
+         9020,
+         2000,
+         null
+        ]
+       ],
+       "117": [
+        [
+         "drop",
+         10440,
+         1000,
+         null
+        ]
+       ],
+       "118": [
+        [
+         "drop",
+         9019,
+         1250,
+         null
+        ]
+       ],
+       "119": [
+        [
+         "drop",
+         9020,
+         0,
+         null
+        ]
+       ],
+       "120": [
+        [
+         "quest",
+         601,
+         0
+        ]
+       ],
+       "121": [
+        [
+         "drop",
+         11583,
+         0,
+         -1
+        ]
+       ],
+       "122": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "123": [
+        [
+         "vendor",
+         500,
+         0
+        ]
+       ],
+       "124": [
+        [
+         "quest",
+         602,
+         0,
+         309
+        ]
+       ],
+       "125": [
+        [
+         "drop",
+         804,
+         2000,
+         null
+        ]
+       ],
+       "126": [
+        [
+         "world",
+         59
+        ]
+       ],
+       "127": [
+        [
+         "drop",
+         9020,
+         2000,
+         null
+        ]
+       ]
+      },
+      "npcs": {
+       "500": {
+        "name": "Vendor Ann",
+        "side": "A"
+       },
+       "501": {
+        "name": "Rep Quartermaster",
+        "side": "AH"
+       },
+       "502": {
+        "name": "Horde Vendor",
+        "side": "H"
+       },
+       "800": {
+        "name": "Rare Wolf",
+        "rank": 4
+       },
+       "801": {
+        "name": "Trash Bandit",
+        "rank": 0
+       },
+       "803": {
+        "name": "Bloodlord Mandokir",
+        "rank": 3,
+        "place": 309
+       },
+       "804": {
+        "name": "Hill Giant Elder",
+        "rank": 1,
+        "minLv": 62,
+        "place": null
+       },
+       "900": {
+        "name": "Quest Giver",
+        "side": "A"
+       },
+       "9019": {
+        "name": "Emperor Dagran Thaurissan",
+        "rank": 1,
+        "place": 230
+       },
+       "9020": {
+        "name": "Lord Incendius",
+        "rank": 1,
+        "place": 230
+       },
+       "10440": {
+        "name": "Baron Rivendare",
+        "rank": 1,
+        "place": 329
+       },
+       "11502": {
+        "name": "Ragnaros",
+        "rank": 3,
+        "place": null
+       },
+       "11583": {
+        "name": "Nefarian",
+        "rank": 3,
+        "place": null
+       }
+      },
+      "places": {
+       "230": {
+        "name": "Blackrock Depths",
+        "raid": false,
+        "size": 5,
+        "opens": null
+       },
+       "309": {
+        "name": "Zul'Gurub",
+        "raid": true,
+        "size": 20,
+        "opens": "2026-12-09"
+       },
+       "329": {
+        "name": "Stratholme",
+        "raid": false,
+        "size": 5
+       },
+       "-1": {
+        "name": "a raid boss",
+        "raid": true,
+        "size": 40,
+        "opens": "unannounced"
+       }
+      },
+      "quests": {
+       "600": {
+        "title": "The Boot Hunt",
+        "minLevel": 48,
+        "steps": 3,
+        "giver": "c900"
+       },
+       "601": {
+        "title": "A Single Step",
+        "minLevel": 30,
+        "steps": 1,
+        "giver": "o77"
+       },
+       "602": {
+        "title": "Gurubashi Favour",
+        "minLevel": 55,
+        "steps": 2,
+        "giver": "c900"
+       }
+      },
+      "recipes": {
+       "700": {
+        "out": 106,
+        "skill": 164,
+        "rank": 250,
+        "reagents": [
+         [
+          12359,
+          12
+         ],
+         [
+          7077,
+          2
+         ]
+        ],
+        "taughtBy": [
+         9000
+        ]
+       }
+      },
+      "ah": {
+       "103": {
+        "median": 300000,
+        "min": 250000,
+        "houses": 3
+       },
+       "104": {
+        "median": 99999
+       }
+      },
+      "reagentPrice": {
+       "12359": 10000
+      },
+      "evidence": {
+       "9019:118": {
+        "kills": 40,
+        "drops": 3,
+        "observers": 4
+       }
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:501",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 20.213528,
+        "timeHours": 20.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 56764,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:501",
+        "destName": "Rep Quartermaster",
+        "label": "Sold by Rep Quartermaster for 5g 67s (Needs Honored reputation)",
+        "effort": "Buy: 5g 67s + rep ~20 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 122,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:500",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": false,
+        "gate": null,
+        "reason": "needs a PvP rank",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:500",
+        "destName": "Vendor Ann",
+        "label": "Sold by Vendor Ann — needs a PvP rank",
+        "effort": "Needs a PvP rank",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 123,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:500",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": false,
+        "gate": null,
+        "reason": "sold for tokens or marks",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:500",
+        "destName": "Vendor Ann",
+        "label": "Sold by Vendor Ann for tokens or marks",
+        "effort": "Vendor: tokens or marks",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 103,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 100000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:500",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 4.35,
+        "timeHours": 0.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 425000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:500",
+        "destName": "Vendor Ann",
+        "label": "Sold by Vendor Ann for 42g 50s",
+        "effort": "Buy: 42g 50s",
+        "opens": null
+       },
+       {
+        "sourceId": "ah",
+        "kind": "ah",
+        "filter": "ah",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 3.15,
+        "timeHours": 0.15,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 300000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "observed",
+        "dest": "ah",
+        "destName": "Auction house",
+        "label": "On the auction house for about 30g",
+        "effort": "AH: 30g",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 113,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:502",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": "faction",
+        "reason": null,
+        "hours": 0.12000000000000001,
+        "timeHours": 0.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 10000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:502",
+        "destName": "Horde Vendor",
+        "label": "Sold by Horde Vendor for 1g",
+        "effort": "Buy: 1g",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 113,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "H",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "vendor:502",
+        "kind": "vendor",
+        "filter": "vendor",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.12000000000000001,
+        "timeHours": 0.1,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 10000,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "vendor:502",
+        "destName": "Horde Vendor",
+        "label": "Sold by Horde Vendor for 1g",
+        "effort": "Buy: 1g",
+        "opens": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "quests, crafts, world drops, other sources",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "itemOptions",
+     "itemId": 105,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "quest:600",
+        "kind": "quest",
+        "filter": "quest",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.6000000000000001,
+        "timeHours": 0.6000000000000001,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "quests",
+        "destName": "Quests",
+        "label": "Reward from The Boot Hunt (one of the choices)",
+        "effort": "Quest: 3 steps",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 105,
+     "char": {
+      "level": 47,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 105,
+     "char": {
+      "level": 47,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10",
+      "levelMode": "ahead"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "quest:600",
+        "kind": "quest",
+        "filter": "quest",
+        "plannable": true,
+        "gate": "quest-level",
+        "reason": null,
+        "hours": 0.6000000000000001,
+        "timeHours": 0.6000000000000001,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "quests",
+        "destName": "Quests",
+        "label": "Reward from The Boot Hunt (one of the choices)",
+        "effort": "Quest: 3 steps",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 120,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "quest:601",
+        "kind": "quest",
+        "filter": "quest",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.2,
+        "timeHours": 0.2,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "quests",
+        "destName": "Quests",
+        "label": "Reward from A Single Step",
+        "effort": "Quest: 1 step",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 106,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "craft:700",
+        "kind": "craft",
+        "filter": "craft",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2,
+        "timeHours": 2,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "client",
+        "dest": "craft:164",
+        "destName": "Blacksmithing (craft)",
+        "label": "Crafted with Blacksmithing 250 (ask a crafter)",
+        "effort": "Ask a crafter: Blacksmithing 250",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 106,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {
+       "164": 250
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "craft:700",
+        "kind": "craft",
+        "filter": "craft",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.5,
+        "timeHours": 0.5,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "client",
+        "dest": "craft:164",
+        "destName": "Blacksmithing (craft)",
+        "label": "Crafted with Blacksmithing 250",
+        "effort": "Craft: Blacksmithing 250",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 106,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "craft:700",
+        "kind": "craft",
+        "filter": "craft",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2,
+        "timeHours": 2,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "client",
+        "dest": "craft:164",
+        "destName": "Blacksmithing (craft)",
+        "label": "Crafted with Blacksmithing 250 (ask a crafter)",
+        "effort": "Ask a crafter: Blacksmithing 250",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 106,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 1000000,
+      "professions": {},
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "craft:700",
+        "kind": "craft",
+        "filter": "craft",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2,
+        "timeHours": 2,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "client",
+        "dest": "craft:164",
+        "destName": "Blacksmithing (craft)",
+        "label": "Crafted with Blacksmithing 250 (ask a crafter)",
+        "effort": "Ask a crafter: Blacksmithing 250",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 107,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "world",
+        "kind": "world",
+        "filter": "world",
+        "plannable": false,
+        "gate": null,
+        "reason": "world drop chance unknown",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "world",
+        "destName": "World drops",
+        "label": "World drop from level 45+ creatures",
+        "effort": "Can't plan",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 107,
+     "data": {
+      "items": {
+       "100": {
+        "name": "Dungeon Helm",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "101": {
+        "name": "Raid Ring",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "102": {
+        "name": "Shared Raid Ring",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "103": {
+        "name": "Vendor Belt",
+        "reqLevel": 40,
+        "bind": 2,
+        "buy": 425000
+       },
+       "104": {
+        "name": "Rep Girdle",
+        "reqLevel": 58,
+        "bind": 1,
+        "buy": 56764,
+        "minRep": [
+         509,
+         5
+        ]
+       },
+       "105": {
+        "name": "Quest Boots",
+        "reqLevel": 50,
+        "bind": 1
+       },
+       "106": {
+        "name": "Crafted Gauntlets",
+        "reqLevel": 50,
+        "bind": 2
+       },
+       "107": {
+        "name": "World Trinket",
+        "reqLevel": 45,
+        "bind": 2
+       },
+       "108": {
+        "name": "Rare Mob Cloak",
+        "reqLevel": 52,
+        "bind": 2
+       },
+       "109": {
+        "name": "Trash Necklace",
+        "reqLevel": 40,
+        "bind": 2
+       },
+       "110": {
+        "name": "Future Helm",
+        "reqLevel": 63,
+        "bind": 1
+       },
+       "111": {
+        "name": "Level Helm",
+        "reqLevel": 59,
+        "bind": 1
+       },
+       "112": {
+        "name": "Paladin Libram",
+        "reqLevel": 40,
+        "bind": 1,
+        "allowClass": 2
+       },
+       "113": {
+        "name": "Horde Vendor Boots",
+        "reqLevel": 40,
+        "bind": 2,
+        "buy": 10000
+       },
+       "114": {
+        "name": "Chest Ring",
+        "reqLevel": 40,
+        "bind": 2
+       },
+       "115": {
+        "name": "ZG Bracers",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "116": {
+        "name": "BRD Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "117": {
+        "name": "Strat Legs",
+        "reqLevel": 56,
+        "bind": 1
+       },
+       "118": {
+        "name": "Observed Helm",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "119": {
+        "name": "Rateless Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       },
+       "120": {
+        "name": "Warrior Only",
+        "reqLevel": 40,
+        "bind": 1,
+        "allowClass": 1
+       },
+       "121": {
+        "name": "Unknown Boss Cloak",
+        "reqLevel": 58,
+        "bind": 1
+       },
+       "122": {
+        "name": "Marshal Boots",
+        "reqLevel": 58,
+        "bind": 1,
+        "buy": 50000,
+        "pvpRank": 3
+       },
+       "123": {
+        "name": "Token Belt",
+        "reqLevel": 55,
+        "bind": 1,
+        "buy": 0
+       },
+       "124": {
+        "name": "Gurubashi Reward",
+        "reqLevel": 56,
+        "bind": 1
+       },
+       "125": {
+        "name": "Giant Elder Ring",
+        "reqLevel": 50,
+        "bind": 2
+       },
+       "126": {
+        "name": "Late World Charm",
+        "reqLevel": 45,
+        "bind": 2
+       },
+       "127": {
+        "name": "BRD Gloves",
+        "reqLevel": 55,
+        "bind": 1
+       }
+      },
+      "sources": {
+       "100": [
+        [
+         "drop",
+         9019,
+         1250,
+         null
+        ]
+       ],
+       "101": [
+        [
+         "drop",
+         11502,
+         0,
+         null
+        ]
+       ],
+       "102": [
+        [
+         "drop",
+         11502,
+         0,
+         null
+        ],
+        [
+         "drop",
+         11583,
+         0,
+         null
+        ]
+       ],
+       "103": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "104": [
+        [
+         "vendor",
+         501,
+         56764
+        ]
+       ],
+       "105": [
+        [
+         "quest",
+         600,
+         1
+        ]
+       ],
+       "106": [
+        [
+         "craft",
+         700
+        ]
+       ],
+       "107": [
+        [
+         "world",
+         45
+        ]
+       ],
+       "108": [
+        [
+         "drop",
+         800,
+         3000,
+         null
+        ]
+       ],
+       "109": [
+        [
+         "drop",
+         801,
+         5,
+         null
+        ]
+       ],
+       "110": [
+        [
+         "drop",
+         9019,
+         1000,
+         null
+        ]
+       ],
+       "111": [
+        [
+         "drop",
+         9019,
+         1000,
+         null
+        ]
+       ],
+       "112": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "113": [
+        [
+         "vendor",
+         502,
+         null
+        ]
+       ],
+       "114": [
+        [
+         "object",
+         4000,
+         100
+        ]
+       ],
+       "115": [
+        [
+         "drop",
+         803,
+         1500,
+         null
+        ]
+       ],
+       "116": [
+        [
+         "drop",
+         9020,
+         2000,
+         null
+        ]
+       ],
+       "117": [
+        [
+         "drop",
+         10440,
+         1000,
+         null
+        ]
+       ],
+       "118": [
+        [
+         "drop",
+         9019,
+         1250,
+         null
+        ]
+       ],
+       "119": [
+        [
+         "drop",
+         9020,
+         0,
+         null
+        ]
+       ],
+       "120": [
+        [
+         "quest",
+         601,
+         0
+        ]
+       ],
+       "121": [
+        [
+         "drop",
+         11583,
+         0,
+         -1
+        ]
+       ],
+       "122": [
+        [
+         "vendor",
+         500,
+         null
+        ]
+       ],
+       "123": [
+        [
+         "vendor",
+         500,
+         0
+        ]
+       ],
+       "124": [
+        [
+         "quest",
+         602,
+         0,
+         309
+        ]
+       ],
+       "125": [
+        [
+         "drop",
+         804,
+         2000,
+         null
+        ]
+       ],
+       "126": [
+        [
+         "world",
+         59
+        ]
+       ],
+       "127": [
+        [
+         "drop",
+         9020,
+         2000,
+         null
+        ]
+       ]
+      },
+      "npcs": {
+       "500": {
+        "name": "Vendor Ann",
+        "side": "A"
+       },
+       "501": {
+        "name": "Rep Quartermaster",
+        "side": "AH"
+       },
+       "502": {
+        "name": "Horde Vendor",
+        "side": "H"
+       },
+       "800": {
+        "name": "Rare Wolf",
+        "rank": 4
+       },
+       "801": {
+        "name": "Trash Bandit",
+        "rank": 0
+       },
+       "803": {
+        "name": "Bloodlord Mandokir",
+        "rank": 3,
+        "place": 309
+       },
+       "804": {
+        "name": "Hill Giant Elder",
+        "rank": 1,
+        "minLv": 62,
+        "place": null
+       },
+       "900": {
+        "name": "Quest Giver",
+        "side": "A"
+       },
+       "9019": {
+        "name": "Emperor Dagran Thaurissan",
+        "rank": 1,
+        "place": 230
+       },
+       "9020": {
+        "name": "Lord Incendius",
+        "rank": 1,
+        "place": 230
+       },
+       "10440": {
+        "name": "Baron Rivendare",
+        "rank": 1,
+        "place": 329
+       },
+       "11502": {
+        "name": "Ragnaros",
+        "rank": 3,
+        "place": null
+       },
+       "11583": {
+        "name": "Nefarian",
+        "rank": 3,
+        "place": null
+       }
+      },
+      "places": {
+       "230": {
+        "name": "Blackrock Depths",
+        "raid": false,
+        "size": 5,
+        "opens": null
+       },
+       "309": {
+        "name": "Zul'Gurub",
+        "raid": true,
+        "size": 20,
+        "opens": "2026-12-09"
+       },
+       "329": {
+        "name": "Stratholme",
+        "raid": false,
+        "size": 5
+       },
+       "-1": {
+        "name": "a raid boss",
+        "raid": true,
+        "size": 40,
+        "opens": "unannounced"
+       }
+      },
+      "quests": {
+       "600": {
+        "title": "The Boot Hunt",
+        "minLevel": 48,
+        "steps": 3,
+        "giver": "c900"
+       },
+       "601": {
+        "title": "A Single Step",
+        "minLevel": 30,
+        "steps": 1,
+        "giver": "o77"
+       },
+       "602": {
+        "title": "Gurubashi Favour",
+        "minLevel": 55,
+        "steps": 2,
+        "giver": "c900"
+       }
+      },
+      "recipes": {
+       "700": {
+        "out": 106,
+        "skill": 164,
+        "rank": 250,
+        "reagents": [
+         [
+          12359,
+          12
+         ],
+         [
+          7077,
+          2
+         ]
+        ],
+        "taughtBy": [
+         9000
+        ]
+       }
+      },
+      "ah": {
+       "103": {
+        "median": 300000,
+        "min": 250000,
+        "houses": 3
+       },
+       "104": {
+        "median": 99999
+       }
+      },
+      "reagentPrice": {
+       "12359": 10000
+      },
+      "factions": {
+       "509": "League of Arathor"
+      },
+      "evidence": {
+       "9019:118": {
+        "kills": 40,
+        "drops": 3,
+        "observers": 4
+       },
+       "world:107": {
+        "kills": 500,
+        "drops": 1,
+        "observers": 2
+       }
+      }
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "world",
+        "kind": "world",
+        "filter": "world",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 8.333333333333334,
+        "timeHours": 8.333333333333334,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.002,
+        "chance": 0.002,
+        "confidence": "observed",
+        "dest": "world",
+        "destName": "World drops",
+        "label": "World drop from level 45+ creatures",
+        "effort": "~8.3 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 108,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:800",
+        "kind": "mob",
+        "filter": "world",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.5,
+        "timeHours": 2.5,
+        "hoursLo": 1.875,
+        "hoursHi": 3.75,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.3,
+        "chance": 0.3,
+        "confidence": "classic",
+        "dest": "npc:800",
+        "destName": "Rare Wolf",
+        "label": "Drops from Rare Wolf — about 1 in 3",
+        "effort": "~1.9–3.8 h",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 109,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:801",
+        "kind": "mob",
+        "filter": "world",
+        "plannable": false,
+        "gate": null,
+        "reason": "drop chance too low to plan",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.0005,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "npc:801",
+        "destName": "Trash Bandit",
+        "label": "Drops from Trash Bandit — about 1 in 2000",
+        "effort": "Can't plan",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 114,
+     "expect": {
+      "options": [
+       {
+        "sourceId": "object:4000",
+        "kind": "other",
+        "filter": "world",
+        "plannable": false,
+        "gate": null,
+        "reason": "source type we cannot plan",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "other",
+        "destName": "Other places",
+        "label": "Found in a chest or other object",
+        "effort": "Can't plan",
+        "opens": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "gates: level window, future content, class",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "itemGate",
+     "itemId": 100,
+     "expect": {
+      "gate": null
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 110,
+     "expect": {
+      "gate": "future"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 110,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10",
+      "showFuture": true
+     },
+     "expect": {
+      "gate": "window"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 111,
+     "expect": {
+      "gate": "window"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 112,
+     "expect": {
+      "gate": "class"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 120,
+     "expect": {
+      "gate": null
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 999,
+     "expect": {
+      "gate": "unknown item"
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 110,
+       "gain": 0.01
+      },
+      {
+       "itemId": 111,
+       "gain": 0.02
+      },
+      {
+       "itemId": 112,
+       "gain": 0.03
+      },
+      {
+       "itemId": 113,
+       "gain": 0.04
+      },
+      {
+       "itemId": 114,
+       "gain": 0.05
+      },
+      {
+       "itemId": 119,
+       "gain": 0.06
+      },
+      {
+       "itemId": 109,
+       "gain": 0.07
+      },
+      {
+       "itemId": 100,
+       "gain": -0.01
+      },
+      {
+       "itemId": 100,
+       "gain": 0
+      }
+     ],
+     "expect": {
+      "entries": [],
+      "cantPlan": [
+       {
+        "itemId": 109,
+        "reason": "drop chance too low to plan"
+       },
+       {
+        "itemId": 119,
+        "reason": "no drop rate known"
+       },
+       {
+        "itemId": 114,
+        "reason": "source type we cannot plan"
+       }
+      ],
+      "gated": [
+       {
+        "itemId": 113,
+        "reason": "faction"
+       },
+       {
+        "itemId": 112,
+        "reason": "class"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ranking: best value, biggest, easiest; tiers; why lines",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 103,
+       "gain": 0.01,
+       "slot": "WAIST"
+      },
+      {
+       "itemId": 105,
+       "gain": 0.009,
+       "slot": "FEET"
+      },
+      {
+       "itemId": 106,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 108,
+       "gain": 0.025,
+       "slot": "BACK"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "mode": "value",
+     "expect": {
+      "entries": [
+       {
+        "itemId": 105,
+        "tier": "now",
+        "value": 1.4999999999999996,
+        "best": "quest:600",
+        "hours": 0.6000000000000001,
+        "atLevel": null,
+        "why": "Best value on the list: +0.9% overall for a 3-step quest chain. Pick it as your quest reward.",
+        "options": [
+         "quest:600"
+        ]
+       },
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 1.3333333333333333,
+        "best": "ah",
+        "hours": 0.75,
+        "atLevel": null,
+        "why": "Doable tonight: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       },
+       {
+        "itemId": 108,
+        "tier": "soon",
+        "value": 1,
+        "best": "drop:800",
+        "hours": 2.5,
+        "atLevel": null,
+        "why": "Biggest upgrade on the list: +2.5% overall, for about 1.9–3.8 h of hunting.",
+        "options": [
+         "drop:800"
+        ]
+       },
+       {
+        "itemId": 106,
+        "tier": "soon",
+        "value": 1,
+        "best": "craft:700",
+        "hours": 2,
+        "atLevel": null,
+        "why": "Worth it this week: +2.0% overall for asking a crafter.",
+        "options": [
+         "craft:700"
+        ]
+       },
+       {
+        "itemId": 115,
+        "tier": "later",
+        "value": 0.5399999999999999,
+        "best": "drop:803",
+        "hours": 2.777777777777778,
+        "atLevel": null,
+        "why": "A long hunt: +1.5% overall for about 9 weeks of raids.",
+        "options": [
+         "drop:803"
+        ]
+       },
+       {
+        "itemId": 100,
+        "tier": "soon",
+        "value": 0.13499999999999998,
+        "best": "drop:9019",
+        "hours": 8.88888888888889,
+        "atLevel": null,
+        "why": "Worth it this week: +1.2% overall for about 5.6–21 h of runs.",
+        "options": [
+         "drop:9019"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 103,
+       "gain": 0.01,
+       "slot": "WAIST"
+      },
+      {
+       "itemId": 105,
+       "gain": 0.009,
+       "slot": "FEET"
+      },
+      {
+       "itemId": 106,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 108,
+       "gain": 0.025,
+       "slot": "BACK"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "mode": "biggest",
+     "expect": {
+      "entries": [
+       {
+        "itemId": 108,
+        "tier": "soon",
+        "value": 1,
+        "best": "drop:800",
+        "hours": 2.5,
+        "atLevel": null,
+        "why": "Biggest upgrade on the list: +2.5% overall, for about 1.9–3.8 h of hunting.",
+        "options": [
+         "drop:800"
+        ]
+       },
+       {
+        "itemId": 106,
+        "tier": "soon",
+        "value": 1,
+        "best": "craft:700",
+        "hours": 2,
+        "atLevel": null,
+        "why": "Worth it this week: +2.0% overall for asking a crafter.",
+        "options": [
+         "craft:700"
+        ]
+       },
+       {
+        "itemId": 115,
+        "tier": "later",
+        "value": 0.5399999999999999,
+        "best": "drop:803",
+        "hours": 2.777777777777778,
+        "atLevel": null,
+        "why": "A long hunt: +1.5% overall for about 9 weeks of raids.",
+        "options": [
+         "drop:803"
+        ]
+       },
+       {
+        "itemId": 100,
+        "tier": "soon",
+        "value": 0.13499999999999998,
+        "best": "drop:9019",
+        "hours": 8.88888888888889,
+        "atLevel": null,
+        "why": "Worth it this week: +1.2% overall for about 5.6–21 h of runs.",
+        "options": [
+         "drop:9019"
+        ]
+       },
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 1.3333333333333333,
+        "best": "ah",
+        "hours": 0.75,
+        "atLevel": null,
+        "why": "Doable tonight: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       },
+       {
+        "itemId": 105,
+        "tier": "now",
+        "value": 1.4999999999999996,
+        "best": "quest:600",
+        "hours": 0.6000000000000001,
+        "atLevel": null,
+        "why": "Best value on the list: +0.9% overall for a 3-step quest chain. Pick it as your quest reward.",
+        "options": [
+         "quest:600"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 103,
+       "gain": 0.01,
+       "slot": "WAIST"
+      },
+      {
+       "itemId": 105,
+       "gain": 0.009,
+       "slot": "FEET"
+      },
+      {
+       "itemId": 106,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 108,
+       "gain": 0.025,
+       "slot": "BACK"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "mode": "easiest",
+     "expect": {
+      "entries": [
+       {
+        "itemId": 105,
+        "tier": "now",
+        "value": 1.4999999999999996,
+        "best": "quest:600",
+        "hours": 0.6000000000000001,
+        "atLevel": null,
+        "why": "Best value on the list: +0.9% overall for a 3-step quest chain. Pick it as your quest reward.",
+        "options": [
+         "quest:600"
+        ]
+       },
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 1.3333333333333333,
+        "best": "ah",
+        "hours": 0.75,
+        "atLevel": null,
+        "why": "Doable tonight: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       },
+       {
+        "itemId": 106,
+        "tier": "soon",
+        "value": 1,
+        "best": "craft:700",
+        "hours": 2,
+        "atLevel": null,
+        "why": "Worth it this week: +2.0% overall for asking a crafter.",
+        "options": [
+         "craft:700"
+        ]
+       },
+       {
+        "itemId": 108,
+        "tier": "soon",
+        "value": 1,
+        "best": "drop:800",
+        "hours": 2.5,
+        "atLevel": null,
+        "why": "Biggest upgrade on the list: +2.5% overall, for about 1.9–3.8 h of hunting.",
+        "options": [
+         "drop:800"
+        ]
+       },
+       {
+        "itemId": 115,
+        "tier": "later",
+        "value": 0.5399999999999999,
+        "best": "drop:803",
+        "hours": 2.777777777777778,
+        "atLevel": null,
+        "why": "A long hunt: +1.5% overall for about 9 weeks of raids.",
+        "options": [
+         "drop:803"
+        ]
+       },
+       {
+        "itemId": 100,
+        "tier": "soon",
+        "value": 0.13499999999999998,
+        "best": "drop:9019",
+        "hours": 8.88888888888889,
+        "atLevel": null,
+        "why": "Worth it this week: +1.2% overall for about 5.6–21 h of runs.",
+        "options": [
+         "drop:9019"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 103,
+       "gain": 0.01,
+       "slot": "WAIST"
+      },
+      {
+       "itemId": 105,
+       "gain": 0.009,
+       "slot": "FEET"
+      },
+      {
+       "itemId": 106,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 108,
+       "gain": 0.025,
+       "slot": "BACK"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05"
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 105,
+        "tier": "now",
+        "value": 1.4999999999999996,
+        "best": "quest:600",
+        "hours": 0.6000000000000001,
+        "atLevel": null,
+        "why": "Best value on the list: +0.9% overall for a 3-step quest chain. Pick it as your quest reward.",
+        "options": [
+         "quest:600"
+        ]
+       },
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 1.3333333333333333,
+        "best": "ah",
+        "hours": 0.75,
+        "atLevel": null,
+        "why": "Doable tonight: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       },
+       {
+        "itemId": 108,
+        "tier": "soon",
+        "value": 1,
+        "best": "drop:800",
+        "hours": 2.5,
+        "atLevel": null,
+        "why": "Biggest upgrade on the list: +2.5% overall, for about 1.9–3.8 h of hunting.",
+        "options": [
+         "drop:800"
+        ]
+       },
+       {
+        "itemId": 106,
+        "tier": "soon",
+        "value": 1,
+        "best": "craft:700",
+        "hours": 2,
+        "atLevel": null,
+        "why": "Worth it this week: +2.0% overall for asking a crafter.",
+        "options": [
+         "craft:700"
+        ]
+       },
+       {
+        "itemId": 100,
+        "tier": "soon",
+        "value": 0.13499999999999998,
+        "best": "drop:9019",
+        "hours": 8.88888888888889,
+        "atLevel": null,
+        "why": "Worth it this week: +1.2% overall for about 5.6–21 h of runs.",
+        "options": [
+         "drop:9019"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 103,
+       "gain": 0.01
+      }
+     ],
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 0,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "style": {
+      "group": "guild",
+      "goldPerHour": 50000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 103,
+        "tier": "soon",
+        "value": 0.16260162601626016,
+        "best": "ah",
+        "hours": 6.15,
+        "atLevel": null,
+        "why": "Best value on the list: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 103,
+       "gain": 0.01
+      }
+     ],
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 400000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "style": {
+      "group": "guild",
+      "goldPerHour": 50000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 0.16260162601626016,
+        "best": "ah",
+        "hours": 6.15,
+        "atLevel": null,
+        "why": "Best value on the list: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 103,
+       "gain": 0.01
+      }
+     ],
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "style": {
+      "group": "guild",
+      "goldPerHour": 50000,
+      "raids": true,
+      "today": "2026-12-10",
+      "budget": 400000
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 103,
+        "tier": "now",
+        "value": 0.16260162601626016,
+        "best": "ah",
+        "hours": 6.15,
+        "atLevel": null,
+        "why": "Best value on the list: +1.0% overall for 30g on the auction house.",
+        "options": [
+         "ah",
+         "vendor:500"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 106,
+       "gain": 0.0004,
+       "slot": "HANDS",
+       "unrated": true
+      }
+     ],
+     "expect": {
+      "entries": [
+       {
+        "itemId": 106,
+        "tier": "soon",
+        "value": 0.02,
+        "best": "craft:700",
+        "hours": 2,
+        "atLevel": null,
+        "why": "Best value on the list: under +0.1% overall for asking a crafter. It also has an effect we can't score.",
+        "options": [
+         "craft:700"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 104,
+       "gain": 0.03,
+       "slot": "WAIST"
+      },
+      {
+       "itemId": 101,
+       "gain": 0.05,
+       "slot": "FINGER1"
+      },
+      {
+       "itemId": 102,
+       "gain": 0.05,
+       "slot": "FINGER2"
+      }
+     ],
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": false,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 104,
+        "tier": "later",
+        "value": 0.14841545721261523,
+        "best": "vendor:501",
+        "hours": 20.213528,
+        "atLevel": null,
+        "why": "Best value on the list: +3.0% overall for 5g 67s at a vendor, after about 20 h of reputation.",
+        "options": [
+         "vendor:501"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": [
+       {
+        "itemId": 101,
+        "reason": "raids"
+       },
+       {
+        "itemId": 102,
+        "reason": "raids"
+       }
+      ]
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 117,
+       "gain": 0.01,
+       "slot": "LEGS"
+      },
+      {
+       "itemId": 100,
+       "gain": 0.01,
+       "slot": "HEAD"
+      }
+     ],
+     "expect": {
+      "entries": [
+       {
+        "itemId": 100,
+        "tier": "soon",
+        "value": 0.11249999999999999,
+        "best": "drop:9019",
+        "hours": 8.88888888888889,
+        "atLevel": null,
+        "why": "Best value on the list: +1.0% overall for about 5.6–21 h of runs.",
+        "options": [
+         "drop:9019"
+        ]
+       },
+       {
+        "itemId": 117,
+        "tier": "later",
+        "value": 0.08999999999999998,
+        "best": "drop:10440",
+        "hours": 11.111111111111112,
+        "atLevel": null,
+        "why": "A long hunt: +1.0% overall for about 6.7–32 h of runs.",
+        "options": [
+         "drop:10440"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "tonight: best item per slot counts once, per run time",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "tonight",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 116,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 117,
+       "gain": 0.03,
+       "slot": "LEGS"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      },
+      {
+       "itemId": 118,
+       "gain": 0.01,
+       "slot": "HEAD"
+      }
+     ],
+     "expect": {
+      "picks": [
+       {
+        "key": "place:309",
+        "score": 0.54,
+        "hours": 0.16666666666666666,
+        "covers": 1,
+        "top": 5,
+        "items": [
+         115
+        ],
+        "sentence": "Tonight: run Zul'Gurub (covers 1 of your top 5)"
+       },
+       {
+        "key": "place:230",
+        "score": 0.49499999999999994,
+        "hours": 0.6666666666666666,
+        "covers": 3,
+        "top": 5,
+        "items": [
+         100,
+         116,
+         118
+        ],
+        "sentence": "Tonight: run Blackrock Depths (covers 3 of your top 5)"
+       },
+       {
+        "key": "place:329",
+        "score": 0.27,
+        "hours": 0.6666666666666666,
+        "covers": 1,
+        "top": 5,
+        "items": [
+         117
+        ],
+        "sentence": "Tonight: run Stratholme (covers 1 of your top 5)"
+       }
+      ]
+     }
+    },
+    {
+     "op": "tonight",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 116,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 117,
+       "gain": 0.03,
+       "slot": "LEGS"
+      },
+      {
+       "itemId": 115,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "n": 1,
+     "top": 2,
+     "expect": {
+      "picks": [
+       {
+        "key": "place:309",
+        "score": 0.54,
+        "hours": 0.16666666666666666,
+        "covers": 1,
+        "top": 2,
+        "items": [
+         115
+        ],
+        "sentence": "Tonight: run Zul'Gurub (covers 1 of your top 2)"
+       }
+      ]
+     }
+    },
+    {
+     "op": "tonight",
+     "cands": [
+      {
+       "itemId": 103,
+       "gain": 0.01
+      },
+      {
+       "itemId": 105,
+       "gain": 0.02
+      }
+     ],
+     "expect": {
+      "picks": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "open dates, raid-gated quests, unknown raid bosses, level window, get-these-first",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-05"
+   },
+   "ops": [
+    {
+     "op": "itemOptions",
+     "itemId": 115,
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 115,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "showFuture": true
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:803",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.777777777777778,
+        "timeHours": 2.777777777777778,
+        "hoursLo": 1.8281318632906316,
+        "hoursHi": 5.780563788883283,
+        "gold": 0,
+        "weeks": 9,
+        "dropChance": 0.15,
+        "chance": 0.06,
+        "confidence": "classic",
+        "dest": "place:309",
+        "destName": "Zul'Gurub",
+        "label": "Drops from Bloodlord Mandokir, Zul'Gurub — about 1 in 7",
+        "effort": "~9 weeks",
+        "opens": "2026-12-09"
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 115,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-09"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:803",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.777777777777778,
+        "timeHours": 2.777777777777778,
+        "hoursLo": 1.8281318632906316,
+        "hoursHi": 5.780563788883283,
+        "gold": 0,
+        "weeks": 9,
+        "dropChance": 0.15,
+        "chance": 0.06,
+        "confidence": "classic",
+        "dest": "place:309",
+        "destName": "Zul'Gurub",
+        "label": "Drops from Bloodlord Mandokir, Zul'Gurub — about 1 in 7",
+        "effort": "~9 weeks",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 115,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true
+     },
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 121,
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 121,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10",
+      "showFuture": true
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:11583",
+        "kind": "raid",
+        "filter": "raid",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 2.083333333333333,
+        "timeHours": 2.083333333333333,
+        "hoursLo": 1.4503490943735684,
+        "hoursHi": 3.6967097291558426,
+        "gold": 0,
+        "weeks": 13,
+        "dropChance": 0.2,
+        "chance": 0.08000000000000002,
+        "confidence": "guess",
+        "dest": "npc:11583",
+        "destName": "Nefarian",
+        "label": "Drops from Nefarian (raid boss) — chance unknown (guess: 1 in 5)",
+        "effort": "~13 weeks",
+        "opens": "unannounced"
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 121,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2099-01-01"
+     },
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 124,
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 124,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-10"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "quest:602",
+        "kind": "quest",
+        "filter": "quest",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.4,
+        "timeHours": 0.4,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "quests",
+        "destName": "Quests",
+        "label": "Reward from Gurubashi Favour",
+        "effort": "Quest: 2 steps",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 125,
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 125,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "ahead"
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "drop:804",
+        "kind": "mob",
+        "filter": "world",
+        "plannable": true,
+        "gate": null,
+        "reason": null,
+        "hours": 0.16666666666666666,
+        "timeHours": 0.16666666666666666,
+        "hoursLo": 0.11602792754988547,
+        "hoursHi": 0.2957367783324675,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": 0.2,
+        "chance": 0.2,
+        "confidence": "classic",
+        "dest": "npc:804",
+        "destName": "Hill Giant Elder",
+        "label": "Drops from Hill Giant Elder — about 1 in 5",
+        "effort": "~5–20 min",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 126,
+     "expect": {
+      "options": []
+     }
+    },
+    {
+     "op": "itemOptions",
+     "itemId": 126,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "ahead",
+      "levelAhead": 1
+     },
+     "expect": {
+      "options": [
+       {
+        "sourceId": "world",
+        "kind": "world",
+        "filter": "world",
+        "plannable": false,
+        "gate": null,
+        "reason": "world drop chance unknown",
+        "hours": null,
+        "timeHours": null,
+        "hoursLo": null,
+        "hoursHi": null,
+        "gold": 0,
+        "weeks": null,
+        "dropChance": null,
+        "chance": null,
+        "confidence": "classic",
+        "dest": "world",
+        "destName": "World drops",
+        "label": "World drop from level 59+ creatures",
+        "effort": "Can't plan",
+        "opens": null
+       }
+      ]
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 115,
+       "gain": 0.02,
+       "slot": "WRIST"
+      },
+      {
+       "itemId": 121,
+       "gain": 0.03,
+       "slot": "BACK"
+      },
+      {
+       "itemId": 124,
+       "gain": 0.01,
+       "slot": "LEGS"
+      },
+      {
+       "itemId": 125,
+       "gain": 0.02,
+       "slot": "FINGER1"
+      }
+     ],
+     "expect": {
+      "entries": [],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 122,
+       "gain": 0.02,
+       "slot": "FEET"
+      },
+      {
+       "itemId": 123,
+       "gain": 0.01,
+       "slot": "WAIST"
+      }
+     ],
+     "expect": {
+      "entries": [],
+      "cantPlan": [
+       {
+        "itemId": 122,
+        "reason": "needs a PvP rank"
+       },
+       {
+        "itemId": 123,
+        "reason": "sold for tokens or marks"
+       }
+      ],
+      "gated": []
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 111,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "ahead"
+     },
+     "expect": {
+      "gate": null
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 100,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "range",
+      "levelMin": 50,
+      "levelMax": 55
+     },
+     "expect": {
+      "gate": null
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 103,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "range",
+      "levelMin": 50,
+      "levelMax": 55
+     },
+     "expect": {
+      "gate": "window"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 111,
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "range",
+      "levelMin": 50,
+      "levelMax": 55
+     },
+     "expect": {
+      "gate": "window"
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 111,
+       "gain": 0.02,
+       "slot": "HEAD"
+      }
+     ],
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "ahead"
+     },
+     "expect": {
+      "entries": [
+       {
+        "itemId": 111,
+        "tier": "later",
+        "value": 0.17999999999999997,
+        "best": "drop:9019",
+        "hours": 11.111111111111112,
+        "atLevel": 59,
+        "why": "Best value on the list: +2.0% overall for about 6.7–32 h of runs, from level 59.",
+        "options": [
+         "drop:9019"
+        ]
+       }
+      ],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "plan",
+     "cands": [
+      {
+       "itemId": 111,
+       "gain": 0.02,
+       "slot": "HEAD"
+      }
+     ],
+     "expect": {
+      "entries": [],
+      "cantPlan": [],
+      "gated": []
+     }
+    },
+    {
+     "op": "windowLabel",
+     "expect": {
+      "text": "usable now (level 58)"
+     }
+    },
+    {
+     "op": "windowLabel",
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "ahead"
+     },
+     "expect": {
+      "text": "for levels up to 63"
+     }
+    },
+    {
+     "op": "windowLabel",
+     "style": {
+      "group": "guild",
+      "goldPerHour": 500000,
+      "raids": true,
+      "today": "2026-12-05",
+      "levelMode": "range",
+      "levelMin": 50,
+      "levelMax": 55
+     },
+     "expect": {
+      "text": "for levels 50-55"
+     }
+    },
+    {
+     "op": "getFirst",
+     "cands": [
+      {
+       "itemId": 100,
+       "gain": 0.012,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 118,
+       "gain": 0.02,
+       "slot": "HEAD"
+      },
+      {
+       "itemId": 116,
+       "gain": 0.02,
+       "slot": "HANDS"
+      },
+      {
+       "itemId": 127,
+       "gain": 0.015,
+       "slot": "WRIST"
+      }
+     ],
+     "expect": {
+      "all": [
+       116,
+       127,
+       118,
+       100
+      ],
+      "first": [
+       116,
+       118
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "shopping list: grouped by destination, auto-ticked, reagents net of owned",
+   "data": {
+    "items": {
+     "100": {
+      "name": "Dungeon Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "101": {
+      "name": "Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "102": {
+      "name": "Shared Raid Ring",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "103": {
+      "name": "Vendor Belt",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 425000
+     },
+     "104": {
+      "name": "Rep Girdle",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 56764,
+      "minRep": [
+       509,
+       5
+      ]
+     },
+     "105": {
+      "name": "Quest Boots",
+      "reqLevel": 50,
+      "bind": 1
+     },
+     "106": {
+      "name": "Crafted Gauntlets",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "107": {
+      "name": "World Trinket",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "108": {
+      "name": "Rare Mob Cloak",
+      "reqLevel": 52,
+      "bind": 2
+     },
+     "109": {
+      "name": "Trash Necklace",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "110": {
+      "name": "Future Helm",
+      "reqLevel": 63,
+      "bind": 1
+     },
+     "111": {
+      "name": "Level Helm",
+      "reqLevel": 59,
+      "bind": 1
+     },
+     "112": {
+      "name": "Paladin Libram",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 2
+     },
+     "113": {
+      "name": "Horde Vendor Boots",
+      "reqLevel": 40,
+      "bind": 2,
+      "buy": 10000
+     },
+     "114": {
+      "name": "Chest Ring",
+      "reqLevel": 40,
+      "bind": 2
+     },
+     "115": {
+      "name": "ZG Bracers",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "116": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "117": {
+      "name": "Strat Legs",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "118": {
+      "name": "Observed Helm",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "119": {
+      "name": "Rateless Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     },
+     "120": {
+      "name": "Warrior Only",
+      "reqLevel": 40,
+      "bind": 1,
+      "allowClass": 1
+     },
+     "121": {
+      "name": "Unknown Boss Cloak",
+      "reqLevel": 58,
+      "bind": 1
+     },
+     "122": {
+      "name": "Marshal Boots",
+      "reqLevel": 58,
+      "bind": 1,
+      "buy": 50000,
+      "pvpRank": 3
+     },
+     "123": {
+      "name": "Token Belt",
+      "reqLevel": 55,
+      "bind": 1,
+      "buy": 0
+     },
+     "124": {
+      "name": "Gurubashi Reward",
+      "reqLevel": 56,
+      "bind": 1
+     },
+     "125": {
+      "name": "Giant Elder Ring",
+      "reqLevel": 50,
+      "bind": 2
+     },
+     "126": {
+      "name": "Late World Charm",
+      "reqLevel": 45,
+      "bind": 2
+     },
+     "127": {
+      "name": "BRD Gloves",
+      "reqLevel": 55,
+      "bind": 1
+     }
+    },
+    "sources": {
+     "100": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "101": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ]
+     ],
+     "102": [
+      [
+       "drop",
+       11502,
+       0,
+       null
+      ],
+      [
+       "drop",
+       11583,
+       0,
+       null
+      ]
+     ],
+     "103": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "104": [
+      [
+       "vendor",
+       501,
+       56764
+      ]
+     ],
+     "105": [
+      [
+       "quest",
+       600,
+       1
+      ]
+     ],
+     "106": [
+      [
+       "craft",
+       700
+      ]
+     ],
+     "107": [
+      [
+       "world",
+       45
+      ]
+     ],
+     "108": [
+      [
+       "drop",
+       800,
+       3000,
+       null
+      ]
+     ],
+     "109": [
+      [
+       "drop",
+       801,
+       5,
+       null
+      ]
+     ],
+     "110": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "111": [
+      [
+       "drop",
+       9019,
+       1000,
+       null
+      ]
+     ],
+     "112": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "113": [
+      [
+       "vendor",
+       502,
+       null
+      ]
+     ],
+     "114": [
+      [
+       "object",
+       4000,
+       100
+      ]
+     ],
+     "115": [
+      [
+       "drop",
+       803,
+       1500,
+       null
+      ]
+     ],
+     "116": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ],
+     "117": [
+      [
+       "drop",
+       10440,
+       1000,
+       null
+      ]
+     ],
+     "118": [
+      [
+       "drop",
+       9019,
+       1250,
+       null
+      ]
+     ],
+     "119": [
+      [
+       "drop",
+       9020,
+       0,
+       null
+      ]
+     ],
+     "120": [
+      [
+       "quest",
+       601,
+       0
+      ]
+     ],
+     "121": [
+      [
+       "drop",
+       11583,
+       0,
+       -1
+      ]
+     ],
+     "122": [
+      [
+       "vendor",
+       500,
+       null
+      ]
+     ],
+     "123": [
+      [
+       "vendor",
+       500,
+       0
+      ]
+     ],
+     "124": [
+      [
+       "quest",
+       602,
+       0,
+       309
+      ]
+     ],
+     "125": [
+      [
+       "drop",
+       804,
+       2000,
+       null
+      ]
+     ],
+     "126": [
+      [
+       "world",
+       59
+      ]
+     ],
+     "127": [
+      [
+       "drop",
+       9020,
+       2000,
+       null
+      ]
+     ]
+    },
+    "npcs": {
+     "500": {
+      "name": "Vendor Ann",
+      "side": "A"
+     },
+     "501": {
+      "name": "Rep Quartermaster",
+      "side": "AH"
+     },
+     "502": {
+      "name": "Horde Vendor",
+      "side": "H"
+     },
+     "800": {
+      "name": "Rare Wolf",
+      "rank": 4
+     },
+     "801": {
+      "name": "Trash Bandit",
+      "rank": 0
+     },
+     "803": {
+      "name": "Bloodlord Mandokir",
+      "rank": 3,
+      "place": 309
+     },
+     "804": {
+      "name": "Hill Giant Elder",
+      "rank": 1,
+      "minLv": 62,
+      "place": null
+     },
+     "900": {
+      "name": "Quest Giver",
+      "side": "A"
+     },
+     "9019": {
+      "name": "Emperor Dagran Thaurissan",
+      "rank": 1,
+      "place": 230
+     },
+     "9020": {
+      "name": "Lord Incendius",
+      "rank": 1,
+      "place": 230
+     },
+     "10440": {
+      "name": "Baron Rivendare",
+      "rank": 1,
+      "place": 329
+     },
+     "11502": {
+      "name": "Ragnaros",
+      "rank": 3,
+      "place": null
+     },
+     "11583": {
+      "name": "Nefarian",
+      "rank": 3,
+      "place": null
+     }
+    },
+    "places": {
+     "230": {
+      "name": "Blackrock Depths",
+      "raid": false,
+      "size": 5,
+      "opens": null
+     },
+     "309": {
+      "name": "Zul'Gurub",
+      "raid": true,
+      "size": 20,
+      "opens": "2026-12-09"
+     },
+     "329": {
+      "name": "Stratholme",
+      "raid": false,
+      "size": 5
+     },
+     "-1": {
+      "name": "a raid boss",
+      "raid": true,
+      "size": 40,
+      "opens": "unannounced"
+     }
+    },
+    "quests": {
+     "600": {
+      "title": "The Boot Hunt",
+      "minLevel": 48,
+      "steps": 3,
+      "giver": "c900"
+     },
+     "601": {
+      "title": "A Single Step",
+      "minLevel": 30,
+      "steps": 1,
+      "giver": "o77"
+     },
+     "602": {
+      "title": "Gurubashi Favour",
+      "minLevel": 55,
+      "steps": 2,
+      "giver": "c900"
+     }
+    },
+    "recipes": {
+     "700": {
+      "out": 106,
+      "skill": 164,
+      "rank": 250,
+      "reagents": [
+       [
+        12359,
+        12
+       ],
+       [
+        7077,
+        2
+       ]
+      ],
+      "taughtBy": [
+       9000
+      ]
+     }
+    },
+    "ah": {
+     "103": {
+      "median": 300000,
+      "min": 250000,
+      "houses": 3
+     },
+     "104": {
+      "median": 99999
+     }
+    },
+    "reagentPrice": {
+     "12359": 10000
+    },
+    "factions": {
+     "509": "League of Arathor"
+    },
+    "evidence": {
+     "9019:118": {
+      "kills": 40,
+      "drops": 3,
+      "observers": 4
+     }
+    }
+   },
+   "char": {
+    "level": 58,
+    "classId": 1,
+    "faction": "A",
+    "gold": 1000000,
+    "professions": {
+     "164": 230
+    },
+    "owned": {
+     "105": 1,
+     "12359": 2
+    }
+   },
+   "style": {
+    "group": "guild",
+    "goldPerHour": 500000,
+    "raids": true,
+    "today": "2026-12-10"
+   },
+   "ops": [
+    {
+     "op": "shopping",
+     "list": [
+      {
+       "id": "c1:103:vendor:500",
+       "itemId": 103,
+       "sourceId": "vendor:500",
+       "state": "want",
+       "gain": 0.01
+      },
+      {
+       "id": "c1:106:craft:700",
+       "itemId": 106,
+       "sourceId": "craft:700",
+       "state": "want",
+       "gain": 0.02
+      },
+      {
+       "id": "c1:100:drop:9019",
+       "itemId": 100,
+       "sourceId": "drop:9019",
+       "state": "want",
+       "gain": 0.012
+      },
+      {
+       "id": "c1:116:drop:9020",
+       "itemId": 116,
+       "sourceId": "drop:9020",
+       "state": "want",
+       "gain": 0.02
+      },
+      {
+       "id": "c1:105:quest:600",
+       "itemId": 105,
+       "sourceId": "quest:600",
+       "state": "want",
+       "gain": 0.009
+      },
+      {
+       "id": "c1:117:drop:10440",
+       "itemId": 117,
+       "sourceId": "drop:10440",
+       "state": "skipped",
+       "gain": 0.03
+      }
+     ],
+     "expect": {
+      "groups": [
+       {
+        "key": "place:230",
+        "name": "Blackrock Depths",
+        "gold": 0,
+        "hours": 14.444444444444446,
+        "wanted": 2,
+        "lines": [
+         {
+          "id": "c1:116:drop:9020",
+          "state": "want",
+          "owned": false
+         },
+         {
+          "id": "c1:100:drop:9019",
+          "state": "want",
+          "owned": false
+         }
+        ]
+       },
+       {
+        "key": "craft:164",
+        "name": "Blacksmithing (craft)",
+        "gold": 0,
+        "hours": 2,
+        "wanted": 1,
+        "lines": [
+         {
+          "id": "c1:106:craft:700",
+          "state": "want",
+          "owned": false
+         }
+        ]
+       },
+       {
+        "key": "vendor:500",
+        "name": "Vendor Ann",
+        "gold": 425000,
+        "hours": 0.1,
+        "wanted": 1,
+        "lines": [
+         {
+          "id": "c1:103:vendor:500",
+          "state": "want",
+          "owned": false
+         }
+        ]
+       },
+       {
+        "key": "quests",
+        "name": "Quests",
+        "gold": 0,
+        "hours": 0,
+        "wanted": 0,
+        "lines": [
+         {
+          "id": "c1:105:quest:600",
+          "state": "got",
+          "owned": true
+         }
+        ]
+       },
+       {
+        "key": "place:329",
+        "name": "Stratholme",
+        "gold": 0,
+        "hours": 0,
+        "wanted": 0,
+        "lines": [
+         {
+          "id": "c1:117:drop:10440",
+          "state": "skipped",
+          "owned": false
+         }
+        ]
+       }
+      ],
+      "reagents": [
+       {
+        "itemId": 7077,
+        "n": 2,
+        "have": 0,
+        "need": 2,
+        "price": null
+       },
+       {
+        "itemId": 12359,
+        "n": 12,
+        "have": 2,
+        "need": 10,
+        "price": 10000
+       }
+      ],
+      "gold": 525000,
+      "hours": 16.544444444444448,
+      "short": 0
+     }
+    },
+    {
+     "op": "shopping",
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "A",
+      "gold": 200000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "list": [
+      {
+       "id": "x:103:vendor:500",
+       "itemId": 103,
+       "sourceId": "vendor:500",
+       "state": "want"
+      },
+      {
+       "id": "x:103:gone",
+       "itemId": 103,
+       "sourceId": "vendor:999",
+       "state": "want",
+       "gain": 0.01
+      }
+     ],
+     "expect": {
+      "groups": [
+       {
+        "key": "ah",
+        "name": "Auction house",
+        "gold": 300000,
+        "hours": 0.15,
+        "wanted": 1,
+        "lines": [
+         {
+          "id": "x:103:gone",
+          "state": "want",
+          "owned": false
+         }
+        ]
+       },
+       {
+        "key": "vendor:500",
+        "name": "Vendor Ann",
+        "gold": 425000,
+        "hours": 0.1,
+        "wanted": 1,
+        "lines": [
+         {
+          "id": "x:103:vendor:500",
+          "state": "want",
+          "owned": false
+         }
+        ]
+       }
+      ],
+      "reagents": [],
+      "gold": 725000,
+      "hours": 0.25,
+      "short": 525000
+     }
+    }
+   ]
+  }
+ ]
+}

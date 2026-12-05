@@ -357,12 +357,111 @@ function Plan.Sort(list, mode)
 	return list
 end
 
+-- The data addon's compact tables seen in the bundle's shape, for GearPlanModel (the port of
+-- the portal's plan.ts): items/sources/npcs/quests/places/recipes by string id, built on demand.
+local function Lazy(fn)
+	return setmetatable({}, { __index = function(t, k)
+		local v = fn(k)
+		if v ~= nil then rawset(t, k, v) end
+		return v
+	end })
+end
+
+function Plan.DataView(d)
+	local Src = ns.GearSources
+	local function N(k) return tonumber(k) end
+	return {
+		items = Lazy(function(k)
+			local r = d.items[N(k)]
+			if not r then return end
+			return { name = r[1], quality = r[2], reqLevel = r[4], bind = r[8], minRep = r[13], pvpRank = r[14], buy = r[15], side = r[16] }
+		end),
+		sources = Lazy(function(k) return d.src[N(k)] end),
+		npcs = Lazy(function(k)
+			local n = d.npc[N(k)]
+			if not n then return end
+			return { name = n[1], minLv = n[2], maxLv = n[3], rank = n[4], place = n[5], side = n[6] }
+		end),
+		quests = Lazy(function(k)
+			local q = d.quest[N(k)]
+			if not q then return end
+			return { title = q[1], level = q[2], minLevel = q[3], steps = q[4], giver = q[5] }
+		end),
+		places = Lazy(function(k)
+			local pl = d.place[N(k)]
+			if not pl then return end
+			return { name = pl[1], raid = pl[2] and true or false, size = pl[3], opens = pl[4] }
+		end),
+		recipes = Lazy(function(k)
+			local r = d.recipe[N(k)]
+			if not r then return end
+			return { out = r[1], skill = r[2], rank = r[3], reagents = r[4], taughtBy = r[5] }
+		end),
+		factions = Lazy(function(k) local _, name = ns.GearChar.Standing(N(k)) return name end),
+		ah = type(SanctuaryUIGearInbox) == "table" and SanctuaryUIGearInbox.ah or nil,
+	}
+end
+
+function Plan.CharView()
+	local C = ns.GearChar
+	local _, _, classId = UnitClass("player")
+	local money = GetMoney and GetMoney()
+	local profs = {}
+	for line, pr in pairs(C.Professions()) do profs[tostring(line)] = pr.rank end
+	return {
+		level = C.Level(), classId = (classId and not ns.Secret(classId)) and classId or nil, faction = ns.GearSources.MySide(),
+		gold = (money and not ns.Secret(money)) and money or nil, professions = profs,
+		reps = Lazy(function(k) local st = C.Standing(tonumber(k)) return st end),
+	}
+end
+
+function Plan.StyleView(opt)
+	return {
+		group = opt.playstyle or "guild", goldPerHour = (opt.goldPerHour or 0) > 0 and opt.goldPerHour * 10000 or nil, raids = true,
+		showFuture = opt.showFuture, today = date("%Y-%m-%d"), levelMode = opt.levelWindow or "now", levelAhead = opt.levelAhead,
+		levelMin = opt.levelMin, levelMax = opt.levelMax, maxPhase = 0,
+	}
+end
+
 function Plan.Finish()
+	-- rank with the shared planner (GearPlanModel, the port of the portal's plan.ts)
+	local M = ns.GearPlanModel
+	local d = ns.GearSources.Load()
+	if M and d then
+		local view = Plan.DataView(d)
+		local cands, byId = {}, {}
+		for _, list in pairs(job.slots) do
+			for _, e in ipairs(list) do
+				if not byId[e.id] and not (e.item.needsRank) then
+					byId[e.id] = e
+					cands[#cands + 1] = { itemId = e.id, gain = e.overallGain or 0, slotGain = e.slotGain, slot = e.result.replaced[1], unrated = e.result.unrated }
+				end
+			end
+		end
+		table.sort(cands, function(a, b) return a.itemId < b.itemId end)
+		local charView, style = Plan.CharView(), Plan.StyleView(ns.Gear.Opt())
+		local r = M.plan(cands, view, charView, style, Plan.mode or "value")
+		Plan.model = { view = view, char = charView, style = style }
+		local slots, all = {}, {}
+		for _, me in ipairs(r.entries) do
+			local e = byId[me.itemId]
+			e.model, e.best, e.tier, e.why, e.value, e.atLevel = me, me.best, me.tier, me.why, me.value, me.atLevel
+			e.option = { label = me.best.effort, line = me.best.label, filter = me.best.filter, plannable = true, hours = me.best.hours, source = nil }
+			e.future = nil
+			all[#all + 1] = e
+			local slot = e.result.replaced[1]
+			slots[slot] = slots[slot] or {}
+			table.insert(slots[slot], e)
+		end
+		job.slots, job.all = slots, all
+		Plan.building.slots = slots
+		Plan.building.tonight = M.tonight(r.entries, 3, 10)
+	end
 	for _, list in pairs(job.slots) do Plan.Sort(list, "biggest") end
 	local recheck = Plan.results and Plan.results.recheckOf
 	Plan.results = Plan.building
 	Plan.building = nil
-	Plan.results.top = Plan.Sort(job.all, Plan.mode or "value")
+	Plan.results.top = job.all -- (already in the planner's order)
 	-- the top picks scored from data: ask the game for them, so red tooltip lines (reputation,
 	-- rank, class) and server-added stats count on the next ranking
 	-- (once per gear and weights: a recheck's own ranking doesn't ask again)

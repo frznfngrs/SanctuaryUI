@@ -72,7 +72,7 @@ function T.Lines(link, where, shift)
 		if best then
 			local o = best.option
 			out[1] = C(COLOR.up, ("Best upgrade: %s %s"):format(best.item.name or "?", best.result.newSlot and "" or (Score.FormatGain(best.slotGain) or "")))
-			if o and o.source then out[2] = C(COLOR.tan, ns.GearPlan.SourceLine(o.source)) end
+			if o and (o.line or o.source) then out[2] = C(COLOR.tan, o.line or ns.GearPlan.SourceLine(o.source)) end
 		elseif shift then
 			out[1] = C(COLOR.tan, "Worn now")
 		end
