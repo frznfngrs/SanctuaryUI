@@ -816,6 +816,27 @@ ns.DEFAULTS = {
 			dock = true, -- open on The Larder, docked to the window's right edge
 			skin = true, -- dress the window in the book's stone, with an egg-in-a-pan header
 		},
+		-- Gear Upgrades (Gear*.lua): how items compare with what you wear. The weights, your own
+		-- presets and the shopping list live in SanctuaryUIGear (synced field by field), not here.
+		gear = {
+			enabled = true,
+			tooltip = true, -- the "Upgrade +4.2%" line on item tooltips
+			tooltipDetail = "line", -- line | detail (detail: always the stat swing; else hold Shift)
+			arrows = true, -- arrows on upgrade slots in the SanctuaryUI bag and bank windows
+			arrowMin = 3, -- ... from this many percent
+			questHelper = true, -- mark the best quest reward
+			lootHelper = true, -- and the loot roll worth rolling on
+			alts = true, -- "Also an upgrade for <alt>" on bind-on-equip items
+			content = "raid", -- at 60: raid | dungeon weights
+			playstyle = "guild", -- solo | guild | pug: loot share for "what to get first"
+			goldPerHour = 0, -- 0: the data's estimate
+			contribute = true, -- share anonymous gear data (sent only by the companion app)
+			showFuture = false, -- list items above the level cap / not yet in the game
+			showClassic = true, -- list sources known only from Classic data (marked)
+			assumeEnchants = true,
+			welcomed = false,
+			book = { scale = 1, point = "CENTER", x = 0, y = 0, moved = false, chapter = "next" },
+		},
 		-- Rock Bottom (Mining.lua), the miner's memoir. Its page fonts, text size and the diary
 		-- pop-up's look are the journal's above: the books share them.
 		mining = {
@@ -1109,6 +1130,7 @@ function ns.Refresh()
 	Run("menu", ns.Menu and ns.Menu.ApplySettings)
 	Run("bags", ns.Bags and ns.Bags.ApplySettings)
 	Run("bank", ns.Bank and ns.Bank.ApplySettings)
+	Run("gear upgrades", ns.Gear and ns.Gear.ApplySettings)
 	Run("fishing journal", ns.Journal and ns.Journal.ApplySettings)
 	Run("cookbook", ns.Cookbook and ns.Cookbook.ApplySettings)
 	Run("rock bottom", ns.Mining and ns.Mining.ApplySettings)

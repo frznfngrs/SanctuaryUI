@@ -1,0 +1,234 @@
+SanctuaryUI = SanctuaryUI or {}
+local ns = SanctuaryUI
+ns.GearChar = ns.GearChar or {}
+local C = ns.GearChar
+
+-- Gear Upgrades' view of the character: its spec, what it wears, what gear sits in its bags and
+-- bank, the context GearScore needs (rating per %, hit from talents, sets, dual wield), and the
+-- snapshot kept in SanctuaryUIGear.chars for the Alts tab, the portal and "upgrade for your alt".
+-- Reads happen out of combat only; the snapshot holds gear-relevant items only.
+
+local G = ns.GearStats
+local I = ns.GearItems
+
+local function Plain(v)
+	return v ~= nil and not ns.Secret(v)
+end
+
+function C.Class()
+	local _, token = UnitClass("player")
+	return Plain(token) and token or nil
+end
+
+-- "WARRIOR:FURY" from the client's specialization, as the shipped presets name trees.
+function C.SpecKey()
+	local class = C.Class()
+	if not class then return end
+	local S = C_SpecializationInfo
+	local name
+	if S and S.GetSpecialization and S.GetSpecializationInfo then
+		local ok, idx = pcall(S.GetSpecialization)
+		if ok and Plain(idx) and idx and idx > 0 then
+			local ok2, _, n = pcall(S.GetSpecializationInfo, idx)
+			if ok2 and Plain(n) then name = n end
+		end
+	end
+	if not name and GetNumTalentTabs and GetTalentTabInfo then
+		-- old talent tabs: the one with the most points
+		local best = -1
+		local okN, tabs = pcall(GetNumTalentTabs)
+		for tab = 1, (okN and Plain(tabs) and tabs or 0) do
+			local ok, a, b, c, d, e = pcall(GetTalentTabInfo, tab)
+			if ok then
+				local tabName = type(a) == "string" and a or (type(b) == "string" and b) or nil
+				local points
+				for _, v in ipairs({ c, d, e }) do
+					if type(v) == "number" and not points then points = v end
+				end
+				if tabName and points and points > best then best, name = points, tabName end
+			end
+		end
+		if best <= 0 then name = nil end
+	end
+	if not name or name == "" then return end
+	return class .. ":" .. name:upper():gsub("[^A-Z]", "")
+end
+
+function C.Level()
+	local l = UnitLevel("player")
+	return Plain(l) and l or 60
+end
+
+function C.CanDualWield()
+	if CanDualWield then
+		local ok, v = pcall(CanDualWield)
+		if ok and Plain(v) then return v and true or false end
+	end
+	local class = C.Class()
+	return class == "WARRIOR" or class == "ROGUE" or class == "HUNTER"
+end
+
+-- What's worn: { HEAD = record, ... }, and whether every slot could be read.
+function C.Loadout()
+	local out, complete = {}, true
+	for _, s in ipairs(G.SLOTS) do
+		if GetInventoryItemLink("player", s.inv) then
+			local rec = I.Worn(s.inv)
+			if rec then out[s.key] = rec else complete = false end
+		end
+	end
+	return out, complete
+end
+
+local function BagRange()
+	local last = NUM_BAG_SLOTS or 4
+	return 0, last
+end
+
+-- Equippable gear in the bags (records), for "the best one-hander you own" and the Alts tab.
+function C.BagGear()
+	local out = {}
+	if not (C_Container and C_Container.GetContainerNumSlots) then return out end
+	local first, last = BagRange()
+	for bag = first, last do
+		local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+		for slot = 1, (okN and Plain(n) and n or 0) do
+			local link = C_Container.GetContainerItemLink(bag, slot)
+			if link and Plain(link) then
+				local rec = I.Get(link, { bag = bag, slot = slot })
+				if rec then out[#out + 1] = rec end
+			end
+		end
+	end
+	return out
+end
+
+-- Bank gear, readable only while the bank is open: list of records.
+function C.BankGear()
+	local out = {}
+	if not (C_Container and C_Container.GetContainerNumSlots) then return out end
+	local bags = { (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or BANK_CONTAINER or -1 }
+	local first = (NUM_BAG_SLOTS or 4) + 1
+	for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do bags[#bags + 1] = b end
+	for _, bag in ipairs(bags) do
+		local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
+		for slot = 1, (okN and Plain(n) and n or 0) do
+			local link = C_Container.GetContainerItemLink(bag, slot)
+			if link and Plain(link) then
+				local rec = I.Get(link, { bag = bag, slot = slot })
+				if rec then out[#out + 1] = rec end
+			end
+		end
+	end
+	return out
+end
+
+-- Percent of hit (and friends) from talents, race and buffs, read from the live character.
+-- [UNVERIFIED on Forever: probe #7 says what these return]
+local function NonGear(caster)
+	local out = {}
+	local fn = caster and GetSpellHitModifier or GetHitModifier
+	if fn then
+		local ok, v = pcall(fn)
+		if ok and Plain(v) and type(v) == "number" and v >= 0 and v < 40 then out.HIT_RATING = v end
+	end
+	return out
+end
+
+-- The context GearScore needs, for a preset.
+function C.Ctx(preset, owned)
+	local main = preset and preset.stats and preset.stats.SPELL_POWER and (preset.stats.SPELL_POWER >= (preset.stats.STRENGTH or 0))
+		and (preset.stats.SPELL_POWER >= (preset.stats.AGILITY or 0))
+	return {
+		ratingPerPercent = ns.GearPresets.RatingPerPercent(C.Level()),
+		nonGear = NonGear(main),
+		sets = I.Sets(),
+		canDualWield = C.CanDualWield(),
+		owned = owned,
+	}
+end
+
+-- Identity ----------------------------------------------------------------------------------
+
+local function NewId()
+	-- (the game seeds math.random itself)
+	local t = {}
+	for i = 1, 32 do t[i] = ("%x"):format(math.random(0, 15)) end
+	t[13] = "4"
+	return (table.concat(t):gsub("^(........)(....)(....)(....)(............)$", "%1-%2-%3-%4-%5"))
+end
+C.NewId = NewId
+
+-- This character's "Name-Realm" key (local only: the saved file is on this PC).
+function C.LocalKey()
+	local name, realm = UnitFullName("player")
+	if not Plain(name) or not name then return end
+	if not Plain(realm) or not realm or realm == "" then realm = GetRealmName and GetRealmName() or "?" end
+	return name .. "-" .. tostring(realm)
+end
+
+-- This character's stable id (made once, kept in SanctuaryUIGear.charIndex).
+function C.Id(sv)
+	local key = C.LocalKey()
+	if not key or not sv then return end
+	sv.charIndex = sv.charIndex or {}
+	local id = sv.charIndex[key]
+	if not id then
+		id = NewId()
+		sv.charIndex[key] = id
+	end
+	return id
+end
+
+-- Snapshot ----------------------------------------------------------------------------------
+
+local function Stack(rec)
+	return { itemId = rec.id, n = 1, link = rec.link }
+end
+
+-- Facts about this character, kept for the Alts tab and the portal. Bank only when given.
+function C.Snapshot(sv, bank)
+	local id = C.Id(sv)
+	if not id then return end
+	local snap = sv.chars and sv.chars[id] or {}
+	local name = UnitFullName("player")
+	local _, _, classId = UnitClass("player")
+	local _, _, raceId = UnitRace("player")
+	local faction = UnitFactionGroup("player")
+	snap.charId = id
+	snap.name = Plain(name) and name or snap.name
+	snap.classId = Plain(classId) and classId or snap.classId
+	snap.class = C.Class() or snap.class
+	snap.raceId = Plain(raceId) and raceId or snap.raceId
+	snap.faction = Plain(faction) and (faction == "Alliance" and "A" or faction == "Horde" and "H") or snap.faction
+	snap.level = C.Level()
+	snap.specKey = C.SpecKey() or snap.specKey
+	local equipped = {}
+	for _, s in ipairs(G.SLOTS) do
+		local link = GetInventoryItemLink("player", s.inv)
+		if link and Plain(link) then
+			local itemId = tonumber(link:match("item:(%d+)"))
+			local enchant = tonumber(link:match("item:%d+:(%d+)")) or 0
+			equipped[s.key] = { link = link, itemId = itemId, enchantId = enchant ~= 0 and enchant or nil }
+		end
+	end
+	snap.equipped = equipped
+	local bags = {}
+	for _, rec in ipairs(C.BagGear()) do
+		if (rec.quality or 0) >= 2 then bags[#bags + 1] = Stack(rec) end
+	end
+	snap.bags = bags
+	if bank then
+		local list = {}
+		for _, rec in ipairs(bank) do
+			if (rec.quality or 0) >= 2 then list[#list + 1] = Stack(rec) end
+		end
+		snap.bank, snap.bankAt = list, time()
+	end
+	local build = GetBuildInfo()
+	snap.takenAt, snap.schema, snap.build = time(), 1, build
+	snap.snapRev = (snap.snapRev or 0) + 1
+	sv.chars = sv.chars or {}
+	sv.chars[id] = snap
+	return snap
+end

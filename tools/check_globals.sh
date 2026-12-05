@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LUAC="$(command -v luac5.1 || command -v luac)"
-ALLOWED='^(SanctuaryUI|SanctuaryUIDB|SanctuaryUILog|SANCTUARYUI[A-Z0-9_]*|SLASH_[A-Z0-9_]+|BINDING_[A-Z0-9_]+|GetMinimapShape|ClickCastFrames)$'
+ALLOWED='^(SanctuaryUI|SanctuaryUIDB|SanctuaryUILog|SanctuaryUIGear|SANCTUARYUI[A-Z0-9_]*|SLASH_[A-Z0-9_]+|BINDING_[A-Z0-9_]+|GetMinimapShape|ClickCastFrames)$'
 bad=0
 while IFS= read -r -d '' f; do
   while read -r name line; do

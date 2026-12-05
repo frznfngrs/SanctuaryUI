@@ -2771,6 +2771,101 @@ end
 
 -- Setup > Import / Export (Share.lua): the current profile as a string, and a pasted one back.
 local share = {} -- export, exportNote, pasted, info, err, name, result
+-- Options > Inventory > Gear upgrades (Gear*.lua).
+local gearBox = {} -- the import box's text
+local function GearArgs()
+	local function Gear() return ns.Gear end
+	local function off() return not DB().gear.enabled end
+	local function PresetValues()
+		local out, order = { auto = "Pick for my talents (recommended)" }, { "auto" }
+		local G = Gear()
+		local class = ns.GearChar and ns.GearChar.Class()
+		if not (G and G.sv and class) then return out, order end
+		for _, p in ipairs(ns.GearPresets.ForClass(class, G.UserPresets())) do
+			out[p.id] = p.name .. (p.builtIn and (p.content == "leveling" and "" or "") or "  (yours)")
+			order[#order + 1] = p.id
+		end
+		return out, order
+	end
+	return {
+		intro = Note(1, "How every item compares with what you wear, picked for your class and talents with no setup: hover an item for its \"Upgrade +4.2%\" line, hold Shift for the stats behind it. /sug opens the Upgrades book (where things come from, what to get first, your alts)."),
+		enabled = Width(Toggle(2, "Gear upgrades on", nil, "gear", "enabled"), 1),
+		basics = Tab(3, "Tooltips", {
+			tooltip = Toggle(1, "Upgrade line on item tooltips", "\"Upgrade +4.2% (Head: Barbaric Iron Helm)\" on bags, loot, vendors, quest rewards, the auction house and links.", "gear", "tooltip"),
+			detail = Width(Select(2, "Detail", "Line: the line alone, Shift shows the stats that change. Detail: always both.", "gear", "tooltipDetail", { line = "One line (Shift for more)", detail = "Always the stats too" }, { "line", "detail" }), HALF),
+			alts = Toggle(3, "Mention my alts", "Bind-on-equip items that would be an upgrade for another of your characters say so: \"Also an upgrade for ...\".", "gear", "alts"),
+			arrows = Toggle(4, "Arrows in the bag and bank windows", "A small arrow on items that are upgrades, in SanctuaryUI's own bag and bank windows.", "gear", "arrows"),
+			arrowMin = Range(5, "Arrows from", "Only mark upgrades at least this big (percent).", "gear", "arrowMin", 0, 25, 1),
+			quest = Toggle(6, "Mark the best quest reward", "Rings the reward that's the biggest upgrade, or the best vendor price when none is. It never picks for you.", "gear", "questHelper"),
+		}, { disabled = off }),
+		weights = Tab(4, "Weights", {
+			note = Note(1, function()
+				local G = Gear()
+				local p, auto = G and G.sv and G.Preset()
+				if not p then return "Weights load after a restart of the game (new files)." end
+				return ("This character uses: %s%s. %s"):format(p.name, auto and " (picked for your talents)" or "", p.source and p.source.name and ("Source: " .. p.source.name .. ".") or "")
+			end),
+			choice = Width({
+				type = "select", order = 2, name = "Weights for this character",
+				values = function() return (PresetValues()) end,
+				sorting = function() return select(2, PresetValues()) end,
+				get = function() local G = Gear() return G and G.sv and G.Choice() or "auto" end,
+				set = function(_, v) local G = Gear() if G and G.sv then G.Choose(v) end end,
+			}, 0.666),
+			content = Select(3, "At level 60", "Raid weights count hit up to the raid cap; dungeon weights up to the dungeon cap.", "gear", "content", { raid = "Raids", dungeon = "Dungeons" }, { "raid", "dungeon" }),
+			enchants = Toggle(4, "Count enchants", "Your worn enchants count toward what you wear, so a bare item isn't compared with an enchanted one unfairly.", "gear", "assumeEnchants"),
+			open = { type = "execute", order = 5, name = "Edit weights in the book", func = function()
+				LibStub("AceConfigDialog-3.0"):Close(APP)
+				if ns.GearBook and ns.GearBook.Open then ns.GearBook.Open("weights") end
+			end },
+		}, { disabled = off }),
+		strings = Tab(5, "Import / Export", {
+			note = Note(1, "Share weights as a string (starts with !SUG1!) or bring in a Pawn scale tag: ( Pawn: v1: \"Name\": Strength=1, ... ). An import becomes one of your presets and this character switches to it."),
+			box = Width({ type = "input", order = 2, name = "Paste here", multiline = 6,
+				get = function() return gearBox.text or "" end, set = function(_, v) gearBox.text = v end }, 1),
+			import = { type = "execute", order = 3, name = "Import", func = function()
+				local G = Gear()
+				if not (G and G.sv) then return end
+				local okI, msg = G.Import(gearBox.text or "")
+				gearBox.text = nil
+				ns.Print("Gear: " .. msg)
+			end },
+			export = { type = "execute", order = 4, name = "Export my weights", func = function()
+				local G = Gear()
+				local p = G and G.sv and G.Preset()
+				if p then gearBox.text = ns.GearSync.ExportPreset(p) end
+			end },
+			pawn = { type = "execute", order = 5, name = "As a Pawn scale", func = function()
+				local G = Gear()
+				local p = G and G.sv and G.Preset()
+				local class = ns.GearChar.Class()
+				if p then gearBox.text = (ns.GearPresets.ToPawn(p, p.name, class and (class:sub(1, 1) .. class:sub(2):lower()))) end
+			end },
+		}, { disabled = off }),
+		play = Tab(6, "How you play", {
+			note = Note(1, "Used to rank what to get first: how often you'd win a drop, and what your time is worth in gold."),
+			group = Select(2, "Loot", nil, "gear", "playstyle", { solo = "Mostly solo or personal loot", guild = "Guild groups", pug = "Pick-up groups" }, { "solo", "guild", "pug" }),
+			gold = Range(3, "Gold per hour", "What an hour of farming earns you, to weigh buying against farming. 0: the data's estimate.", "gear", "goldPerHour", 0, 500, 5),
+			future = Toggle(4, "Show items not in the game yet", "Above the level cap or never put in: listed dimmed.", "gear", "showFuture"),
+			classic = Toggle(5, "Show Classic-only sources", "Where a source is known only from Classic data, list it marked \"Classic data\".", "gear", "showClassic"),
+		}, { disabled = off }),
+		data = Tab(7, "Sync & data", {
+			note = Note(1, function()
+				local G = Gear()
+				local sv = G and G.sv
+				if not sv then return "Loads after a restart of the game." end
+				local inbox = SanctuaryUIGearInbox
+				local data = SanctuaryUIGearData
+				return ("Data: %s. Companion: %s. Changes waiting for the companion: %s.\n\nWith the SanctuaryUI Gear companion app on your PC, weights and your shopping list sync with the portal at %s, applied on /reload. Without it, use Import / Export."):format(
+					type(data) == "table" and data.meta and ("build " .. tostring(data.meta.build) .. ", " .. tostring(data.meta.generatedAt)) or "not installed (tooltips work; sources need SanctuaryUI Gear Data)",
+					type(inbox) == "table" and inbox.generatedAt and ("last wrote " .. date("%d %b %H:%M", inbox.generatedAt)) or "not seen",
+					sv.outbox.pending and "yes (saved on /reload or logout)" or "none", "sanctuary.umacorp.org")
+			end),
+			contribute = Width(Toggle(2, "Share anonymous gear data", "What drops where, vendor prices and item stats this client sees, with no names, chat or gold. Only sent by the companion app; off keeps it on your PC.", "gear", "contribute"), 1),
+		}, { disabled = off }),
+	}
+end
+
 local function ShareArgs()
 	local function Class(token)
 		local name = token and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
@@ -3804,6 +3899,7 @@ local function Build()
 			fishingTools = Page(44.5, "Fishing tools", FishingToolsArgs(), "tab"),
 			cookbook = Page(44.7, "Cookbook", CookbookArgs(), "tab"),
 			mining = Page(44.8, "Rock Bottom", MiningArgs(), "tab"),
+			gear = Page(42.5, "Gear upgrades", GearArgs(), "tab"),
 			bank = Page(42, "Bank", {
 				enabled = Width(Toggle(1, "Use the SanctuaryUI bank window", "D3's stash in place of Blizzard's bank. Needs the bag window on. Turning it off needs a /reload.", "bank", "enabled"), 1),
 				layout = Card(2, "Layout", {
