@@ -107,6 +107,11 @@ function T.Lines(link, where, shift)
 		if result.unknown then out[#out + 1] = C(COLOR.tan, "Stats we don't weigh: " .. table.concat(result.unknown, ", ")) end
 	end
 	local item = result.item
+	local info = ns.GearSources and SanctuaryUIGearData and ns.GearSources.Info(item.id)
+	local mine = ns.GearSources and ns.GearSources.MySide()
+	if info and info.side and mine and info.side ~= mine then
+		out[#out + 1] = C(COLOR.tan, info.side == "H" and "Horde only" or "Alliance only")
+	end
 	if item.needsLevel then out[#out + 1] = C(COLOR.tan, ("Usable at level %d"):format(item.needsLevel)) end
 	if item.needsRep then out[#out + 1] = C(COLOR.tan, ("Needs %s %s"):format(item.needsRep.standing, item.needsRep.faction)) end
 	if item.needsRank then out[#out + 1] = C(COLOR.tan, "Needs a PvP rank") end

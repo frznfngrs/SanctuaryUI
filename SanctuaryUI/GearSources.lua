@@ -65,7 +65,7 @@ function S.Info(id)
 	local r = d and d.items[id]
 	if not r then return end
 	return { id = id, name = r[1], quality = r[2], ilvl = r[3], reqLevel = r[4] or 0, equipLoc = INV[r[5]], classID = r[6],
-		subclassID = r[7], bind = r[8], setId = r[9], unique = r[10], stats = r[11], speed = r[12], minRep = r[13], pvpRank = r[14], buy = r[15] }
+		subclassID = r[7], bind = r[8], setId = r[9], unique = r[10], stats = r[11], speed = r[12], minRep = r[13], pvpRank = r[14], buy = r[15], side = r[16] }
 end
 
 -- A record GearScore can score: the game's own if loaded, else one built from the data's stats.
@@ -96,6 +96,21 @@ function S.Record(id)
 end
 
 S.STANDING = { [0] = "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+
+-- Your side: "A", "H", or nil while the client won't say.
+function S.MySide()
+	local f = UnitFactionGroup and UnitFactionGroup("player")
+	if not f or ns.Secret(f) then return end
+	return f == "Alliance" and "A" or f == "Horde" and "H" or nil
+end
+
+-- Is an NPC's side ("A", "H", "AH" or nil) open to you? Hostile mobs drop for anyone; this is
+-- for vendors and quest givers.
+function S.SideOk(side, mine)
+	mine = mine or S.MySide()
+	if not mine or not side or side == "AH" then return true end
+	return side == mine
+end
 
 -- Sources, readable: { { kind, chance (0-1 or nil), npc = { name, minLv, maxLv, rank, place }, place = { name, raid, size },
 -- price, quest = { title, level, minLevel, steps }, recipe = { out, skill, rank, reagents, taughtBy }, minLevel } }.
@@ -142,6 +157,8 @@ function S.Sources(id)
 		elseif kind == "vendor" then
 			s.npc = Npc(d, r[2])
 			s.price = r[3]
+			-- a vendor of the other side isn't yours to buy from
+			if not S.SideOk(s.npc.side) then s.open, s.otherSide = false, true end
 		elseif kind == "quest" then
 			local q = d.quest[r[2]]
 			s.quest = q and { id = r[2], title = q[1], level = q[2], minLevel = q[3], steps = q[4] or 1, giver = q[5] } or { id = r[2], title = "quest " .. r[2], steps = 1 }
@@ -149,6 +166,9 @@ function S.Sources(id)
 			-- a quest whose chain needs items that only drop in a raid opens with that raid
 			s.gate = Place(d, r[4])
 			s.open = not s.gate or s.gate.open
+			local giver = s.quest.giver
+			local gnpc = type(giver) == "string" and giver:sub(1, 1) == "c" and d.npc[tonumber(giver:sub(2))]
+			if gnpc and not S.SideOk(gnpc[6]) then s.open, s.otherSide = false, true end
 		elseif kind == "craft" then
 			local rc = d.recipe[r[2]]
 			s.recipe = rc and { spell = r[2], out = rc[1], skill = rc[2], skillName = SKILL_NAME[rc[2]], rank = rc[3], reagents = rc[4] or {}, taughtBy = rc[5] or {} } or { spell = r[2] }

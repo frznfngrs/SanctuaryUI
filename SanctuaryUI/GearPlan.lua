@@ -179,7 +179,7 @@ end
 function Plan.Best(gain, sources, opts, item)
 	local best
 	for _, s in ipairs(sources) do
-		if (s.open == false and not (opts and opts.showFuture)) or not Plan.Reachable(s, opts and opts.maxLevel) then
+		if s.otherSide or (s.open == false and not (opts and opts.showFuture)) or not Plan.Reachable(s, opts and opts.maxLevel) then
 			-- a raid that isn't open on Forever yet (or a quest that needs one): not a way to get it today
 		else
 		local o = Plan.Requirements(Plan.Option(s, opts), item)
@@ -272,10 +272,12 @@ function Plan.Start(onDone)
 	local level = ns.GearChar.Level()
 	local opt = Gear.Opt()
 	local lo, hi = Plan.Window(level, opt)
+	local mySide = Src.MySide()
 	local ids = {}
 	for id, r in pairs(d.items) do
 		local req = r[4] or 0
-		if req >= lo and req <= hi then ids[#ids + 1] = id end
+		-- r[16]: the item belongs to one side (race, or a side's reputation): not the other's
+		if req >= lo and req <= hi and not (mySide and r[16] and r[16] ~= mySide) then ids[#ids + 1] = id end
 	end
 	table.sort(ids)
 	local worn = {}

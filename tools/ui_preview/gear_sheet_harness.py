@@ -212,6 +212,22 @@ io.write(("     top: %s %s, %s\n"):format(top.item.name, ns.GearScore.FormatGain
 local badgeCount = 0
 for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badgeCount = badgeCount + 1 end end
 ok(badgeCount >= 3, "slot badges: " .. badgeCount)
+-- faction: an Alliance warrior sees no Horde-only item and no Horde vendor or quest giver
+do
+  local d = ns.GearSources.Load()
+  local bad = {}
+  for _, e in ipairs(r.top) do
+    local row = d.items[e.id]
+    if row and row[16] == "H" then bad[#bad + 1] = e.item.name end
+    local s = e.option and e.option.source
+    if s and s.kind == "vendor" and s.npc.side == "H" then bad[#bad + 1] = e.item.name .. " (Horde vendor)" end
+    if s and s.kind == "quest" and s.otherSide then bad[#bad + 1] = e.item.name .. " (Horde quest)" end
+  end
+  ok(#bad == 0, "Alliance: no Horde-only picks (" .. table.concat(bad, ", ") .. ")")
+  local horde = 0
+  for id, row in pairs(d.items) do if row[16] == "H" then horde = horde + 1 end end
+  ok(horde > 0, "the data marks Horde-only items: " .. horde)
+end
 -- standing still: no rebuilds (refreshes, timers, item loads, bag updates)
 local starts = 0
 local realStart = Plan.Start
