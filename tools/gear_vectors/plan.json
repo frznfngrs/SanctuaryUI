@@ -157,6 +157,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -850,6 +856,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -1474,6 +1486,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -2219,6 +2237,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -2913,6 +2937,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -3630,6 +3660,12 @@
         "name": "BRD Gloves",
         "reqLevel": 55,
         "bind": 1
+       },
+       "128": {
+        "name": "Defiler's Girdle",
+        "reqLevel": 50,
+        "bind": 1,
+        "side": "H"
        }
       },
       "sources": {
@@ -4371,6 +4407,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -5225,6 +5267,12 @@
         "name": "BRD Gloves",
         "reqLevel": 55,
         "bind": 1
+       },
+       "128": {
+        "name": "Defiler's Girdle",
+        "reqLevel": 50,
+        "bind": 1,
+        "side": "H"
        }
       },
       "sources": {
@@ -5874,6 +5922,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -6320,6 +6374,50 @@
      }
     },
     {
+     "op": "itemGate",
+     "itemId": 128,
+     "expect": {
+      "gate": "faction"
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 128,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "faction": "H",
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "gate": null
+     }
+    },
+    {
+     "op": "itemGate",
+     "itemId": 128,
+     "char": {
+      "level": 58,
+      "classId": 1,
+      "gold": 1000000,
+      "professions": {
+       "164": 230
+      },
+      "owned": {
+       "12359": 2
+      }
+     },
+     "expect": {
+      "gate": null
+     }
+    },
+    {
      "op": "plan",
      "cands": [
       {
@@ -6544,6 +6642,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -7808,6 +7912,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -8481,6 +8591,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {
@@ -9550,6 +9666,12 @@
       "name": "BRD Gloves",
       "reqLevel": 55,
       "bind": 1
+     },
+     "128": {
+      "name": "Defiler's Girdle",
+      "reqLevel": 50,
+      "bind": 1,
+      "side": "H"
      }
     },
     "sources": {

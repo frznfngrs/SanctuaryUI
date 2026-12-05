@@ -500,6 +500,7 @@ function M.itemGate(itemId, data, char, style)
 	if not style.showFuture and (req > PLAN.LEVEL_CAP or num(item.phase) > num(style.maxPhase)) then return "future" end
 	local lo, hi = M.levelWindow(char, style)
 	if req < lo or req > hi then return "window" end
+	if char.faction and item.side and item.side ~= char.faction then return "faction" end
 	local mask = num(item.allowClass, -1)
 	if char.classId and mask ~= -1 and mask ~= 0 and floor(mask / 2 ^ (char.classId - 1)) % 2 == 0 then return "class" end
 	return nil
@@ -612,7 +613,7 @@ function M.plan(cands, data, char, style, mode)
 	for _, c in ipairs(cands) do
 		if c.gain > 0 then
 			local gate = M.itemGate(c.itemId, data, char, style)
-			if gate ~= "window" and gate ~= "future" and gate ~= "unknown item" then
+			if gate ~= "window" and gate ~= "future" and gate ~= "faction" and gate ~= "unknown item" then
 				local options = M.itemOptions(c.itemId, data, char, style)
 				table.sort(options, optionLess(c.gain))
 				if #options > 0 then

@@ -280,6 +280,12 @@ function S.ApplyInbox(sv, inbox)
 				rec.del = rp.del
 				report.applied[#report.applied + 1] = pre .. "deleted"
 			end
+			-- an edit later than the delete brings the preset back (the server leaves such a
+			-- delete out; a delete kept here would hide the preset again)
+			if rec.del then
+				local newest = MaxClock({ rec.meta, rec.caps, rec.weapon, rec.options, rec.stats, rec.effectValues, rec.setBonusValues })
+				if Later(newest, rec.del) then rec.del = nil end
+			end
 		end
 	end
 	for _, c in ipairs(report.conflicts) do
