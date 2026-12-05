@@ -839,7 +839,7 @@ ns.DEFAULTS = {
 			levelWindow = "now", -- now | ahead | range: which upgrades count (Plan.Window)
 			levelAhead = 5, -- "ahead": this many levels above yours
 			levelMin = 1, levelMax = 60, -- "range"
-			sheet = { enabled = true, open = false, badges = true, docked = true, scale = 1, width = 460, x = 0, y = 0, moved = false },
+			sheet = { enabled = true, open = false, badges = true, docked = true, scale = 1, width = 500, x = 0, y = 0, moved = false },
 			book = { scale = 1, point = "CENTER", x = 0, y = 0, moved = false, chapter = "next" },
 		},
 		-- Rock Bottom (Mining.lua), the miner's memoir. Its page fonts, text size and the diary

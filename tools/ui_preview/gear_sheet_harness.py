@@ -140,7 +140,7 @@ function CreateFrame(kind, name, parent, template)
   return f
 end
 local ns = SanctuaryUI
-ns.Art = { Require = function() return true end, Apply = function() return true end, Path = function(k) return "Art/" .. tostring(k) end }
+ns.Art = { Require = function(k) return "Art/" .. tostring(k) end, Apply = function() return true end, Path = function(k) return "Art/" .. tostring(k) end }
 ns.Fonts = { Set = function(fs, which, size) if fs.SetFont then fs:SetFont("x", size or 12) end return true end, Path = function() return "Fonts/x.ttf" end }
 ns.MakeMover = function() return CreateFrame("Frame") end
 function GetMoney() return 1234567 end
@@ -204,17 +204,19 @@ ok(btn and btn.shown, "Upgrades button on the sheet")
 btn.scripts.OnClick(btn)
 local panel = SanctuaryUIGearPanel
 ok(panel and panel.shown and Gear.Opt().sheet.open == true, "button opens the pane")
-ok(panel.w == 460, "pane width 460: " .. tostring(panel.w))
-ok(panel.listTop and panel.listTop > 100, "list starts below the chips and tabs: " .. tostring(panel.listTop))
--- chips and tabs don't overlap: every chip sits above the tab row
-local tabY = panel.tabUp.points[1][5]
-local overlap = false
-for _, c in ipairs(panel.chips) do if c.points[1][5] <= tabY + 10 then overlap = true end end
-if panel.onePer.points[1][5] <= tabY + 10 then overlap = true end
-ok(not overlap, "chips above the tabs (tab row y " .. tabY .. ")")
+ok(panel.w == 500, "pane width 500: " .. tostring(panel.w))
+ok(panel.listTop and panel.listTop > 150, "list starts below the header and the search line: " .. tostring(panel.listTop))
+ok(#panel.tabs == 6, "six side tabs: " .. #panel.tabs)
+for i, t in ipairs(panel.tabs) do
+  local p = t.points[1]
+  ok(p[2] == panel and p[3] == "TOPRIGHT" and p[4] < 0, "tab " .. i .. " hangs off the pane's right edge")
+end
 local when
-for _, f in ipairs(ALL) do if rawget(f, "chip") and f.shown and f.chip.text and f.chip.text ~= "" then when = when or f.chip.text end end
-ok(when and (when:find("^Now") or when:find("^Soon") or when:find("^Later")), "row says when: " .. tostring(when))
+for _, f in ipairs(ALL) do if rawget(f, "when") and f.shown and f.when.text and f.when.text ~= "" then when = when or f.when.text end end
+ok(when and (when:find("^Now") or when:find("^Soon") or when:find("^Later") or when:find("^at ")), "row says when: " .. tostring(when))
+local glowW, grooveW
+for _, f in ipairs(ALL) do if rawget(f, "glow") and f.shown and rawget(f, "entry") then glowW, grooveW = glowW or f.glow.w, grooveW or f.groove.w end end
+ok(glowW and grooveW and glowW > 0 and glowW <= grooveW + 0.01, ("gain glow fits the groove: %s of %s"):format(tostring(glowW), tostring(grooveW)))
 local p1 = panel.points[1]
 ok(p1 and p1[1] == "TOPLEFT" and p1[2] == CharacterFrame and p1[3] == "TOPRIGHT", "docked to the sheet's right edge")
 ok(panel.window.t.text and panel.window.t.text:find("usable now %(level 60%)"), "window line: " .. tostring(panel.window.t.text))
@@ -262,12 +264,12 @@ ok(starts == 0, "a bag update doesn't rebuild: " .. starts)
 local badge
 for _, f in ipairs(ALL) do if rawget(f, "slot") and rawget(f, "entries") and f.shown then badge = badge or f end end
 badge.scripts.OnClick(badge)
-ok(Sheet.view == badge.slot and panel.tabUp.t.text == ns.GearStats.SLOT[badge.slot].label:upper(), "badge click lists the slot: " .. tostring(panel.tabUp.t.text))
+ok(Sheet.view == badge.slot and panel.window.t.text == ns.GearStats.SLOT[badge.slot].label .. " upgrades", "badge click lists the slot: " .. tostring(panel.window.t.text))
 local listed = 0
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then listed = listed + 1 end end
 ok(listed >= 1 and panel.back.shown, "slot rows: " .. listed .. ", back link shown")
 panel.back.scripts.OnClick(panel.back)
-ok(Sheet.view == nil and panel.tabUp.t.text == "UPGRADES", "back to all")
+ok(Sheet.view == nil and panel.title.text == "UPGRADES" and panel.window.t.text:find("^Showing"), "back to all")
 -- search, chips, sort, one per slot
 local function shownRows() local n = 0 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") then n = n + 1 end end return n end
 Gear.Opt().sheet.filters = nil
@@ -278,15 +280,17 @@ local allBracers = true
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not f.name.text:lower():find("bracers") and not f.line.text:lower():find("bracers") then allBracers = false end end
 ok(allBracers, "search 'bracers': " .. shownRows() .. " rows, all matching")
 panel.search:SetText("") panel.search.scripts.OnTextChanged(panel.search)
-local questChip
-for _, c in ipairs(panel.chips) do if c.key == "quest" then questChip = c end end
-IsShiftKeyDown = function() return true end
-questChip.scripts.OnClick(questChip)
-IsShiftKeyDown = function() return SHIFT end
+local questTab = panel.tabs[2]
+questTab.scripts.OnClick(questTab)
 local onlyQuests = true
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not f.line.text:find("^Reward from") then onlyQuests = false end end
-ok(onlyQuests and shownRows() > 0, "shift-click Quests: only quest rewards (" .. shownRows() .. ")")
-for _, c in ipairs(panel.chips) do Gear.Opt().sheet.filters[c.key] = true end
+ok(onlyQuests and shownRows() > 0, "Quests tab: only quest rewards (" .. shownRows() .. ")")
+local vendorTab = panel.tabs[4]
+vendorTab.scripts.OnClick(vendorTab)
+local onlyBuys = true
+for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not (f.line.text:find("^Sold by") or f.line.text:find("auction")) then onlyBuys = false end end
+ok(onlyBuys and shownRows() > 0, "Vendors tab: only things to buy (" .. shownRows() .. ")")
+panel.tabs[1].scripts.OnClick(panel.tabs[1])
 Gear.Opt().sheet.filters.bop = false
 Sheet.Refresh()
 local boeOnly = true
@@ -298,9 +302,9 @@ ok(panel.sort.t.text == "Sort: Biggest", "sort switch: " .. panel.sort.t.text)
 local before = Sheet.offset or 0
 panel.scripts.OnMouseWheel(panel, -1)
 ok((Sheet.offset or 0) > before, "mouse wheel scrolls: offset " .. tostring(Sheet.offset))
-panel.tabShop.scripts.OnClick(panel.tabShop)
-ok(Sheet.tab == "shop" and panel.tabShop.t.text:find("SHOPPING LIST"), "shopping tab")
-panel.tabUp.scripts.OnClick(panel.tabUp)
+panel.tabs[6].scripts.OnClick(panel.tabs[6])
+ok(Gear.Opt().sheet.filters.tab == "shop" and panel.title.text == "SHOPPING LIST" and not panel.search.shown, "shopping tab")
+panel.tabs[1].scripts.OnClick(panel.tabs[1])
 Plan.Start = realStart
 -- worn item tooltip names the best upgrade
 local l = AddTip(LINK(14849))
@@ -336,12 +340,14 @@ Gear.Opt().levelWindow = "now"
 -- shopping list rows
 Plan.Add(Plan.results.top[1])
 Sheet.Refresh()
-Sheet.tab = "shop"
+Gear.Opt().sheet.filters.tab = "shop"
 Sheet.Refresh()
-local shop = 0
-for _, f in ipairs(ALL) do if rawget(f, "shop") and f.shown then shop = shop + 1 end end
+local shop, shopLine = 0, nil
+for _, f in ipairs(ALL) do if rawget(f, "shop") and f.shown then shop = shop + 1 shopLine = f.line.text end end
 ok(shop == 1, "shopping list row on the panel")
-Sheet.tab = nil
+ok(shopLine and not shopLine:find("Horde") and shopLine ~= "Elsewhere", "shopping row says where: " .. tostring(shopLine))
+ok(panel.window.t.text:find("^1 on your list"), "shopping count: " .. tostring(panel.window.t.text))
+Gear.Opt().sheet.filters.tab = "all"
 -- close the panel with x, sheet closing hides all
 Gear.Slash("")
 ok(not panel.shown, "/sug closes the pane")

@@ -47,6 +47,9 @@ ns.Art.slots = {
 	cookbook = { file = "cookbook.png", lazy = true },
 	-- Rock Bottom's own header and tabs (Mining.lua); its page and pop-up are the journal's.
 	rockbottom = { file = "rockbottom.png", lazy = true },
+	-- Gear Upgrades' Ledger pane (GearSheet.lua; tools/build_gear_art.py): D3's Details panel,
+	-- its stat row without the glow, the glow strip, red side tabs.
+	gearLedger = { file = "gear-ledger.png", lazy = true },
 	-- The books' slim headers and their profession windows' (Book.lua, BookDock.lua).
 	bookHeaders = { file = "book-headers.png", lazy = true },
 	-- The damage meter's Run Report (RunReport.lua): its header (crossed swords) and page tabs.

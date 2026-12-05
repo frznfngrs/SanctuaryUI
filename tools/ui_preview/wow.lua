@@ -69,6 +69,8 @@ function W:CreateTexture(name, layer, template, sub)
 	t.layer, t.sub = LAYERS[layer or "ARTWORK"] or 2, sub or 0
 	return t
 end
+function W:CreateMaskTexture(name) return new("Mask", self, name) end
+function W:AddMaskTexture(m) self.mask = m end
 function W:CreateFontString(name, layer)
 	local t = new("FontString", self, name)
 	t.layer, t.sub = LAYERS[layer or "OVERLAY"] or 3, 0

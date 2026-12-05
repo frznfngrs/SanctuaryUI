@@ -21,6 +21,9 @@ exec(compile(setup, "gear_sheet_harness setup", "exec"), {"__name__": "setup", "
 lupa.LuaRuntime = real
 render.lua.execute(r'''
 local ns = SanctuaryUI
+ns.Log = function(fmt, ...) io.write(string.format(fmt, ...), "\n") end
+-- the real atlas, so the drawer can cut it
+ns.Art.Require = function(slot) return slot == "gearLedger" and "Interface\\AddOns\\SanctuaryUI\\Art\\gear-ledger.png" or nil end
 CharacterFrame = CreateFrame("Frame", "CharacterFrame")
 function CharacterFrame:GetFrameStrata() return "MEDIUM" end
 CharacterFrame.shown = true
@@ -44,3 +47,28 @@ ns.GearSheet.Refresh()
 ''')
 render.draw(os.path.join(OUT, "gear-pane.png"), "SanctuaryUIGearPanel", K=1.0)
 print("wrote", os.path.join(OUT, "gear-pane.png"))
+render.lua.execute(r'''
+local ns = SanctuaryUI
+local S = ns.GearSheet
+local r = ns.GearPlan.results
+for _, key in ipairs({ "FINGER1", "WRIST", "CHEST", "HEAD" }) do
+	if r and r.slots[key] and #r.slots[key] > 1 then S.view = key break end
+end
+io.write("slot view: ", tostring(S.view), "\n")
+S.Refresh()
+''')
+render.draw(os.path.join(OUT, "gear-pane-head.png"), "SanctuaryUIGearPanel", K=1.0)
+render.lua.execute(r'''
+local ns = SanctuaryUI
+local S = ns.GearSheet
+S.view = nil
+local r = ns.GearPlan.results
+local e = r and r.top and r.top[1]
+if e then ns.GearPlan.Add(e) end
+local e2 = r and r.top and r.top[2]
+if e2 then ns.GearPlan.Add(e2) end
+ns.Gear.Opt().sheet.filters.tab = "shop"
+S.Refresh()
+''')
+render.draw(os.path.join(OUT, "gear-pane-shop.png"), "SanctuaryUIGearPanel", K=1.0)
+print("wrote the head and shopping views")

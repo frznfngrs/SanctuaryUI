@@ -499,14 +499,15 @@ function Plan.EntryId(charId, itemId)
 end
 
 -- Add an upgrade to the shopping list (state "want").
-function Plan.Add(e)
+-- shown: the way to get it the pane showed (a planner option), so the list says the same.
+function Plan.Add(e, shown)
 	local Gear, Sync = ns.Gear, ns.GearSync
 	local sv = Gear.SV()
 	local charId = ns.GearChar.Id(sv)
 	if not charId then return end
 	local key, _ = e.option and e.option.source and Plan.Destination(e.option.source)
 	Sync.Put(sv, sv.shopping, Plan.EntryId(charId, e.id), { state = "want", addedBy = "user", itemId = e.id, charId = charId,
-		gain = e.overallGain, dest = key, name = e.item and e.item.name })
+		gain = e.overallGain, dest = key, name = e.item and e.item.name, line = shown and shown.label or (e.option and e.option.line) })
 end
 
 function Plan.SetState(entryId, state)
@@ -532,7 +533,11 @@ function Plan.Shopping()
 			local dest, title = "other", "Elsewhere"
 			if sources[1] then
 				local best = Plan.Best(v.gain or 0, sources, { playstyle = Gear.Opt().playstyle })
-				dest, title = Plan.Destination(best and best.source or sources[1])
+				local fallback = sources[1]
+				for _, src in ipairs(sources) do
+					if not src.otherSide then fallback = src break end
+				end
+				dest, title = Plan.Destination(best and best.source or fallback)
 			end
 			local g = byKey[dest]
 			if not g then

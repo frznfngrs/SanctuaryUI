@@ -2800,7 +2800,7 @@ local function GearArgs()
 			badges = Toggle(5.2, "Badges on the character sheet's slots", "A green badge on slots with an upgrade; hover for the best few and where they come from.", "gear.sheet", "badges"),
 			docked = Toggle(5.3, "Dock the panel to the sheet", "Off: drag the panel by its header anywhere.", "gear.sheet", "docked"),
 			panelScale = Range(5.4, "Pane size", nil, "gear.sheet", "scale", 0.6, 1.6, 0.01, true),
-			panelWidth = Range(5.5, "Pane width", nil, "gear.sheet", "width", 360, 700, 10),
+			panelWidth = Range(5.5, "Pane width", nil, "gear.sheet", "width", 420, 700, 10),
 			quest = Toggle(6, "Mark the best quest reward", "Rings the reward that's the biggest upgrade, or the best vendor price when none is. It never picks for you.", "gear", "questHelper"),
 			loot = Toggle(7, "Say it on loot rolls", "A line over group loot rolls: an upgrade for you (and how much), or not.", "gear", "lootHelper"),
 		}, { disabled = off }),

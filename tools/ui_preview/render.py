@@ -18,7 +18,7 @@ import resource
 resource.setrlimit(resource.RLIMIT_AS, (3 << 30, 3 << 30))
 
 import lupa.lua51 as lupa
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.normpath(os.path.join(HERE, "..", "..", "SanctuaryUI"))
@@ -170,7 +170,7 @@ def draw(out, root_name, K=2.0, pad=50):
     for o in objs:
         if T(o, "kind") not in ("Texture", "FontString") or not visible(o):
             continue
-        if T(o, "layer") == 4 or T(o, "blend") == "ADD":
+        if T(o, "layer") == 4:
             continue
         w, under = o, False
         while w is not None:
@@ -232,6 +232,21 @@ def draw(out, root_name, K=2.0, pad=50):
             if vc is not None:
                 ch = piece.split()
                 piece = Image.merge("RGBA", [ch[j].point(lambda v, k=m[j]: min(255, v * k)) for j in range(3)] + [ch[3].point(lambda v, k=m[3]: v * k)])
+            mk = T(o, "mask")
+            if mk is not None and "Portrait" in str(T(mk, "tex")):
+                # a round mask (TempPortraitAlphaMask): cut the piece to the circle
+                circle = Image.new("L", (w, h), 0)
+                ImageDraw.Draw(circle).ellipse((0, 0, w - 1, h - 1), fill=255)
+                piece.putalpha(ImageChops.darker(piece.split()[3], circle))
+            if T(o, "blend") == "ADD":
+                # additive light: colour times alpha, added to what's under it
+                import numpy as np
+                base = np.array(img.crop((x0, y0, x0 + w, y0 + h))).astype(np.float32)
+                pc = np.array(piece).astype(np.float32)
+                add = pc[..., :3] * (pc[..., 3:4] / 255.0)
+                base[..., :3] = np.minimum(255, base[..., :3] + add)
+                img.paste(Image.fromarray(base.astype(np.uint8)), (x0, y0))
+                continue
             img.alpha_composite(piece, (x0, y0))
         else:
             text = T(o, "text")
