@@ -2820,6 +2820,78 @@ local function GearArgs()
 				if ns.GearBook and ns.GearBook.Open then ns.GearBook.Open("weights") end
 			end },
 		}, { disabled = off }),
+		advanced = Tab(4.5, "Advanced", (function()
+			-- Numbers for every stat the weights use (and any you add), the caps, and enchants.
+			-- A change to shipped weights makes your own copy first ("... (mine)").
+			local function Current()
+				local G2 = Gear()
+				return G2 and G2.sv and G2.Preset()
+			end
+			local function Mine()
+				local G2 = Gear()
+				local p = Current()
+				if not p then return end
+				if not p.builtIn and p.id and p.id:find("^user:") then return p end
+				local copy = ns.GearPresets.Fork(p, "user:" .. ns.GearChar.NewId(), (p.name or "Weights") .. " (mine)")
+				copy.class = ns.GearChar.Class()
+				ns.GearSync.SavePreset(G2.sv, copy)
+				G2.Choose(copy.id)
+				return copy
+			end
+			local function Save(p)
+				ns.GearSync.SavePreset(Gear().sv, p)
+				Gear().Invalidate()
+			end
+			local args = {
+				note = Note(1, function()
+					local p = Current()
+					return p and ("Editing: %s.%s"):format(p.name, p.builtIn and " Your first change makes your own copy." or "") or "Weights load after a restart of the game."
+				end),
+				add = Width({
+					type = "select", order = 2, name = "Add a stat",
+					values = function()
+						local out = {}
+						local p = Current()
+						for _, st in ipairs(ns.GearStats.LIST) do
+							if st.group ~= "type" and not (p and p.stats and p.stats[st.key]) then out[st.key] = st.label end
+						end
+						return out
+					end,
+					get = function() return nil end,
+					set = function(_, key) local p = Mine() if p then p.stats[key] = 0.1 Save(p) end end,
+				}, HALF),
+				capPct = Width({
+					type = "range", order = 3, name = "Hit cap (percent)", min = 0, max = 20, step = 0.5,
+					desc = "Hit above this counts at the \"over cap\" share. 0: no cap.",
+					get = function() local p = Current() local c = p and p.caps and p.caps[1] return c and c.targetPercent or 0 end,
+					set = function(_, v)
+						local p = Mine()
+						if not p then return end
+						if v <= 0 then p.caps = {} else
+							p.caps = { { stat = "HIT_RATING", targetPercent = v, over = (p.caps and p.caps[1] and p.caps[1].over) or 0, nonGearPercent = "auto", label = ("Hit cap (%s%%)"):format(v) } }
+						end
+						Save(p)
+					end,
+				}, THIRD),
+				capOver = Width({
+					type = "range", order = 4, name = "Hit past the cap counts", min = 0, max = 1, step = 0.05, isPercent = true,
+					get = function() local p = Current() local c = p and p.caps and p.caps[1] return c and c.over or 0 end,
+					set = function(_, v) local p = Mine() if p and p.caps and p.caps[1] then p.caps[1].over = v Save(p) end end,
+					disabled = function() local p = Current() return not (p and p.caps and p.caps[1]) end,
+				}, THIRD),
+			}
+			for i, st in ipairs(ns.GearStats.LIST) do
+				if st.group ~= "type" then
+					args["w_" .. st.key] = Width({
+						type = "range", order = 10 + i, name = st.label, min = -2, max = 10, softMin = 0, softMax = 3, step = 0.01, bigStep = 0.05,
+						hidden = function() local p = Current() return not (p and p.stats and p.stats[st.key] ~= nil) end,
+						get = function() local p = Current() return p and p.stats[st.key] or 0 end,
+						set = function(_, v) local p = Mine() if p then p.stats[st.key] = v ~= 0 and v or nil Save(p) end end,
+					}, THIRD)
+				end
+			end
+			return args
+		end)(), { disabled = off }),
 		strings = Tab(5, "Import / Export", {
 			note = Note(1, "Share weights as a string (starts with !SUG1!) or bring in a Pawn scale tag: ( Pawn: v1: \"Name\": Strength=1, ... ). An import becomes one of your presets and this character switches to it."),
 			box = Width({ type = "input", order = 2, name = "Paste here", multiline = 6,
