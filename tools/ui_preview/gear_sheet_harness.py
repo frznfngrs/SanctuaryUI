@@ -205,7 +205,20 @@ btn.scripts.OnClick(btn)
 local panel = SanctuaryUIGearPanel
 ok(panel and panel.shown and Gear.Opt().sheet.open == true, "button opens the pane")
 ok(panel.w == 500, "pane width 500: " .. tostring(panel.w))
-ok(panel.listTop and panel.listTop > 150, "list starts below the header and the search line: " .. tostring(panel.listTop))
+ok(panel.listTop and panel.listTop > 80, "list starts below the header and the search line: " .. tostring(panel.listTop))
+do
+  local shown, bad = 0, {}
+  for _, f in ipairs(ALL) do
+    if rawget(f, "entry") and f.shown and not rawget(f, "shop") then
+      shown = shown + 1
+      local g = f.gain.text or ""
+      if g:find("\226\137\136") or g == "same" then bad[#bad + 1] = "gain " .. g end
+      if (f.when.text or ""):find("\226\128\147") then bad[#bad + 1] = "range " .. f.when.text end
+    end
+  end
+  ok(#bad == 0, "rows: no 'equal' rows, no hour ranges (" .. table.concat(bad, ", ") .. ")")
+  ok(panel.h < 720 and panel.h >= panel.listTop + shown * 70, ("pane fits its %d rows: %d px"):format(shown, panel.h))
+end
 ok(#panel.tabs == 6, "six side tabs: " .. #panel.tabs)
 for i, t in ipairs(panel.tabs) do
   local p = t.points[1]

@@ -42,7 +42,7 @@ ns.GearSheet.Refresh()
 local f = ns.GearPlan.frame
 for i = 1, 5000 do if not (f and f.scripts.OnUpdate) then break end f.scripts.OnUpdate(f, 0.016) end
 ns.GearSheet.Refresh()
-SanctuaryUIGearPanel:SetHeight(700)
+-- the pane sizes itself to its rows
 ns.GearSheet.Refresh()
 ''')
 render.draw(os.path.join(OUT, "gear-pane.png"), "SanctuaryUIGearPanel", K=1.0)

@@ -155,10 +155,9 @@ end
 local panel
 local rows = {}
 local ATLAS = 2048
-local ART_W = 443 -- the Details window's width in the atlas
-local INNER = 30 -- its frame, each side
-local PANEL = { head = { 0, 0, 443, 118 }, body = { 0, 118, 443, 1000 }, foot = { 0, 1000, 443, 1210 } }
-local FOOT_H = 150 -- the stone foot, drawn a little shorter than the art
+local ANGEL = { x0 = 30, y0 = 150, x1 = 413, y1 = 990 } -- the Details window's angel, inside its frame
+local HEAD_H, FOOT_H = 34, 50 -- the title bar; the foot (notes, your spec)
+local MAX_ROWS = 7
 -- A row is cut in three: the socket and groove, the box (stretched to fill the width), its end.
 local ROWART = { x = 512, y = 0, w = 484, h = 116, cut1 = 272, cut2 = 452 }
 local ROW_H = 70
@@ -201,11 +200,23 @@ function Sheet.Width()
 	return math.max(420, math.min(700, Opt().width or 500))
 end
 
--- Pixels per atlas pixel of the Details window, and of a row; the content's side margin.
-local function K() return Sheet.Width() / ART_W end
+-- Pixels per atlas pixel of a row; the content's side margin.
 local function RowK() return ROW_H / ROWART.h end
 local function RowH() return ROW_H end
-local function Margin() return INNER * K() + 4 end
+local function Margin() return 12 end
+
+-- "~25 min", "~3 h", "~40 h", "100+ h"; luck: a drop's typical time, said as luck ("~40 h, with luck").
+function Sheet.Hours(h, luck)
+	local t
+	if h < 1 then
+		t = ("~%d min"):format(math.max(5, math.floor(h * 60 / 5 + 0.5) * 5))
+	elseif h < 100 then
+		t = ("~%d h"):format(math.floor(h + 0.5))
+	else
+		t = "100+ h"
+	end
+	return luck and (t .. ", luck varies") or t
+end
 
 -- "Now · 5 min", "Soon · ~2 h", "Later · ~3 weeks": when it's worth doing and how long it takes.
 local TIER = { now = "Now", soon = "Soon", later = "Later" }
@@ -218,13 +229,13 @@ function Sheet.When(o)
 	elseif o.kind == "vendor" or o.kind == "ah" then
 		time = M.fmtGold(o.gold)
 	elseif o.hoursLo and o.hoursHi then
-		time = "~" .. M.hoursRangeText(o.hoursLo, o.hoursHi)
+		time = Sheet.Hours(math.sqrt(math.max(o.hoursLo, 0.01) * o.hoursHi), o.hoursHi > 3 * o.hoursLo)
 	elseif o.kind == "quest" then
 		time = (o.steps or 1) == 1 and "one quest" or (o.steps .. " quests")
 	elseif o.kind == "craft" then
 		time = (o.skill and o.skill.self) and "craft it" or "ask a crafter"
 	else
-		time = "~" .. M.hoursText(o.timeHours or o.hours)
+		time = Sheet.Hours(o.timeHours or o.hours or 0)
 	end
 	return TIER[tier] .. "  \194\183  " .. time
 end
@@ -288,15 +299,16 @@ local function Row(i)
 	local bx = (ROWART.cut1 - 2) * k + 6
 	local bw = r:GetWidth() - bx - (ROWART.w - ROWART.cut2) * k - 4
 	r.name = Text(r, BodyFont(), 13, CREAM)
-	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -RowH() / 2 + 21)
+	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -7)
 	r.name:SetWidth(bw)
 	r.name:SetWordWrap(false)
 	r.line = Text(r, BodyFont(), 10, TAN)
-	r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
+	r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
 	r.line:SetWidth(bw)
-	r.line:SetWordWrap(false)
+	r.line:SetWordWrap(true)
+	if r.line.SetMaxLines then r.line:SetMaxLines(2) end
 	r.when = Text(r, BodyFont(), 11, AMBER)
-	r.when:SetPoint("TOPLEFT", r.line, "BOTTOMLEFT", 0, -2)
+	r.when:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", bx, 7)
 	r.when:SetWidth(bw)
 	r.when:SetWordWrap(false)
 	r:SetScript("OnEnter", function(self)
@@ -389,7 +401,7 @@ local function TabCoord(index, state)
 end
 
 local function Build()
-	local W, k = Sheet.Width(), K()
+	local W = Sheet.Width()
 	panel = CreateFrame("Frame", "SanctuaryUIGearPanel", UIParent)
 	panel:SetSize(W, 600)
 	panel.builtWidth = W
@@ -398,28 +410,55 @@ local function Build()
 	panel:EnableMouse(true)
 	panel:EnableMouseWheel(true)
 	panel:Hide()
-	local head = Piece("head", PANEL.head)
-	head:SetPoint("TOPLEFT")
-	head:SetPoint("TOPRIGHT")
-	head:SetHeight(PANEL.head[4] * k)
-	local foot = Piece("foot", PANEL.foot)
-	foot:SetPoint("BOTTOMLEFT")
-	foot:SetPoint("BOTTOMRIGHT")
-	foot:SetHeight(FOOT_H * k)
-	local body = Piece("body", PANEL.body)
-	body:SetPoint("TOPLEFT", head, "BOTTOMLEFT")
-	body:SetPoint("BOTTOMRIGHT", foot, "TOPRIGHT")
-	-- the angel stays behind the list, darkened so the rows read
-	local veil = panel:CreateTexture(nil, "BACKGROUND", nil, 2)
-	veil:SetPoint("TOPLEFT", body, "TOPLEFT", INNER * k, 0)
-	veil:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -INNER * k, 0)
-	veil:SetColorTexture(0, 0, 0, 0.25)
+	-- A light frame: dark glass, a thin bronze line, D3's angel faint behind the list.
+	local bg = panel:CreateTexture(nil, "BACKGROUND", nil, -8)
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.035, 0.03, 0.027, 0.95)
+	local angel = Piece("angel", { ANGEL.x0, ANGEL.y0, ANGEL.x1, ANGEL.y1 })
+	angel:SetDrawLayer("BACKGROUND", -6)
+	angel:SetPoint("TOPLEFT", 1, -HEAD_H)
+	angel:SetPoint("BOTTOMRIGHT", -1, 1)
+	angel:SetAlpha(Art() and 0.4 or 0)
+	panel.angel = angel
+	local function Line(r, g, b, a, inset)
+		for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+			local t = panel:CreateTexture(nil, "BORDER")
+			t:SetColorTexture(r, g, b, a)
+			if side == "TOP" or side == "BOTTOM" then
+				t:SetPoint(side .. "LEFT", inset, side == "TOP" and -inset or inset)
+				t:SetPoint(side .. "RIGHT", -inset, side == "TOP" and -inset or inset)
+				t:SetHeight(1)
+			else
+				t:SetPoint("TOP" .. side, side == "LEFT" and inset or -inset, -inset)
+				t:SetPoint("BOTTOM" .. side, side == "LEFT" and inset or -inset, inset)
+				t:SetWidth(1)
+			end
+		end
+	end
+	Line(0, 0, 0, 0.9, 0)
+	Line(0.55, 0.42, 0.2, 0.85, 1)
+	-- the title bar and a fading rule under it
+	local bar = panel:CreateTexture(nil, "BACKGROUND", nil, -4)
+	bar:SetPoint("TOPLEFT", 2, -2)
+	bar:SetPoint("TOPRIGHT", -2, -2)
+	bar:SetHeight(HEAD_H - 2)
+	bar:SetColorTexture(0.11, 0.07, 0.05, 0.9)
+	local rule = panel:CreateTexture(nil, "BORDER")
+	rule:SetPoint("TOPLEFT", 2, -HEAD_H)
+	rule:SetPoint("TOPRIGHT", -2, -HEAD_H)
+	rule:SetHeight(1)
+	rule:SetColorTexture(0.55, 0.42, 0.2, 0.7)
+	panel.footRule = panel:CreateTexture(nil, "BORDER")
+	panel.footRule:SetPoint("BOTTOMLEFT", 2, FOOT_H)
+	panel.footRule:SetPoint("BOTTOMRIGHT", -2, FOOT_H)
+	panel.footRule:SetHeight(1)
+	panel.footRule:SetColorTexture(0.55, 0.42, 0.2, 0.45)
 
-	-- drag by the header when not docked
+	-- drag by the title bar when not docked
 	local grip = CreateFrame("Frame", nil, panel)
 	grip:SetPoint("TOPLEFT")
-	grip:SetPoint("TOPRIGHT", -40, 0)
-	grip:SetHeight(PANEL.head[4] * k)
+	grip:SetPoint("TOPRIGHT", -36, 0)
+	grip:SetHeight(HEAD_H)
 	grip:EnableMouse(true)
 	grip:RegisterForDrag("LeftButton")
 	grip:SetScript("OnDragStart", function() if Opt().docked == false then panel:StartMoving() end end)
@@ -430,19 +469,27 @@ local function Build()
 		local px, py = UIParent:GetCenter()
 		if x and px then Opt().x, Opt().y, Opt().moved = x - px, y - py, true end
 	end)
-	panel.title = Text(panel, TitleFont(), 18, GOLD, "CENTER")
-	panel.title:SetPoint("CENTER", panel, "TOPLEFT", W / 2, -92 * k)
+	panel.title = Text(panel, TitleFont(), 15, GOLD, "LEFT")
+	panel.title:SetPoint("LEFT", panel, "TOPLEFT", 14, -HEAD_H / 2)
 	panel.title:SetText("UPGRADES")
-	-- the art's own X: a button over it
+	-- D3's little X, cut from the window art
 	local close = CreateFrame("Button", nil, panel)
-	close:SetSize(32 * k, 32 * k)
-	close:SetPoint("TOPLEFT", 402 * k, -10 * k)
+	close:SetSize(22, 22)
+	close:SetPoint("RIGHT", panel, "TOPRIGHT", -7, -HEAD_H / 2)
+	close.t = close:CreateTexture(nil, "ARTWORK")
+	close.t:SetAllPoints()
+	if Art() then
+		close.t:SetTexture(Art())
+		Coords(close.t, 402, 10, 432, 42)
+	else
+		close.t:SetColorTexture(0.5, 0.15, 0.1, 1)
+	end
 	close:SetScript("OnClick", function() Opt().open = false Sheet.Refresh() end)
 	local closeHl = close:CreateTexture(nil, "HIGHLIGHT")
 	closeHl:SetAllPoints()
 	closeHl:SetColorTexture(1, 0.6, 0.3, 0.25)
 
-	local top = PANEL.head[4] * k + 6
+	local top = HEAD_H + 10
 	-- search, sort
 	local search = CreateFrame("EditBox", nil, panel)
 	local m = Margin()
@@ -510,7 +557,7 @@ local function Build()
 	for i, fdef in ipairs(FILTERS) do
 		local t = CreateFrame("Button", nil, panel)
 		t:SetSize(40, 60)
-		t:SetPoint("TOPLEFT", panel, "TOPRIGHT", -14, -(PANEL.head[4] * k + 8 + (i - 1) * 54))
+		t:SetPoint("TOPLEFT", panel, "TOPRIGHT", -12, -(HEAD_H + 6 + (i - 1) * 54))
 		t.art = t:CreateTexture(nil, "ARTWORK")
 		t.art:SetAllPoints()
 		local art = Art()
@@ -538,10 +585,10 @@ local function Build()
 	panel.status:SetWordWrap(true)
 	panel.foot = Text(panel, BodyFont(), 11, TAN, "CENTER")
 	panel.foot:SetWordWrap(true)
-	panel.foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 62 * k)
+	panel.foot:SetPoint("BOTTOM", panel, "BOTTOM", 0, 28)
 	panel.foot:SetWidth(W - 2 * m - 20)
 	panel.spec = Text(panel, BodyFont(), 11, TAN, "CENTER")
-	panel.spec:SetPoint("BOTTOM", panel, "BOTTOM", 0, 36 * k)
+	panel.spec:SetPoint("BOTTOM", panel, "BOTTOM", 0, 10)
 	panel.weights = Word(panel, "weights", 11, function() if ns.Options and ns.Options.Open then ns.Options.Open("gear") end end, "Pick other weights, or edit them.")
 	panel.weights:SetPoint("LEFT", panel.spec, "RIGHT", 6, 0)
 	panel:SetScript("OnMouseWheel", function(_, delta)
@@ -574,11 +621,11 @@ local function Place()
 			gap = (tabRight - right) * (tab:GetEffectiveScale() / CharacterFrame:GetEffectiveScale()) + 4
 		end
 		panel:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", gap, 0)
-		panel:SetHeight(math.max(720, (CharacterFrame:GetHeight() or 560)) / (opt.scale or 1))
+
 	else
 		panel:SetFrameStrata("MEDIUM")
 		panel:SetPoint("CENTER", UIParent, "CENTER", opt.x or 0, opt.y or 0)
-		panel:SetHeight(720)
+
 	end
 end
 
@@ -603,6 +650,13 @@ local function ShownOption(e, kinds)
 	end
 end
 
+-- The gain a row shows: for one slot, against what's in it; an empty slot, or the whole list,
+-- against your whole loadout.
+local function GainOf(e)
+	if Sheet.view and not e.result.newSlot then return e.slotGain or 0 end
+	return e.overallGain or 0
+end
+
 local function Visible(r)
 	local f = Filters()
 	local kinds = FilterDef(f.tab).kinds or FILTERS[1].kinds
@@ -610,7 +664,8 @@ local function Visible(r)
 	local source = Sheet.view and (r.slots[Sheet.view] or {}) or r.top
 	local out = {}
 	for _, e in ipairs(source) do
-		if not e.future and f[BindKey(e)] then
+		-- under half a percent isn't worth a trip
+		if not e.future and f[BindKey(e)] and GainOf(e) >= 0.005 then
 			local o = ShownOption(e, kinds)
 			if o and (q == "" or (e.item.name or ""):lower():find(q, 1, true) or o.label:lower():find(q, 1, true)) then
 				out[#out + 1] = { e = e, o = o }
@@ -660,8 +715,19 @@ local function Visible(r)
 end
 
 local function Room()
-	local k = K()
-	return math.max(1, math.floor((panel:GetHeight() - panel.listTop - FOOT_H * k + 8) / (RowH() + 2)))
+	return MAX_ROWS
+end
+
+-- The pane is as tall as its rows (room for the side tabs at least); the angel behind them is
+-- cut to the same shape so it never stretches.
+local function Fit(n)
+	local h = panel.listTop + math.max(2, n or 0) * (RowH() + 2) + FOOT_H + 8
+	h = math.max(h, HEAD_H + 6 + 6 * 54 + 6)
+	panel:SetHeight(h)
+	local w = Sheet.Width() - 2
+	local artW = ANGEL.x1 - ANGEL.x0
+	local artH = math.min(ANGEL.y1 - ANGEL.y0, artW * (h - HEAD_H - 1) / w)
+	if Art() then Coords(panel.angel, ANGEL.x0, ANGEL.y0, ANGEL.x1, ANGEL.y0 + artH) end
 end
 
 local function PlaceRow(row, i)
@@ -681,12 +747,6 @@ local function ShowUpgrades(r)
 	local list = Visible(r)
 	local room = Room()
 	Sheet.offset = math.max(0, math.min(Sheet.offset or 0, math.max(0, #list - room)))
-	-- the gain a row shows: for one slot, against what's in it; an empty slot, or the whole
-	-- list, against your whole loadout
-	local function GainOf(e)
-		if Sheet.view and not e.result.newSlot then return e.slotGain or 0 end
-		return e.overallGain or 0
-	end
 	local biggest = 0
 	for _, x in ipairs(list) do
 		local g = GainOf(x.e)
@@ -710,6 +770,7 @@ local function ShowUpgrades(r)
 		row.glow:SetVertexColor(0.42, 0.95, 0.30, 0.7)
 		row.glow:Show()
 		row.gain:SetText(Score.FormatGain(gain) or "new")
+		if math.abs(gain) < 0.005 then row.gain:SetText("same") end
 		row.gain:SetTextColor(BRIGHT[1], BRIGHT[2], BRIGHT[3])
 		row.line:SetText(o.label)
 		row.when:SetText((e.atLevel and ("at " .. e.atLevel .. "  \194\183  ") or "") .. Sheet.When(o))
@@ -724,6 +785,7 @@ local function ShowUpgrades(r)
 			Sheet.Refresh()
 		end)
 		row:Show()
+		Sheet.shownRows = i
 	end
 	if #list == 0 then
 		Status((Sheet.query or "") ~= "" and "Nothing matches the search." or "Nothing of this kind at your level. Try another tab, or widen what's showing.")
@@ -765,6 +827,7 @@ local function ShowShopping()
 			Sheet.Refresh()
 		end)
 		row:Show()
+		Sheet.shownRows = i
 	end
 	if #flat == 0 then Status("Nothing on your list yet. Click an upgrade to add it.") end
 end
@@ -793,6 +856,7 @@ local function Fill()
 	panel.title:SetText(shop and "SHOPPING LIST" or "UPGRADES")
 	Sheet.PaintTabs()
 	for _, row in ipairs(rows) do row:Hide() end
+	Sheet.shownRows = 0
 	panel.status:Hide()
 	panel.spec:SetText(SpecLine())
 	local data = ns.GearSources.Load()
@@ -816,6 +880,7 @@ local function Fill()
 	local alts = Sheet.AltNote()
 	if alts and #lines < 2 then lines[#lines + 1] = alts end
 	panel.foot:SetText(table.concat(lines, "\n"))
+	Fit(Sheet.shownRows)
 	if Plan.building then C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end) end
 end
 
