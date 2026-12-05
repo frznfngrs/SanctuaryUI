@@ -132,6 +132,7 @@ lua.execute('ns_InvWindow = {} SanctuaryUI.InvWindow = ns_InvWindow')
 for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearBags', 'GearQuest', 'GearCapture', 'GearProbe']:
     load(f'{SRC}/{f}.lua')
 
+lua.execute('OUT_DIR = "/tmp/claude-1000/-home-codym-wow3dui/f56e2346-5aad-42b4-9a39-5c11ad915d29/scratchpad"')
 result = lua.execute(r'''
 local ns = SanctuaryUI
 local Gear = ns.Gear
@@ -344,6 +345,15 @@ ns.GearQuest.Update()
 local m
 for _, w in ipairs(ALL) do if rawget(w, "button") == b2 then m = w end end
 ok(m and m.shown and rawget(m, "text") and m.text.text and m.text.text:find("Best for you"), "best quest reward marked: " .. tostring(m and m.text.text))
+
+-- a character string for the portal
+local cs, cerr = Gear.ExportCharacter()
+ok(type(cs) == "string" and cs:sub(1, 6) == "!SUG1!", "character export: " .. tostring(cerr))
+local back = ns.GearSync.Decode(cs)
+ok(back and back.kind == "character" and back.character.class == "WARRIOR" and back.character.equipped.HEAD.itemId == 100 and back.items["100"].stats.STRENGTH == 15,
+  "character export carries class, gear and live stats")
+ok(not cs:find("Whitemale") and back.character.name == "Forearms" and back.character.charIndex == nil, "no surname, realm or local index in it")
+local fh = io.open(OUT_DIR .. "/character.txt", "wb") fh:write(cs) fh:close()
 
 -- levelling preset below 60
 LEVEL = 30

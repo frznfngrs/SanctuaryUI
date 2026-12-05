@@ -360,7 +360,7 @@ end
 -- /sug ---------------------------------------------------------------------------------------
 
 local function Help()
-	ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export | pawn | score <item link> | sync | probe | rate <item link> <value>")
+	ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export (this character, for the portal) | export weights | pawn | score <item link> | sync | probe | rate <item link> <value>")
 end
 
 local function ShowString(title, text)
@@ -415,10 +415,15 @@ function Gear.Slash(msg)
 		if unknown then ns.Print("Gear: stats with no weight we know: " .. table.concat(unknown, ", ")) end
 		ns.Log("gear score: %s %s delta %.3f", item.name, tostring(item.id), result.delta)
 	elseif cmd == "export" then
-		local p = Gear.Preset()
-		if not p then return end
-		local s, err = Sync.ExportPreset(p)
-		ShowString("Your weights as a string", s or err)
+		if rest:lower():find("^weight") then
+			local p = Gear.Preset()
+			if not p then return end
+			local s, err = Sync.ExportPreset(p)
+			ShowString("Your weights as a string", s or err)
+		else
+			local s, err = Gear.ExportCharacter()
+			ShowString("This character, for sanctuary.umacorp.org (paste it on the front page)", s or err)
+		end
 	elseif cmd == "pawn" then
 		local p = Gear.Preset()
 		if p then ShowString("Your weights as a Pawn scale", (P.ToPawn(p, p.name, C.Class() and C.Class():sub(1, 1) .. C.Class():sub(2):lower()))) end
@@ -445,6 +450,50 @@ function Gear.Slash(msg)
 	else
 		Help()
 	end
+end
+
+-- This character as a string for the portal (sanctuary-gear docs/contracts.md section 2):
+-- { v = 1, kind = "character", character = snapshot, items = { [id] = { stats, speed, inv } } }.
+-- items carries the game's own stats for what you wear and carry, so the portal can score items
+-- its data has no stats for. No gold, no realm, no account; only what's needed to plan.
+local INV_ID = {}
+for id, loc in pairs(ns.GearSources.INV) do INV_ID[loc] = id end
+
+function Gear.ExportCharacter()
+	local sv = Gear.sv
+	if InCombatLockdown() then return nil, "not in combat" end
+	local snap = C.Snapshot(sv)
+	if not snap then return nil, "your character hasn't loaded yet" end
+	local ch = {}
+	for k, v in pairs(snap) do ch[k] = v end
+	ch.name = ch.name and ch.name:match("^[^-]+") or ch.name
+	local profs = {}
+	for line, pr in pairs(C.Professions()) do profs[tostring(line)] = pr.rank end
+	ch.professions = profs
+	local ctx = C.Ctx(Gear.Preset())
+	ch.ratings = { nonGear = ctx.nonGear }
+	ch.presetId = Gear.Choice()
+	local items = {}
+	local function Add(link)
+		local rec = link and I.Get(link)
+		if rec and not items[tostring(rec.id)] then
+			local stats = {}
+			for k, v in pairs(rec.stats) do if not k:find("^IS_") then stats[k] = v end end
+			items[tostring(rec.id)] = { stats = stats, speed = rec.weapon and rec.weapon.speed or nil, inv = INV_ID[rec.equipLoc] }
+		end
+	end
+	for _, e in pairs(snap.equipped or {}) do Add(e.link) end
+	for _, list in ipairs({ snap.bags or {}, snap.bank or {} }) do
+		for _, st in ipairs(list) do Add(st.link) end
+	end
+	-- links stay home: the portal only needs ids
+	local function Strip(list)
+		local out = ns.GearJSON.Array({})
+		for i, st in ipairs(list or {}) do out[i] = { itemId = st.itemId, n = st.n } end
+		return out
+	end
+	ch.bags, ch.bank = Strip(snap.bags), snap.bank and Strip(snap.bank) or nil
+	return Sync.Encode({ v = 1, kind = "character", character = ch, items = items })
 end
 
 -- Rate an item's unscored effect, in points of the preset's scale (main stat = 1).

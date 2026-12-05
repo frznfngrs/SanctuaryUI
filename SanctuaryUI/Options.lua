@@ -2903,6 +2903,10 @@ local function GearArgs()
 				gearBox.text = nil
 				ns.Print("Gear: " .. msg)
 			end },
+			character = { type = "execute", order = 3.5, name = "Export this character", desc = "A string for the portal at sanctuary.umacorp.org: paste it on the front page to plan on the web.", func = function()
+				local G = Gear()
+				if G and G.sv then gearBox.text = G.ExportCharacter() end
+			end },
 			export = { type = "execute", order = 4, name = "Export my weights", func = function()
 				local G = Gear()
 				local p = G and G.sv and G.Preset()
