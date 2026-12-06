@@ -87,6 +87,8 @@ CastRail.lua
 CombatText.lua
 InventoryWindow.lua
 Bags.lua
+QuestItemData.lua
+QuestLeftovers.lua
 Bank.lua
 Book.lua
 FishingData.lua

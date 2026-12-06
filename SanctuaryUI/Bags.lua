@@ -127,6 +127,10 @@ local function UpdateRow(win)
 		-- Grey while the key slots are hidden.
 		button.icon:SetDesaturated(isKeys and not Opt().showKeys)
 	end
+	local spent = win.frame.spent
+	if spent then
+		spent:SetShown(ns.QuestLeftovers and ns.QuestLeftovers.Count() > 0 or false)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -373,6 +377,26 @@ function ns.Bags.Init()
 					button:SetScript("OnLeave", GameTooltip_Hide)
 					button:SetAlpha(0.45)
 					button:SetEnabled(false)
+				end,
+			},
+			{
+				-- Shown only while the bags hold spent quest items (QuestLeftovers.lua).
+				key = "spent",
+				label = "Destroy Spent",
+				width = 104,
+				onClick = function()
+					if ns.QuestLeftovers then ns.QuestLeftovers.DestroySpent() end
+				end,
+				setup = function(button)
+					button:SetScript("OnEnter", function(self)
+						GameTooltip:SetOwner(self, "ANCHOR_TOP")
+						GameTooltip:SetText("Destroy Spent")
+						local n = ns.QuestLeftovers and ns.QuestLeftovers.Count() or 0
+						GameTooltip:AddLine(("%d quest item%s whose quests you've finished (greyed, with a tick). Destroys them one at a time, asking each time."):format(n, n == 1 and "" or "s"), 1, 1, 1, true)
+						GameTooltip:Show()
+					end)
+					button:SetScript("OnLeave", GameTooltip_Hide)
+					button:Hide()
 				end,
 			},
 		},

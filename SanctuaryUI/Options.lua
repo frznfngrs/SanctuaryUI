@@ -3986,6 +3986,7 @@ local function Build()
 					quality = Toggle(1, "Quality backgrounds", "D3's colored cell backgrounds for uncommon, rare, epic, legendary and heirloom items.", "bags", "quality"),
 					bagSlots = Toggle(2, "Show bag slots", "Your backpack and bag slots in a line beside the search box: drag bags on to equip or swap them.", "bags", "bagSlots"),
 					autoSellJunk = Toggle(3, "Sell junk automatically", "Sell grey items whenever a vendor opens. Off: use the Sell Junk button on the bag window.", "bags", "autoSellJunk"),
+					spentQuest = Toggle(4, "Mark spent quest items", "Quest items whose quests you've all finished go grey with a small tick, their tooltip says which quest is done, and the bag window's Destroy Spent button deletes them one at a time, asking each time.", "bags", "spentQuest"),
 				}),
 				place = PositionCard(4, "Drag the window by its stone to move it.", function()
 					local opt = DB().bags

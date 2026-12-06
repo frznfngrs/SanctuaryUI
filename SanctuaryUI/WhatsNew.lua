@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.44.0", date = "5 December 2026",
+		notes = {
+			{ "Spent quest items",
+				"Quest items left over from quests you've finished go grey in your bags with a small tick, and the tooltip names the quest that's done. The new Destroy Spent button on the bag window deletes them one at a time, asking each time. Items still wanted by a quest in your log, a repeatable one or one you could still pick up are left alone.",
+				"Options", function() ns.Options.Open("bags") end },
+		},
+	},
+	{
 		version = "0.43.0", date = "5 December 2026",
 		notes = {
 			{ "Gear upgrades",

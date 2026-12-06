@@ -248,6 +248,13 @@ local function UpdateSlot(win, button)
 		local ok, err = pcall(W.onSlot, button, info)
 		if not ok then ns.Log("bag slot mark: %s", tostring(err)) end
 	end
+	-- More slot marks (QuestLeftovers.lua's spent quest items), in the order they were added.
+	if W.marks then
+		for _, mark in ipairs(W.marks) do
+			local ok, err = pcall(mark, button, info)
+			if not ok then ns.Log("bag slot mark: %s", tostring(err)) end
+		end
+	end
 end
 
 ---------------------------------------------------------------------------

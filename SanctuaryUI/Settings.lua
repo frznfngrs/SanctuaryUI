@@ -909,6 +909,7 @@ ns.DEFAULTS = {
 			dividers = false, -- each bag on its own lines, with a divider between bags
 			quality = true, -- D3 quality backgrounds
 			autoSellJunk = false,
+			spentQuest = true, -- grey out quest items whose quests are all done (QuestLeftovers.lua)
 			bagSlots = true, -- backpack + bag slots in a line with the search box
 			backpackPos = "top", -- top | bottom: where the backpack's slots sit in the grid
 			slotRowPos = "top", -- top | bottom: the bag slots and search box, above or under the items
