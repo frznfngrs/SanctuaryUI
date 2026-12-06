@@ -913,6 +913,8 @@ ns.DEFAULTS = {
 			quality = true, -- D3 quality backgrounds
 			autoSellJunk = false,
 			spentQuest = true, -- grey out quest items whose quests are all done (QuestLeftovers.lua)
+			altItems = true, -- item tooltips list your other characters' counts (Alts.lua)
+			altGold = true, -- hovering the gold lists every character's gold (Alts.lua)
 			bagSlots = true, -- backpack + bag slots in a line with the search box
 			backpackPos = "top", -- top | bottom: where the backpack's slots sit in the grid
 			slotRowPos = "top", -- top | bottom: the bag slots and search box, above or under the items
@@ -991,6 +993,8 @@ ns.DEFAULTS = {
 		alarms = {},
 		-- and the Outlook meetings it has rung, warned of or snoozed, by "start|subject"
 		alarmMeetings = {},
+		-- Alts.lua: each character's bags, bank and gold, by realm and name
+		alts = {},
 	},
 }
 

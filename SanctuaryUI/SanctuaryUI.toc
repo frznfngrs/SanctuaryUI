@@ -90,6 +90,7 @@ Bags.lua
 QuestItemData.lua
 QuestLeftovers.lua
 Bank.lua
+Alts.lua
 Book.lua
 FishingData.lua
 FishingJournal.lua

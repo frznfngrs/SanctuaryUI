@@ -4003,6 +4003,23 @@ local function Build()
 					autoSellJunk = Toggle(3, "Sell junk automatically", "Sell grey items whenever a vendor opens. Off: use the Sell Junk button on the bag window.", "bags", "autoSellJunk"),
 					spentQuest = Toggle(4, "Mark spent quest items", "Quest items whose quests you've all finished go grey with a small tick, their tooltip says which quest is done, and the bag window's Destroy Spent button deletes them one at a time, asking each time.", "bags", "spentQuest"),
 				}),
+				alts = Card(3.5, "Your other characters", {
+					note = Note(0, "Each character on this realm is remembered at its last login: its bags, its bank as it was when last opened, and its gold."),
+					altItems = Toggle(1, "Counts in item tooltips", "Item tooltips list who else has the item, bags and bank apart, with the total.", "bags", "altItems"),
+					altGold = Toggle(2, "Gold on hover", "Hover the gold in the bag or bank window for every character's gold on this realm and the total.", "bags", "altGold"),
+					forget = Width({
+						type = "select", order = 3, name = "Forget a character",
+						desc = "For a character you deleted or moved: it drops out of the tooltips. It comes back the next time it logs in.",
+						values = function() return ns.Alts and ns.Alts.Others() or {} end,
+						get = function() return nil end,
+						set = function(_, name)
+							if ns.Alts then ns.Alts.Forget(name) end
+							ns.Print(("Forgot %s."):format(name))
+						end,
+						confirm = function(_, name) return ("Forget %s's bags, bank and gold?"):format(name) end,
+						disabled = function() return not ns.Alts or next(ns.Alts.Others()) == nil end,
+					}, HALF),
+				}),
 				place = PositionCard(4, "Drag the window by its stone to move it.", function()
 					local opt = DB().bags
 					opt.point, opt.x, opt.y = "BOTTOMRIGHT", -60, 260

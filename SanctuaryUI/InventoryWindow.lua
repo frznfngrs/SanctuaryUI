@@ -713,6 +713,17 @@ function W.New(def)
 	frame.money = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	frame.free = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	ns.Fonts.Adopt(frame.money, "body")
+	-- Hover the gold: every character's gold on the realm (Alts.lua).
+	local moneyHover = CreateFrame("Frame", nil, frame)
+	moneyHover:SetPoint("TOPLEFT", frame.money, "TOPLEFT", -4, 4)
+	moneyHover:SetPoint("BOTTOMRIGHT", frame.money, "BOTTOMRIGHT", 4, -4)
+	moneyHover:SetFrameLevel(frame:GetFrameLevel() + 20)
+	moneyHover:EnableMouse(true)
+	moneyHover:SetScript("OnEnter", function(self)
+		if ns.Alts and ns.Alts.MoneyTooltip then ns.Alts.MoneyTooltip(self) end
+	end)
+	moneyHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	frame.moneyHover = moneyHover
 	ns.Fonts.Adopt(frame.free, "body")
 	frame.free:SetTextColor(0.75, 0.66, 0.5)
 	frame.footerButtons = {}

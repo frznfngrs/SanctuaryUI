@@ -50,6 +50,8 @@ local function Containers()
 	return list
 end
 
+ns.Bank.Containers = Containers -- Alts.lua reads the bank through the same list
+
 local function Template(bag)
 	if MODERN then
 		return "BankItemButtonTemplate"
