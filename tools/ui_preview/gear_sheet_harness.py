@@ -201,9 +201,15 @@ Sheet.Refresh()
 ok(not (rawget(_G, "SanctuaryUIGearPanel") and SanctuaryUIGearPanel.shown), "pane closed until its button is clicked")
 local btn = SanctuaryUIGearSheetButton
 ok(btn and btn.shown, "Upgrades button on the sheet")
+ok(btn.count.shown and tonumber((btn.count.t.text or ""):match("%d+")) and Sheet.upgradeSlots > 0, "button counts slots with an upgrade: " .. tostring(btn.count.t.text))
+ok(btn.glow.shown and btn.callout.shown, "new upgrades glow, and a first-time callout says what it is")
 btn.scripts.OnClick(btn)
 local panel = SanctuaryUIGearPanel
 ok(panel and panel.shown and Gear.Opt().sheet.open == true, "button opens the pane")
+ok(not btn.glow.shown and not btn.callout.shown and btn.open.shown, "opening it: glow and callout gone, open marker on")
+btn.scripts.OnClick(btn)
+ok(not panel.shown and not btn.glow.shown and not btn.callout.shown, "closed again: no glow for upgrades already seen")
+btn.scripts.OnClick(btn)
 ok(panel.w == 500, "pane width 500: " .. tostring(panel.w))
 ok(panel.listTop and panel.listTop > 80, "list starts below the header and the search line: " .. tostring(panel.listTop))
 do

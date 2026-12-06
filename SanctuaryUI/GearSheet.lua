@@ -120,6 +120,19 @@ local function UpdateBadges(shown)
 	local opt = Opt()
 	local r = Plan.results
 	local min = (Gear().Opt().arrowMin or 3) / 100
+	-- how many slots have an upgrade, and which (the button's count, and its "something new" glow)
+	local count, best = 0, {}
+	for slot in pairs(SLOT_BUTTON) do
+		for _, e in ipairs(shown and r and r.done and r.slots[slot] or {}) do
+			if not e.future and (e.result.newSlot or (e.slotGain or 0) >= min) then
+				count = count + 1
+				best[#best + 1] = slot .. "=" .. e.id
+				break
+			end
+		end
+	end
+	table.sort(best)
+	Sheet.upgradeSlots, Sheet.upgradeKey = count, table.concat(best, ",")
 	for slot, name in pairs(SLOT_BUTTON) do
 		local button = _G[name]
 		local list = shown and opt.badges and r and r.done and r.slots[slot] or nil
@@ -1131,48 +1144,158 @@ end
 -- The button on the sheet that opens and closes the pane: our own, below Blizzard's side tabs
 -- (Character, Reputation, ...), dressed like them.
 local button
+
+-- Dress the button like the sheet's own side tabs: their plate and round icon mask, read from
+-- the first one (reading Blizzard's textures doesn't taint; nothing of theirs is changed).
+local function CopyLook(dst, src)
+	if not (src and dst) then return false end
+	if src.GetAtlas and src:GetAtlas() then
+		dst:SetAtlas(src:GetAtlas())
+		return true
+	end
+	local tex = src.GetTexture and src:GetTexture()
+	if tex then
+		dst:SetTexture(tex)
+		if src.GetTexCoord then dst:SetTexCoord(src:GetTexCoord()) end
+		return true
+	end
+	return false
+end
+
+local function MakeButton()
+	local b = CreateFrame("Button", "SanctuaryUIGearSheetButton", UIParent)
+	local src = _G.CharacterFrameModeTab1
+	local w, h = 40, 40
+	if src and src.GetSize then
+		local sw, sh = src:GetSize()
+		if sw and sw > 10 then w, h = sw, sh end
+	end
+	b:SetSize(w, h)
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints()
+	if not CopyLook(b.bg, src and src.Background) then
+		-- no side tab to copy: a dark plate with a bronze rim behind it
+		local rim = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+		rim:SetPoint("TOPLEFT", -2, 2)
+		rim:SetPoint("BOTTOMRIGHT", 2, -2)
+		rim:SetColorTexture(0.55, 0.42, 0.2, 1)
+		b.bg:SetColorTexture(0.05, 0.045, 0.04, 1)
+	end
+	-- the icon: armour, cut like the tabs' icons when there's a mask to copy
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	local srcIcon = src and src.Icon
+	if srcIcon and srcIcon.GetSize and srcIcon:GetSize() and srcIcon:GetNumPoints() > 0 then
+		local iw, ih = srcIcon:GetSize()
+		b.icon:SetSize(iw, ih)
+		local point, _, rel, x, y = srcIcon:GetPoint(1)
+		b.icon:SetPoint(point, b, rel, x, y)
+	else
+		b.icon:SetPoint("TOPLEFT", 5, -5)
+		b.icon:SetPoint("BOTTOMRIGHT", -5, 5)
+	end
+	b.icon:SetTexture("Interface\\Icons\\INV_Chest_Chain_05")
+	if src and src.Mask then
+		local mask = b:CreateMaskTexture()
+		mask:SetAllPoints(b.icon)
+		if CopyLook(mask, src.Mask) then b.icon:AddMaskTexture(mask) end
+	else
+		b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	end
+	-- the green arrow, small, on the icon's corner
+	b.arrow = b:CreateTexture(nil, "OVERLAY", nil, 1)
+	b.arrow:SetSize(16, 16)
+	b.arrow:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", 3, -3)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
+		b.arrow:SetAtlas("bags-greenarrow")
+	else
+		b.arrow:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
+		b.arrow:SetTexCoord(0, 1, 1, 0)
+	end
+	-- how many slots have an upgrade
+	b.count = CreateFrame("Frame", nil, b)
+	b.count:SetSize(18, 18)
+	b.count:SetPoint("CENTER", b, "TOPRIGHT", -4, -4)
+	b.count:SetFrameLevel(b:GetFrameLevel() + 3)
+	local disc = b.count:CreateTexture(nil, "ARTWORK")
+	disc:SetAllPoints()
+	disc:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+	disc:SetVertexColor(0.16, 0.45, 0.12, 1)
+	local ring = b.count:CreateTexture(nil, "BORDER")
+	ring:SetPoint("TOPLEFT", -1, 1)
+	ring:SetPoint("BOTTOMRIGHT", 1, -1)
+	ring:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+	ring:SetVertexColor(0, 0, 0, 0.9)
+	b.count.t = Text(b.count, BodyFont(), 11, CREAM, "CENTER")
+	b.count.t:SetFont(BodyFont(), 11, "OUTLINE")
+	b.count.t:SetPoint("CENTER", 0, 0)
+	-- something new: a slow warm glow until the pane is opened
+	b.glow = b:CreateTexture(nil, "OVERLAY", nil, 2)
+	b.glow:SetPoint("TOPLEFT", -8, 8)
+	b.glow:SetPoint("BOTTOMRIGHT", 8, -8)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-glow-white") then
+		b.glow:SetAtlas("bags-glow-white")
+	else
+		b.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	end
+	b.glow:SetBlendMode("ADD")
+	b.glow:SetVertexColor(0.45, 1, 0.35, 0.9)
+	b.pulse = b.glow:CreateAnimationGroup()
+	b.pulse:SetLooping("BOUNCE")
+	local fade = b.pulse:CreateAnimation("Alpha")
+	fade:SetFromAlpha(0.15)
+	fade:SetToAlpha(0.9)
+	fade:SetDuration(1.1)
+	-- open: the pane is showing
+	b.open = b:CreateTexture(nil, "OVERLAY", nil, 3)
+	b.open:SetPoint("LEFT", b, "LEFT", -3, 0)
+	b.open:SetSize(3, h - 8)
+	b.open:SetColorTexture(0.85, 0.56, 0.29, 1)
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints(b.icon)
+	hl:SetColorTexture(1, 1, 1, 0.18)
+	-- the first time: say what it is, pointing at it
+	b.callout = CreateFrame("Frame", nil, b)
+	b.callout:SetSize(190, 44)
+	b.callout:SetPoint("LEFT", b, "RIGHT", 12, 0)
+	local cbg = b.callout:CreateTexture(nil, "BACKGROUND")
+	cbg:SetAllPoints()
+	cbg:SetColorTexture(0.05, 0.04, 0.035, 0.95)
+	Outline(b.callout, 0.85, 0.56, 0.29, 1)
+	local tip = b.callout:CreateTexture(nil, "BORDER")
+	tip:SetSize(10, 10)
+	tip:SetPoint("RIGHT", b.callout, "LEFT", 5, 0)
+	tip:SetColorTexture(0.85, 0.56, 0.29, 1)
+	tip:SetRotation(math.pi / 4)
+	b.callout.t = Text(b.callout, BodyFont(), 11, CREAM)
+	b.callout.t:SetPoint("TOPLEFT", 10, -7)
+	b.callout.t:SetWidth(172)
+	b.callout.t:SetWordWrap(true)
+	b.callout.t:SetText("|cffd9a066New:|r your gear upgrades. Click to see what to get next and where.")
+	b.callout:EnableMouse(true)
+	b.callout:SetScript("OnMouseUp", function() Opt().calloutSeen = true b.callout:Hide() end)
+	b:SetScript("OnClick", function()
+		Opt().calloutSeen = true
+		Sheet.Toggle()
+	end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine("Upgrades", GOLD[1], GOLD[2], GOLD[3])
+		local n = Sheet.upgradeSlots or 0
+		GameTooltip:AddLine(n > 0 and ("%d slot%s could be better. Click to see what to get, and where."):format(n, n == 1 and "" or "s")
+			or "What to get next for this character, where it comes from, and your shopping list.", 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	return b
+end
+
 function Sheet.UpdateButton(shown)
 	if not (shown and Gear().Enabled() and Opt().enabled) then
 		if button then button:Hide() end
 		return
 	end
-	if not button then
-		button = CreateFrame("Button", "SanctuaryUIGearSheetButton", UIParent)
-		button:SetSize(40, 40)
-		local bg = button:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(0.05, 0.045, 0.04, 0.95)
-		local border = button:CreateTexture(nil, "BORDER")
-		border:SetPoint("TOPLEFT", -2, 2)
-		border:SetPoint("BOTTOMRIGHT", 2, -2)
-		border:SetColorTexture(0.55, 0.42, 0.2, 1)
-		bg:SetDrawLayer("BACKGROUND", 1)
-		local icon = button:CreateTexture(nil, "ARTWORK")
-		icon:SetPoint("TOPLEFT", 6, -6)
-		icon:SetPoint("BOTTOMRIGHT", -6, 6)
-		if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-greenarrow") then
-			icon:SetAtlas("bags-greenarrow")
-		else
-			icon:SetTexture("Interface\\Buttons\\UI-MicroStream-Green")
-			icon:SetTexCoord(0, 1, 1, 0)
-		end
-		button.icon = icon
-		local hl = button:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints()
-		hl:SetColorTexture(0.85, 0.56, 0.29, 0.25)
-		button.glow = button:CreateTexture(nil, "OVERLAY")
-		button.glow:SetPoint("TOPLEFT", -3, 3)
-		button.glow:SetPoint("BOTTOMRIGHT", 3, -3)
-		button.glow:SetColorTexture(0.85, 0.56, 0.29, 0.35)
-		button:SetScript("OnClick", function() Sheet.Toggle() end)
-		button:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine("Upgrades", GOLD[1], GOLD[2], GOLD[3])
-			GameTooltip:AddLine("What to get next for this character, where it comes from, and your shopping list.", 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		button:SetScript("OnLeave", GameTooltip_Hide)
-	end
+	if not button then button = MakeButton() end
+	local opt = Opt()
 	button:SetFrameStrata(ABOVE[CharacterFrame:GetFrameStrata()] or "HIGH")
 	button:ClearAllPoints()
 	local last
@@ -1181,11 +1304,21 @@ function Sheet.UpdateButton(shown)
 		if tab and tab:IsShown() then last = tab break end
 	end
 	if last then
-		button:SetPoint("TOP", last, "BOTTOM", 0, -8)
+		button:SetPoint("TOP", last, "BOTTOM", 0, -6)
 	else
 		button:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 4, -60)
 	end
-	button.glow:SetShown(Opt().open and true or false)
+	local n = Sheet.upgradeSlots or 0
+	button.count:SetShown(n > 0)
+	button.count.t:SetText(n > 9 and "9+" or tostring(n))
+	button.arrow:SetDesaturated(n == 0)
+	button.open:SetShown(opt.open and true or false)
+	-- new upgrades since the pane was last opened
+	if opt.open and Sheet.upgradeKey then opt.seenKey = Sheet.upgradeKey end
+	local fresh = n > 0 and Sheet.upgradeKey ~= opt.seenKey and not opt.open
+	button.glow:SetShown(fresh)
+	if fresh and not button.pulse:IsPlaying() then button.pulse:Play() elseif not fresh then button.pulse:Stop() end
+	button.callout:SetShown(not opt.calloutSeen and not opt.open)
 	button:Show()
 end
 
