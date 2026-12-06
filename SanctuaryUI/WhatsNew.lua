@@ -15,6 +15,20 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.45.0", date = "6 December 2026",
+		notes = {
+			{ "Your other characters",
+				"Item tooltips now say which of your characters on this realm also have the item, bags and bank apart, with the total. Hover the gold in the bag or bank window to see every character's gold and the realm's total. Each character is counted at its next login, and its bank the next time you open it.",
+				"Options", function() ns.Options.Open("bags") end },
+			{ "Dispels and purges",
+				"Debuffs you can remove now come first on your party frames with a soft glow in their dispel colour. Buffs on your target or focus that you can purge or spellsteal glow too. Shamans' totem buffs (Windfury, Mana Spring) now show with your own buffs on party members, and hovering a party aura shows the right tooltip.",
+				"Options", function() ns.Options.Open("party") end },
+			{ "Nameplates",
+				"If the game's enemy nameplates are switched off (its V key), SanctuaryUI now says so, since its plates sit on the game's. The switch is also in Options > Nameplates.",
+				"Options", function() ns.Options.Open("plates") end },
+		},
+	},
+	{
 		version = "0.44.1", date = "5 December 2026",
 		notes = {
 			{ "Spent quest items: follow-ups",
