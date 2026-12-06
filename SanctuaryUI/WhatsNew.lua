@@ -15,6 +15,13 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.44.1", date = "5 December 2026",
+		notes = {
+			{ "Spent quest items: follow-ups",
+				"An item now stays unmarked until the quests after its quest are done too, so something you still have to carry back (Ruzzgot's Shipment for All's Well That Ends Well) is never offered for destroying." },
+		},
+	},
+	{
 		version = "0.44.0", date = "5 December 2026",
 		notes = {
 			{ "Spent quest items",

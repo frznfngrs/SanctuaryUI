@@ -143,7 +143,7 @@ profile.bags.spentQuest = true; fresh()
 
 -- Tooltip
 POSTCALL(GameTooltip, { id = 1 })
-check("tooltip names the quest", GameTooltip.lines[1], "Quest done: The Wolf's Head. Safe to destroy.")
+check("tooltip names the quest", GameTooltip.lines[1], "Quest done: The Wolf's Head. Probably safe to destroy.")
 GameTooltip.lines = {}
 POSTCALL(GameTooltip, { id = 3 })
 check("no line on a kept item", GameTooltip.lines[1], nil)
@@ -193,6 +193,16 @@ local n = 0
 for _ in pairs(D.items) do n = n + 1 end
 check("real data has items", n > 2000, true)
 check("Marez's Head -> WANTED: Marez Cowl", D.items[4515] and D.items[4515][1], 684)
+-- Ruzzgot's Shipment: taken in The Big Payback (95326), carried back in All's Well That Ends
+-- Well (95327), which QuestieDB doesn't list for it; the follow-up must keep it.
+local function has(list, q) for _, v in ipairs(list or {}) do if v == q then return true end end return false end
+check("Ruzzgot's Shipment waits for the follow-up", has(D.items[268810], 95327), true)
+ns.QuestItemData = D; DONE = { [95326] = true }; LOG = { [95327] = true }; fresh()
+check("shipment kept while the follow-up is in the log", QL.Spent(268810), nil)
+LOG = {}; fresh()
+check("shipment kept while the follow-up is still to do", QL.Spent(268810), nil)
+DONE[95327] = true; fresh()
+check("shipment spent once the follow-up is done", QL.Spent(268810), 95326)
 
 print(fails == 0 and "all ok" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

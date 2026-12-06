@@ -218,7 +218,7 @@ local function OnTooltip(tooltip, data)
 	local by = QL.Spent(itemID)
 	if not by then return end
 	local name = QL.QuestName(by)
-	tooltip:AddLine(name and ("Quest done: " .. name .. ". Safe to destroy.") or "Its quests are done. Safe to destroy.", ASH[1], ASH[2], ASH[3], true)
+	tooltip:AddLine(name and ("Quest done: " .. name .. ". Probably safe to destroy.") or "Its quests look done. Probably safe to destroy.", ASH[1], ASH[2], ASH[3], true)
 end
 
 ---------------------------------------------------------------------------

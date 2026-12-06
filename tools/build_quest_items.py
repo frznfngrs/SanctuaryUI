@@ -80,6 +80,34 @@ def main():
             starts[iid] = start[0]
             use(iid, start[0])
 
+    # Follow-ups: a quest that comes after one using the item may need it carried on (take the
+    # shipment back, hand the head in) without QuestieDB listing it (Ruzzgot's Shipment, done
+    # with The Big Payback, still wanted by All's Well That Ends Well). So an item also waits for
+    # the quests after its quests: the next one always, and on through any that follow with no
+    # objectives of their own (talk-to and hand-in steps).
+    after: dict[int, set[int]] = {}
+    for qid, row in quests.items():
+        for pre in ids(row.get(12)) + ids(row.get(13)):
+            after.setdefault(pre, set()).add(qid)
+        for nxt in ids(row.get(22)):
+            after.setdefault(qid, set()).add(nxt)
+
+    def bare(qid):
+        obj = quests.get(qid, {}).get(10)
+        return not obj or not any(field(obj, i) for i in range(1, 7))
+
+    for iid, qs in uses.items():
+        todo, depth = list(qs), {q: 0 for q in qs}
+        while todo:
+            q = todo.pop()
+            for nxt in after.get(q, ()):
+                if nxt in depth or nxt not in quests:
+                    continue
+                depth[nxt] = depth[q] + 1
+                qs.add(nxt)
+                if bare(nxt) and depth[nxt] < 6:
+                    todo.append(nxt)
+
     def is_quest_item(iid):
         row = items.get(iid)
         return row is not None and row.get(12) == QUEST_CLASS
