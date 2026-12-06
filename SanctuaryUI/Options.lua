@@ -2904,7 +2904,7 @@ local function GearArgs()
 				gearBox.text = nil
 				ns.Print("Gear: " .. msg)
 			end },
-			character = { type = "execute", order = 3.5, name = "Export this character", desc = "A string for the portal at sanctuary.umacorp.org: paste it on the front page to plan on the web.", func = function()
+			character = { type = "execute", order = 3.5, name = "Export this character", hidden = function() return not (Gear() and Gear().ONLINE) end, desc = "A string for the portal at sanctuary.umacorp.org: paste it on the front page to plan on the web.", func = function()
 				local G = Gear()
 				if G and G.sv then gearBox.text = G.ExportCharacter() end
 			end },
@@ -2932,6 +2932,7 @@ local function GearArgs()
 			classic = Toggle(5, "Show Classic-only sources", "Where a source is known only from Classic data, list it marked \"Classic data\".", "gear", "showClassic"),
 		}, { disabled = off }),
 		data = Tab(7, "Sync & data", {
+			-- hidden until the web side is out (Gear.ONLINE)
 			note = Note(1, function()
 				local G = Gear()
 				local sv = G and G.sv
@@ -2961,7 +2962,7 @@ local function GearArgs()
 				return args
 			end)()),
 			contribute = Width(Toggle(2, "Share anonymous gear data", "Notes what drops where, vendor prices, quest rewards and item stats this client sees, with no names, chat or gold, for the shared database. Only the companion app sends it. Off: nothing is noted.", "gear", "contribute"), 1),
-		}, { disabled = off }),
+		}, { disabled = off, hidden = function() return not (Gear() and Gear().ONLINE) end }),
 	}
 end
 

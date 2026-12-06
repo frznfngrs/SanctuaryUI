@@ -2,6 +2,9 @@ SanctuaryUI = SanctuaryUI or {}
 local ns = SanctuaryUI
 ns.Gear = ns.Gear or {}
 local Gear = ns.Gear
+-- The web side (portal, companion app, shared database) isn't out yet: until it is, nothing in
+-- game mentions it, nothing is noted for sharing, and the character export stays hidden.
+Gear.ONLINE = false
 
 -- Gear Upgrades: which items are upgrades for this character, by how much, and (with the data
 -- addon) where they come from. This file holds it together: the saved state, the weights in use
@@ -350,7 +353,7 @@ function Gear.Init()
 			local p = Gear.Preset()
 			Say("on. Hover any item to see how it compares with yours%s. Your character sheet (C) shows what to get next.", p and (", weighed for " .. p.name) or "")
 		end
-		if opt.enabled and opt.contribute and not opt.shareNoticed then
+		if Gear.ONLINE and opt.enabled and opt.contribute and not opt.shareNoticed then
 			opt.shareNoticed = true
 			Say("it notes anonymous gear data (what drops where, vendor prices, item stats; never names, chat or gold) for the shared database. Only the companion app sends it. Turn it off in /sug > Sync & data or Options > Gear upgrades.")
 		end
@@ -360,7 +363,11 @@ end
 -- /sug ---------------------------------------------------------------------------------------
 
 local function Help()
-	ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export (this character, for the portal) | export weights | pawn | score <item link> | sync | probe | rate <item link> <value>")
+	if Gear.ONLINE then
+		ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export (this character, for the portal) | export weights | pawn | score <item link> | sync | probe | rate <item link> <value>")
+	else
+		ns.Print("/sug shows or hides the Upgrades panel beside your character sheet. /sug weights | now | ahead [levels] | range <min> <max> | import | export (your weights) | pawn | score <item link> | rate <item link> <value>")
+	end
 end
 
 local function ShowString(title, text)
@@ -415,7 +422,7 @@ function Gear.Slash(msg)
 		if unknown then ns.Print("Gear: stats with no weight we know: " .. table.concat(unknown, ", ")) end
 		ns.Log("gear score: %s %s delta %.3f", item.name, tostring(item.id), result.delta)
 	elseif cmd == "export" then
-		if rest:lower():find("^weight") then
+		if rest:lower():find("^weight") or not Gear.ONLINE then
 			local p = Gear.Preset()
 			if not p then return end
 			local s, err = Sync.ExportPreset(p)
@@ -519,7 +526,7 @@ function Gear.Import(text)
 	else
 		local payload, err = Sync.Decode(text)
 		if not payload then return false, err end
-		if payload.kind ~= "preset" then return false, "that string holds " .. tostring(payload.kind) .. "; paste it on the portal" end
+		if payload.kind ~= "preset" then return false, "that string holds " .. tostring(payload.kind) .. ", not weights" end
 		preset = Sync.CleanPreset(payload.preset)
 		if not preset then return false, "the string has no weights in it" end
 		preset.source = { kind = "user", name = "Imported" }

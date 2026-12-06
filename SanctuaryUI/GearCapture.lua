@@ -22,7 +22,7 @@ end
 
 local function On()
 	local Gear = ns.Gear
-	return Gear and Gear.sv and Gear.Opt().enabled and Gear.Opt().contribute and not InCombatLockdown()
+	return Gear and Gear.ONLINE and Gear.sv and Gear.Opt().enabled and Gear.Opt().contribute and not InCombatLockdown()
 end
 
 local build

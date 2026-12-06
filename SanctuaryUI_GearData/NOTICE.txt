@@ -1,0 +1,25 @@
+SanctuaryUI Gear Data
+=====================
+
+This add-on holds data only. It is distributed under the GNU General Public License v3.0.
+
+Sources and their licences
+--------------------------
+- ForeverDB / forever-db (https://github.com/foreverfraddons/forever-db): items, drops and drop
+  chances, vendors, quest rewards, NPCs and dungeons. The merged data is GPL-3.0; it carries:
+  * QuestieDB (GPL-3.0), VMaNGOS (GPL-2.0-or-later, used under GPL-3.0), cMaNGOS classic-db
+    (GPL-3.0), LegacyForever and Shortest Path Forever (GPL-3.0-or-later);
+  * AllTheThings (MIT, copyright (c) 2026 AllTheThings WoW Addon) and pfQuest (MIT, copyright (c)
+    2017-2021 Eric Mauser (Shagu));
+  * Drop Tables (CC BY-SA 4.0), credited as "Drop Tables contributors,
+    https://github.com/valcheffnet/DropTables", including Blackthornes Farmer (MIT), "Data from
+    Efficient Games (https://efficient.games), licensed under CC BY 4.0" and "Data from Everloot
+    (https://everloot.app), CC BY-SA 4.0".
+- The WoW Forever client tables (item stats, recipes, reagents), read from wago.tools exports:
+  Blizzard Entertainment's game data.
+- Stat weights in SanctuaryUI itself come partly from WoWSims Forever
+  (https://github.com/wowsims/forever, MIT).
+
+Wowhead is not scraped. World of Warcraft and all related names are trademarks of Blizzard
+Entertainment. This project is not affiliated with or endorsed by Blizzard Entertainment, nor
+with any of the projects above.

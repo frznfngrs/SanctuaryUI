@@ -18,11 +18,13 @@ local RELEASES = {
 		version = "0.43.0", date = "5 December 2026",
 		notes = {
 			{ "Gear upgrades",
-				"Every item tooltip now says how it compares with what you wear (\"Upgrade +4.2%\"), weighed for your class and talents with no setup. Hold Shift for the stats behind it. Bags get a small arrow on upgrades.",
+				"Every item tooltip now says how it compares with what you wear (\"Upgrade +4.2%\"), weighed for your class and talents with no setup. Hold Shift for the stats behind it. Bags get a small arrow on upgrades, quest rewards mark the best pick, and loot rolls say whether it's an upgrade.",
 				"Options", function() ns.Options.Open("gear") end },
-			{ "On your character sheet",
-				"Slots with an upgrade wear a green badge (hover: the best few and where they drop), and a panel beside the sheet lists what to get first, tonight's dungeon and your shopping list. It shows what you can use now; switch to the next few levels or your own range there.",
+			{ "Upgrades on your character sheet",
+				"Slots with an upgrade wear a green badge (click one to list that slot). The new Upgrades button under the sheet's side tabs opens a pane of what to get next and where: quests, dungeons, vendors or crafting, with search, the reputation or level it needs, and a shopping list. It shows what you can use now; switch to the next few levels or your own range there.",
 				"Options", function() ns.Options.Open("gear") end },
+			{ "Early days",
+				"This is the first version: tell us when it recommends something odd. Turn it off under Options > Gear upgrades if you'd rather not." },
 		},
 	},
 	{

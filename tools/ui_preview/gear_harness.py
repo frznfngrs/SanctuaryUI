@@ -131,6 +131,7 @@ ns.InitDB()
 lua.execute('ns_InvWindow = {} SanctuaryUI.InvWindow = ns_InvWindow')
 for f in ['GearStats', 'GearJSON', 'GearScore', 'GearPresetData', 'GearPresets', 'GearItems', 'GearChar', 'GearSync', 'GearSources', 'GearPlan', 'Gear', 'GearTooltip', 'GearBags', 'GearQuest', 'GearCapture', 'GearProbe']:
     load(f'{SRC}/{f}.lua')
+lua.execute('SanctuaryUI.Gear.ONLINE = true')
 
 lua.execute('OUT_DIR = "/tmp/claude-1000/-home-codym-wow3dui/f56e2346-5aad-42b4-9a39-5c11ad915d29/scratchpad"')
 result = lua.execute(r'''
@@ -294,6 +295,12 @@ function GetNumLootItems() return 2 end
 function GetLootSlotLink(i) return i == 1 and LINK(200) or nil end
 function GetLootSourceInfo(i) return "Creature-0-4372-0-1-9019-000012AB", 1 end
 function GetInstanceInfo() return "Blackrock Depths", "party", 1, "Normal", 5, 0, false, 230 end
+-- nothing is noted while the web side isn't out (Gear.ONLINE false)
+ns.Gear.ONLINE = false
+Fire("LOOT_OPENED")
+RunTimers()
+ok(#sv2.obs == before, "no capture while there's no server")
+ns.Gear.ONLINE = true
 Fire("LOOT_OPENED")
 RunTimers()
 local o = sv2.obs[#sv2.obs]

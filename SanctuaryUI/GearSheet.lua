@@ -1072,7 +1072,7 @@ local function Fill()
 	if shop then
 		ShowShopping()
 	elseif not data then
-		Status("Where upgrades come from needs the SanctuaryUI Gear Data addon (WowUp: github.com/frznfngrs/SanctuaryUI-GearData). Tooltips work without it.")
+		Status("Where upgrades come from needs SanctuaryUI Gear Data, which comes with SanctuaryUI: turn it on in the AddOns list, or reinstall SanctuaryUI. Tooltips work without it.")
 	elseif not (r and r.done) then
 		Status(InCombatLockdown() and "Waits for the end of combat." or ("Working it out... %d%%"):format(math.floor((((Plan.building and Plan.building.progress) or 0)) * 100)))
 		C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end)
