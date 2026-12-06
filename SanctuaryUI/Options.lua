@@ -1471,7 +1471,15 @@ local function PlatesArgs()
 			end,
 			hidden = function() return not (ns.Plates and ns.Plates.Conflict()) end,
 		},
+		gameOff = {
+			type = "description", order = 0.6, fontSize = "medium",
+			name = function()
+				return (ns.Plates and ns.Plates.EnemyPlatesOff()) and "|cffff6060The game's enemy nameplates are off, so nothing shows over monsters. Press V, or tick Enemy nameplates below.|r" or ""
+			end,
+			hidden = function() return not (ns.Plates and ns.Plates.EnemyPlatesOff()) end,
+		},
 		enabled = T(1, "Enabled", nil, "enabled"),
+		showEnemies = CVarToggle(1.5, "Enemy nameplates", "The game's own switch for enemy nameplates (its V key). SanctuaryUI's plates sit on the game's, so with this off nothing shows over monsters.", "nameplateShowEnemies"),
 		preview = Width({
 			type = "toggle", order = 2, name = "Preview",
 			desc = "A made-up pull in the middle of the screen: casts, your target, aggro, a quest mob, execute range, an elite, a rare, a boss and a Searing Totem, taking hits. Turns off when this window closes. /sanctuary plates does the same.",

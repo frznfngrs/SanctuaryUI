@@ -82,6 +82,14 @@ function P.Conflict()
 	return nil
 end
 
+-- The game's own enemy nameplate switch (V). Ours ride on its plates.
+function P.EnemyPlatesOff()
+	local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+	if not get then return false end
+	local ok, v = pcall(get, "nameplateShowEnemies")
+	return ok and v == "0"
+end
+
 function P.Enabled()
 	return Opt().enabled ~= false and not P.Conflict()
 end
@@ -1875,6 +1883,11 @@ function P.Init()
 	end
 	active = P.Enabled()
 	if not active then return end
+	-- The game's V switch: with enemy plates off nothing shows over monsters (#48). Said once.
+	if P.EnemyPlatesOff() and not Opt().offHinted then
+		Opt().offHinted = true
+		ns.Print("The game's enemy nameplates are off, so SanctuaryUI's plates won't show over monsters. Press V to turn them on (Options > Unit frames > Nameplates has the switch too).")
+	end
 	P.hasTarget = UnitExists("target") and true or false
 	for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE",
 		"RAID_TARGET_UPDATE", "QUEST_LOG_UPDATE", "UNIT_THREAT_SITUATION_UPDATE", "PLAYER_REGEN_ENABLED",
