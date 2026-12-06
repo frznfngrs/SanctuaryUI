@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: SanctuaryUI Gear Data (Warlock)
+## Author: SanctuaryUI
+## Version: 2026.12.05
+## AllowLoadGameType: camelot
+## LoadOnDemand: 1
+## Dependencies: SanctuaryUI_GearData
+## X-License: GPL-3.0
+
+Data.lua

@@ -46,7 +46,8 @@ jobs:
           fi
           mkdir -p dist
           ZIP="dist/SanctuaryUI-$VERSION.zip"
-          git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI ':(exclude)SanctuaryUI/**/.*'
+          # SanctuaryUI and its gear data addons (SanctuaryUI_GearData*), side by side in the zip
+          git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI $(git ls-tree --name-only HEAD | grep '^SanctuaryUI_GearData') ':(exclude)SanctuaryUI/**/.*'
           ls -l "$ZIP"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "zip=$ZIP" >> "$GITHUB_OUTPUT"

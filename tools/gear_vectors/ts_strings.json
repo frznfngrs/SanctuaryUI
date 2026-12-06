@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "strings": [
+  {
+   "payload": {
+    "v": 1,
+    "kind": "preset",
+    "preset": {
+     "name": "Made on the web",
+     "class": "MAGE",
+     "stats": {
+      "SPELL_POWER": 1,
+      "HIT_RATING": 1.1
+     },
+     "caps": [
+      {
+       "stat": "HIT_RATING",
+       "targetPercent": 16,
+       "over": 0
+      }
+     ]
+    }
+   },
+   "string": "!SUG1!nXyWkimmqq0FLYEoiMlEi36HqTqvd1cEqKsSDrf10sYs9qi)7UwqO3MH3BMimbkPaE(W1dky0JbKaX)Gkco7BKj7S9y2GlJUJzFWRSs3lBi8JKxO5AGSexJWrJUQQ1C4KUE(6TLnT15nL7l46kzIxAhzZZX5n8dlmeaz93qYG(o0Xq5gbmmHEqToDjL(ca"
+  },
+  {
+   "payload": {
+    "v": 1,
+    "kind": "shopping",
+    "entries": [
+     {
+      "itemId": 19019,
+      "state": "want"
+     }
+    ]
+   },
+   "string": "!SUG1!RALktjRmuhLYoZ8srjRuQ4mYVGcYmV0vshLsnVskkZulwjRIUALYSKuZ1tGYBOLgyOL6OuXLKyjPcu1LNyELOuTXwlaa"
+  },
+  {
+   "payload": {
+    "v": 2,
+    "kind": "future"
+   },
+   "string": "!SUG1!RALktjRmshLYoZ8srjRukTslP0IsvPAbaa"
+  }
+ ]
+}

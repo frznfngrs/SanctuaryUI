@@ -1,0 +1,392 @@
+{
+ "version": 1,
+ "ops": [
+  {
+   "op": "pawnParse",
+   "text": "( Pawn: v1: \"Fury\": Class=Warrior, Strength=1, Agility=0.5, HitRating=2.1, Dps=3.2 )",
+   "expect": {
+    "name": "Fury",
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.5,
+     "HIT_RATING": 2.1,
+     "DAMAGE_PER_SECOND": 3.2
+    },
+    "ignored": [],
+    "class": "Warrior"
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "  ( Pawn: v1: \"Old scale\": Hit=1.5, Crit=1, MeleeDps=2, IsPlate=-10, MasteryRating=1, Versatility=2, Strength=abc )  ",
+   "expect": {
+    "name": "Old scale",
+    "stats": {
+     "HIT_RATING": 1.5,
+     "CRIT_RATING": 1,
+     "MELEE_DPS": 2,
+     "IS_PLATE": -10
+    },
+    "ignored": [
+     "MasteryRating",
+     "Strength",
+     "Versatility"
+    ]
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "( Pawn: v1: \"Caster\": SpellDamage=1, Healing=0.4, FireSpellDamage=0.9, Mp5=1.2, Spec=2, Stamina=0x10, Agility=inf, Intellect=.5 )",
+   "expect": {
+    "name": "Caster",
+    "stats": {
+     "SPELL_POWER": 1,
+     "HEALING_POWER": 0.4,
+     "FIRE_SPELL_POWER": 0.9,
+     "MANA_REGENERATION": 1.2,
+     "INTELLECT": 0.5
+    },
+    "ignored": [
+     "Agility",
+     "Stamina"
+    ],
+    "spec": "2"
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "( Pawn: v1: \"Empty\": )",
+   "expect": {
+    "name": "Empty",
+    "stats": {},
+    "ignored": []
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "Strength=1, Agility=2",
+   "expect": {
+    "error": "not a Pawn scale tag"
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "( Pawn: v2: \"x\": Strength=1 )",
+   "expect": {
+    "error": "not a Pawn scale tag"
+   }
+  },
+  {
+   "op": "pawnParse",
+   "text": "( Pawn: v1: \"Junk\": Strength=1, , nonsense words, Armor = 0.05 )",
+   "expect": {
+    "name": "Junk",
+    "stats": {
+     "STRENGTH": 1,
+     "ARMOR": 0.05
+    },
+    "ignored": [
+     "nonsense words"
+    ]
+   }
+  },
+  {
+   "op": "toPawn",
+   "preset": {
+    "name": "Fury",
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.7727,
+     "HIT_RATING": 0.7682,
+     "CRIT_RATING": 1.0273,
+     "MAINHAND_DPS": 5.7227
+    }
+   },
+   "className": "Warrior",
+   "expect": {
+    "tag": "( Pawn: v1: \"Fury\": Class=Warrior, Strength=1, Agility=0.7727, HitRating=0.7682, CritRating=1.0273, MainHandDps=5.7227 )",
+    "note": null
+   }
+  },
+  {
+   "op": "toPawn",
+   "preset": {
+    "name": "Say \"hi\"",
+    "stats": {
+     "STAMINA": 0.3,
+     "ARMOR": 0.02,
+     "SPELL_POWER": 1
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING"
+     }
+    ]
+   },
+   "expect": {
+    "tag": "( Pawn: v1: \"Say 'hi'\": Stamina=0.3, SpellDamage=1, Armor=0.02 )",
+    "note": "Pawn has no caps: the hit cap is left out, so Pawn will keep valuing hit past it."
+   }
+  },
+  {
+   "op": "toPawn",
+   "preset": {
+    "name": "Round",
+    "stats": {
+     "STRENGTH": 1.23456,
+     "AGILITY": -0.00001,
+     "STAMINA": 100
+    }
+   },
+   "expect": {
+    "tag": "( Pawn: v1: \"Round\": Strength=1.2346, Agility=0, Stamina=100 )",
+    "note": null
+   }
+  },
+  {
+   "op": "priority",
+   "stats": {
+    "STRENGTH": 1,
+    "AGILITY": 0.7727,
+    "HIT_RATING": 0.7682,
+    "CRIT_RATING": 1.0273,
+    "MAINHAND_DPS": 5.7227
+   },
+   "expect": {
+    "list": [
+     "MAINHAND_DPS",
+     "CRIT_RATING",
+     "STRENGTH",
+     "AGILITY",
+     "HIT_RATING"
+    ]
+   }
+  },
+  {
+   "op": "priority",
+   "stats": {
+    "STAMINA": 1,
+    "STRENGTH": 1,
+    "AGILITY": 0,
+    "ARMOR": -1
+   },
+   "expect": {
+    "list": [
+     "STRENGTH",
+     "STAMINA"
+    ]
+   }
+  },
+  {
+   "op": "weightsFromPriority",
+   "list": [
+    "HIT_RATING",
+    "STRENGTH",
+    "CRIT_RATING",
+    "AGILITY"
+   ],
+   "expect": {
+    "weights": {
+     "HIT_RATING": 1,
+     "STRENGTH": 0.85,
+     "CRIT_RATING": 0.7225,
+     "AGILITY": 0.6141
+    }
+   }
+  },
+  {
+   "op": "weightsFromPriority",
+   "list": [
+    "HIT_RATING",
+    "STRENGTH",
+    "CRIT_RATING",
+    "AGILITY"
+   ],
+   "ties": {
+    "3": true
+   },
+   "top": 2,
+   "expect": {
+    "weights": {
+     "HIT_RATING": 2,
+     "STRENGTH": 1.7,
+     "CRIT_RATING": 1.7,
+     "AGILITY": 1.445
+    }
+   }
+  },
+  {
+   "op": "weightsFromPriority",
+   "list": [
+    "SPELL_POWER"
+   ],
+   "expect": {
+    "weights": {
+     "SPELL_POWER": 1
+    }
+   }
+  },
+  {
+   "op": "merge3",
+   "old": {
+    "STRENGTH": 1,
+    "HIT_RATING": 2,
+    "CRIT_RATING": 1
+   },
+   "new": {
+    "STRENGTH": 1,
+    "HIT_RATING": 1.5,
+    "CRIT_RATING": 1.2,
+    "HASTE_RATING": 0.8
+   },
+   "mine": {
+    "STRENGTH": 1,
+    "HIT_RATING": 2,
+    "CRIT_RATING": 0.9
+   },
+   "expect": {
+    "merged": {
+     "CRIT_RATING": 0.9,
+     "HASTE_RATING": 0.8,
+     "HIT_RATING": 1.5,
+     "STRENGTH": 1
+    },
+    "conflicts": [
+     {
+      "stat": "CRIT_RATING",
+      "old": 1,
+      "new": 1.2,
+      "mine": 0.9
+     }
+    ]
+   }
+  },
+  {
+   "op": "merge3",
+   "old": {
+    "STRENGTH": 1,
+    "AGILITY": 0.5
+   },
+   "new": {
+    "STRENGTH": 1
+   },
+   "mine": {
+    "STRENGTH": 1,
+    "AGILITY": 0.5,
+    "STAMINA": 0.2
+   },
+   "expect": {
+    "merged": {
+     "STAMINA": 0.2,
+     "STRENGTH": 1
+    },
+    "conflicts": []
+   }
+  },
+  {
+   "op": "merge3",
+   "old": {
+    "A": 1
+   },
+   "new": {
+    "A": 2
+   },
+   "mine": {
+    "A": 2
+   },
+   "expect": {
+    "merged": {
+     "A": 2
+    },
+    "conflicts": []
+   }
+  },
+  {
+   "op": "diff",
+   "a": {
+    "STRENGTH": 1,
+    "HIT_RATING": 2
+   },
+   "b": {
+    "STRENGTH": 1,
+    "HIT_RATING": 1.5,
+    "CRIT_RATING": 1
+   },
+   "expect": {
+    "list": [
+     {
+      "stat": "CRIT_RATING",
+      "base": 0,
+      "mine": 1
+     },
+     {
+      "stat": "HIT_RATING",
+      "base": 2,
+      "mine": 1.5
+     }
+    ]
+   }
+  },
+  {
+   "op": "uniqueName",
+   "name": "Fury",
+   "taken": {
+    "Fury": true,
+    "Fury (2)": true
+   },
+   "expect": {
+    "name": "Fury (3)"
+   }
+  },
+  {
+   "op": "uniqueName",
+   "name": "Arms",
+   "taken": {
+    "Fury": true
+   },
+   "expect": {
+    "name": "Arms"
+   }
+  },
+  {
+   "op": "ratingPerPercent",
+   "level": 60,
+   "base": {
+    "HIT_RATING": 10,
+    "CRIT_RATING": 14
+   },
+   "expect": {
+    "rpp": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   }
+  },
+  {
+   "op": "ratingPerPercent",
+   "level": 34,
+   "base": {
+    "HIT_RATING": 10
+   },
+   "expect": {
+    "rpp": {
+     "HIT_RATING": 10
+    }
+   }
+  },
+  {
+   "op": "ratingPerPercent",
+   "level": 5,
+   "base": {
+    "HIT_RATING": 10,
+    "CRIT_RATING": 14
+   },
+   "expect": {
+    "rpp": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   }
+  }
+ ]
+}

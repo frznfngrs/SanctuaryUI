@@ -1,0 +1,2606 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "worked example (spec 8.10): below the hit cap",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.3,
+     "HIT_RATING": 0.8,
+     "CRIT_RATING": 0.6,
+     "ARMOR": 0.02
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING",
+      "targetPercent": 9,
+      "over": 0,
+      "nonGearPercent": 0,
+      "label": "Hit cap"
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 1001,
+     "equipLoc": "INVTYPE_HEAD",
+     "stats": {
+      "STRENGTH": 15,
+      "STAMINA": 20,
+      "HIT_RATING": 10,
+      "ARMOR": 400
+     }
+    },
+    "CHEST": {
+     "id": 1010,
+     "equipLoc": "INVTYPE_CHEST",
+     "stats": {
+      "STRENGTH": 20,
+      "STAMINA": 25,
+      "HIT_RATING": 40,
+      "ARMOR": 600
+     }
+    },
+    "HANDS": {
+     "id": 1020,
+     "equipLoc": "INVTYPE_HAND",
+     "stats": {
+      "STRENGTH": 10,
+      "HIT_RATING": 35,
+      "ARMOR": 200
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 1001,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 15,
+       "STAMINA": 20,
+       "HIT_RATING": 10,
+       "ARMOR": 400
+      }
+     },
+     "slot": "HEAD",
+     "expect": {
+      "value": 37,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 1002,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 18,
+       "STAMINA": 22,
+       "CRIT_RATING": 14,
+       "ARMOR": 420
+      }
+     },
+     "slot": "HEAD",
+     "expect": {
+      "value": 41.4,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 1010,
+      "equipLoc": "INVTYPE_CHEST",
+      "stats": {
+       "STRENGTH": 20,
+       "STAMINA": 25,
+       "HIT_RATING": 40,
+       "ARMOR": 600
+      }
+     },
+     "slot": "CHEST",
+     "expect": {
+      "value": 71.5,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 150.5
+     }
+    },
+    {
+     "op": "capGaps",
+     "expect": {
+      "gaps": {
+       "HIT_RATING": 5
+      }
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1002,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 18,
+       "STAMINA": 22,
+       "CRIT_RATING": 14,
+       "ARMOR": 420
+      }
+     },
+     "expect": {
+      "delta": 4.400000000000006,
+      "slotGain": 0.11891891891891908,
+      "overallGain": 0.029235880398671133,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1003,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 18,
+       "STAMINA": 22,
+       "CRIT_RATING": 14,
+       "ARMOR": 420,
+       "HIT_RATING": 20
+      }
+     },
+     "expect": {
+      "delta": 16.400000000000006,
+      "slotGain": 0.4432432432432434,
+      "overallGain": 0.10897009966777413,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1001,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 15,
+       "STAMINA": 20,
+       "HIT_RATING": 10,
+       "ARMOR": 400
+      }
+     },
+     "expect": {
+      "delta": 0,
+      "slotGain": 0,
+      "overallGain": 0,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1004,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 1
+      }
+     },
+     "expect": {
+      "delta": -36,
+      "slotGain": -0.972972972972973,
+      "overallGain": -0.23920265780730898,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "format",
+     "value": 0.11891891891891893,
+     "expect": {
+      "text": "+11.9%"
+     }
+    }
+   ]
+  },
+  {
+   "name": "worked example: soft cap counts extra hit at 15%",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.3,
+     "HIT_RATING": 0.8,
+     "CRIT_RATING": 0.6,
+     "ARMOR": 0.02
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING",
+      "targetPercent": 9,
+      "over": 0.15,
+      "nonGearPercent": 0,
+      "label": "Hit cap"
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 1001,
+     "equipLoc": "INVTYPE_HEAD",
+     "stats": {
+      "STRENGTH": 15,
+      "STAMINA": 20,
+      "HIT_RATING": 10,
+      "ARMOR": 400
+     }
+    },
+    "CHEST": {
+     "id": 1010,
+     "equipLoc": "INVTYPE_CHEST",
+     "stats": {
+      "STRENGTH": 20,
+      "STAMINA": 25,
+      "HIT_RATING": 40,
+      "ARMOR": 600
+     }
+    },
+    "HANDS": {
+     "id": 1020,
+     "equipLoc": "INVTYPE_HAND",
+     "stats": {
+      "STRENGTH": 10,
+      "HIT_RATING": 35,
+      "ARMOR": 200
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1003,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 18,
+       "STAMINA": 22,
+       "CRIT_RATING": 14,
+       "ARMOR": 420,
+       "HIT_RATING": 20
+      }
+     },
+     "expect": {
+      "delta": 17,
+      "slotGain": 0.4594594594594595,
+      "overallGain": 0.11295681063122924,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1002,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 18,
+       "STAMINA": 22,
+       "CRIT_RATING": 14,
+       "ARMOR": 420
+      }
+     },
+     "expect": {
+      "delta": 4.400000000000006,
+      "slotGain": 0.11891891891891908,
+      "overallGain": 0.029235880398671133,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 150.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "rings: replace the weaker; unique only replaces its own copy",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.3,
+     "HIT_RATING": 0.8,
+     "CRIT_RATING": 0.6,
+     "ARMOR": 0.02
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING",
+      "targetPercent": 9,
+      "over": 0,
+      "nonGearPercent": 0,
+      "label": "Hit cap"
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   },
+   "loadout": {
+    "FINGER1": {
+     "id": 2001,
+     "equipLoc": "INVTYPE_FINGER",
+     "stats": {
+      "STRENGTH": 5,
+      "STAMINA": 5
+     }
+    },
+    "FINGER2": {
+     "id": 2002,
+     "equipLoc": "INVTYPE_FINGER",
+     "unique": true,
+     "stats": {
+      "STRENGTH": 12,
+      "STAMINA": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2003,
+      "equipLoc": "INVTYPE_FINGER",
+      "stats": {
+       "STRENGTH": 9,
+       "STAMINA": 9
+      }
+     },
+     "expect": {
+      "delta": 5.199999999999999,
+      "slotGain": 0.7999999999999999,
+      "overallGain": 0.24880382775119617,
+      "replaced": [
+       "FINGER1"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2002,
+      "equipLoc": "INVTYPE_FINGER",
+      "stats": {
+       "STRENGTH": 12,
+       "STAMINA": 8
+      }
+     },
+     "expect": {
+      "delta": 7.899999999999999,
+      "slotGain": 1.215384615384615,
+      "overallGain": 0.37799043062200954,
+      "replaced": [
+       "FINGER1"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2002,
+      "equipLoc": "INVTYPE_FINGER",
+      "unique": true,
+      "stats": {
+       "STRENGTH": 12,
+       "STAMINA": 8
+      }
+     },
+     "expect": {
+      "delta": 0,
+      "slotGain": 0,
+      "overallGain": 0,
+      "replaced": [
+       "FINGER2"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2004,
+      "equipLoc": "INVTYPE_FINGER",
+      "unique": true,
+      "stats": {
+       "STRENGTH": 14,
+       "STAMINA": 8
+      }
+     },
+     "expect": {
+      "delta": 9.899999999999999,
+      "slotGain": 1.5230769230769228,
+      "overallGain": 0.47368421052631576,
+      "replaced": [
+       "FINGER1"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2001,
+      "equipLoc": "INVTYPE_FINGER",
+      "stats": {
+       "STRENGTH": 5,
+       "STAMINA": 5
+      }
+     },
+     "expect": {
+      "delta": 0,
+      "slotGain": 0,
+      "overallGain": 0,
+      "replaced": [
+       "FINGER1"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 20.9
+     }
+    }
+   ]
+  },
+  {
+   "name": "rings into empty slots",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.3,
+     "HIT_RATING": 0.8,
+     "CRIT_RATING": 0.6,
+     "ARMOR": 0.02
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING",
+      "targetPercent": 9,
+      "over": 0,
+      "nonGearPercent": 0,
+      "label": "Hit cap"
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "HIT_RATING": 10,
+     "CRIT_RATING": 14
+    }
+   },
+   "loadout": {
+    "FINGER1": {
+     "id": 2002,
+     "equipLoc": "INVTYPE_FINGER",
+     "stats": {
+      "STRENGTH": 12,
+      "STAMINA": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2003,
+      "equipLoc": "INVTYPE_FINGER",
+      "stats": {
+       "STRENGTH": 9,
+       "STAMINA": 9
+      }
+     },
+     "expect": {
+      "delta": 11.699999999999998,
+      "slotGain": null,
+      "overallGain": 0.8124999999999998,
+      "replaced": [
+       "FINGER2"
+      ],
+      "newSlot": true,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1001,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STRENGTH": 15,
+       "STAMINA": 20,
+       "HIT_RATING": 10,
+       "ARMOR": 400
+      }
+     },
+     "expect": {
+      "delta": 37,
+      "slotGain": null,
+      "overallGain": 2.569444444444444,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": true,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "trinkets: unrated effects flag +?, rated ones count",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "ATTACK_POWER": 0.5
+    }
+   },
+   "ctx": null,
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 3001,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 10
+      },
+      "effects": [
+       {
+        "kind": "use",
+        "spellId": 555,
+        "text": "Use: +100 attack power for 20 sec."
+       }
+      ]
+     },
+     "slot": "TRINKET1",
+     "expect": {
+      "value": 10,
+      "unrated": true,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 3003,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 6,
+       "ATTACK_POWER": 20
+      },
+      "effects": [
+       {
+        "kind": "equip",
+        "text": "Equip: +20 Attack Power.",
+        "scoreable": true
+       }
+      ]
+     },
+     "slot": "TRINKET1",
+     "expect": {
+      "value": 16,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 3001,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 10
+      },
+      "effects": [
+       {
+        "kind": "use",
+        "spellId": 555,
+        "text": "Use: +100 attack power for 20 sec."
+       }
+      ]
+     },
+     "expect": {
+      "delta": 10,
+      "slotGain": null,
+      "overallGain": 1.25,
+      "replaced": [
+       "TRINKET2"
+      ],
+      "newSlot": true,
+      "unrated": true,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 3003,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 6,
+       "ATTACK_POWER": 20
+      },
+      "effects": [
+       {
+        "kind": "equip",
+        "text": "Equip: +20 Attack Power.",
+        "scoreable": true
+       }
+      ]
+     },
+     "expect": {
+      "delta": 16,
+      "slotGain": null,
+      "overallGain": 2,
+      "replaced": [
+       "TRINKET2"
+      ],
+      "newSlot": true,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "trinkets: effect rated by spell and by item",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1
+    },
+    "effectValues": {
+     "555": 22
+    }
+   },
+   "ctx": null,
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    },
+    "TRINKET2": {
+     "id": 3004,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 3
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 3001,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 10
+      },
+      "effects": [
+       {
+        "kind": "use",
+        "spellId": 555,
+        "text": "Use: +100 attack power for 20 sec."
+       }
+      ]
+     },
+     "slot": "TRINKET1",
+     "expect": {
+      "value": 32,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 3001,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 10
+      },
+      "effects": [
+       {
+        "kind": "use",
+        "spellId": 555,
+        "text": "Use: +100 attack power for 20 sec."
+       }
+      ]
+     },
+     "expect": {
+      "delta": 29,
+      "slotGain": 9.666666666666666,
+      "overallGain": 2.6363636363636362,
+      "replaced": [
+       "TRINKET2"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "trinkets: item rating overrides spell ratings",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1
+    },
+    "effectValues": {
+     "555": 22,
+     "i3001": 5
+    }
+   },
+   "ctx": null,
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 3001,
+      "equipLoc": "INVTYPE_TRINKET",
+      "stats": {
+       "STRENGTH": 10
+      },
+      "effects": [
+       {
+        "kind": "use",
+        "spellId": 555,
+        "text": "Use: +100 attack power for 20 sec."
+       }
+      ]
+     },
+     "slot": "TRINKET1",
+     "expect": {
+      "value": 15,
+      "unrated": false,
+      "unknown": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: slot-aware DPS and speed weights",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.5,
+     "STAMINA": 0.2,
+     "DAMAGE_PER_SECOND": 2,
+     "MELEE_DPS": 1,
+     "MAINHAND_DPS": 0.5,
+     "OFFHAND_DPS": -0.5,
+     "RANGED_DPS": 0.3,
+     "MAINHAND_SPEED": 1.2,
+     "TWOHAND_DPS": 0.25,
+     "IS_SHIELD": -5
+    }
+   },
+   "ctx": {
+    "canDualWield": true
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4004,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "STRENGTH": 10,
+      "DAMAGE_PER_SECOND": 42
+     },
+     "weapon": {
+      "speed": 2.7
+     }
+    },
+    "OFFHAND": {
+     "id": 4003,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "AGILITY": 10,
+      "DAMAGE_PER_SECOND": 35
+     },
+     "weapon": {
+      "speed": 1.8
+     }
+    },
+    "RANGED": {
+     "id": 4008,
+     "equipLoc": "INVTYPE_RANGED",
+     "stats": {
+      "AGILITY": 5,
+      "DAMAGE_PER_SECOND": 30
+     },
+     "weapon": {
+      "speed": 3
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4004,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "STRENGTH": 10,
+       "DAMAGE_PER_SECOND": 42
+      },
+      "weapon": {
+       "speed": 2.7
+      }
+     },
+     "slot": "MAINHAND",
+     "expect": {
+      "value": 160.24,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4003,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "AGILITY": 10,
+       "DAMAGE_PER_SECOND": 35
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "slot": "OFFHAND",
+     "expect": {
+      "value": 92.5,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4008,
+      "equipLoc": "INVTYPE_RANGED",
+      "stats": {
+       "AGILITY": 5,
+       "DAMAGE_PER_SECOND": 30
+      },
+      "weapon": {
+       "speed": 3
+      }
+     },
+     "slot": "RANGED",
+     "expect": {
+      "value": 71.5,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_2HWEAPON",
+      "stats": {
+       "STRENGTH": 25,
+       "STAMINA": 20,
+       "DAMAGE_PER_SECOND": 50
+      },
+      "weapon": {
+       "speed": 3.6
+      }
+     },
+     "slot": "MAINHAND",
+     "expect": {
+      "value": 220.82,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 324.24
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_2HWEAPON",
+      "stats": {
+       "STRENGTH": 25,
+       "STAMINA": 20,
+       "DAMAGE_PER_SECOND": 50
+      },
+      "weapon": {
+       "speed": 3.6
+      }
+     },
+     "expect": {
+      "delta": -31.920000000000016,
+      "slotGain": -0.1262957980533355,
+      "overallGain": -0.09844559585492232,
+      "replaced": [
+       "MAINHAND",
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "2H"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4002,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "STRENGTH": 8,
+       "DAMAGE_PER_SECOND": 40
+      },
+      "weapon": {
+       "speed": 2.6
+      }
+     },
+     "expect": {
+      "delta": 15.5,
+      "slotGain": 0.16756756756756758,
+      "overallGain": 0.04780409573155687,
+      "replaced": [
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4005,
+      "equipLoc": "INVTYPE_WEAPONMAINHAND",
+      "stats": {
+       "STRENGTH": 6,
+       "DAMAGE_PER_SECOND": 45
+      },
+      "weapon": {
+       "speed": 2.4
+      }
+     },
+     "expect": {
+      "delta": 6.139999999999986,
+      "slotGain": 0.03831752371442827,
+      "overallGain": 0.018936590180113455,
+      "replaced": [
+       "MAINHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "MH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4006,
+      "equipLoc": "INVTYPE_SHIELD",
+      "stats": {
+       "STAMINA": 15,
+       "ARMOR": 1500,
+       "IS_SHIELD": 1
+      }
+     },
+     "expect": {
+      "delta": -94.5,
+      "slotGain": -1.0216216216216216,
+      "overallGain": -0.2914507772020725,
+      "replaced": [
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4007,
+      "equipLoc": "INVTYPE_HOLDABLE",
+      "stats": {
+       "STAMINA": 10,
+       "AGILITY": 4
+      }
+     },
+     "expect": {
+      "delta": -88.5,
+      "slotGain": -0.9567567567567568,
+      "overallGain": -0.2729459659511473,
+      "replaced": [
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4009,
+      "equipLoc": "INVTYPE_RANGED",
+      "stats": {
+       "AGILITY": 7,
+       "DAMAGE_PER_SECOND": 33
+      },
+      "weapon": {
+       "speed": 3
+      }
+     },
+     "expect": {
+      "delta": 7.899999999999977,
+      "slotGain": 0.11048951048951017,
+      "overallGain": 0.024364668147051495,
+      "replaced": [
+       "RANGED"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: one-hander goes in the off hand when it beats the main hand slot",
+   "preset": {
+    "stats": {
+     "DAMAGE_PER_SECOND": 1,
+     "AGILITY": 1
+    }
+   },
+   "ctx": {
+    "canDualWield": true
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4004,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "STRENGTH": 10,
+      "DAMAGE_PER_SECOND": 42
+     },
+     "weapon": {
+      "speed": 2.7
+     }
+    },
+    "OFFHAND": {
+     "id": 4010,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "DAMAGE_PER_SECOND": 10
+     },
+     "weapon": {
+      "speed": 1.8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4011,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "DAMAGE_PER_SECOND": 38
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "expect": {
+      "delta": 28,
+      "slotGain": 2.8,
+      "overallGain": 0.5384615384615384,
+      "replaced": [
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4012,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "DAMAGE_PER_SECOND": 50
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "expect": {
+      "delta": 40,
+      "slotGain": 4,
+      "overallGain": 0.7692307692307693,
+      "replaced": [
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: no dual wield keeps one-handers in the main hand",
+   "preset": {
+    "stats": {
+     "DAMAGE_PER_SECOND": 1
+    }
+   },
+   "ctx": {
+    "canDualWield": false
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4004,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "STRENGTH": 10,
+      "DAMAGE_PER_SECOND": 42
+     },
+     "weapon": {
+      "speed": 2.7
+     }
+    },
+    "OFFHAND": {
+     "id": 4006,
+     "equipLoc": "INVTYPE_SHIELD",
+     "stats": {
+      "STAMINA": 15,
+      "ARMOR": 1500,
+      "IS_SHIELD": 1
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4013,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "DAMAGE_PER_SECOND": 50
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "expect": {
+      "delta": 8,
+      "slotGain": 0.19047619047619047,
+      "overallGain": 0.19047619047619047,
+      "replaced": [
+       "MAINHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "MH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4014,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "DAMAGE_PER_SECOND": 30
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "expect": {
+      "delta": -12,
+      "slotGain": -0.2857142857142857,
+      "overallGain": -0.2857142857142857,
+      "replaced": [
+       "MAINHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "MH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: off-hand pieces against a worn two-hander borrow your best one-hander",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.5,
+     "STAMINA": 0.2,
+     "DAMAGE_PER_SECOND": 2,
+     "MELEE_DPS": 1,
+     "MAINHAND_DPS": 0.5,
+     "OFFHAND_DPS": -0.5,
+     "RANGED_DPS": 0.3,
+     "MAINHAND_SPEED": 1.2,
+     "TWOHAND_DPS": 0.25,
+     "IS_SHIELD": -5
+    }
+   },
+   "ctx": {
+    "canDualWield": true,
+    "owned": [
+     {
+      "id": 4002,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "STRENGTH": 8,
+       "DAMAGE_PER_SECOND": 40
+      },
+      "weapon": {
+       "speed": 2.6
+      }
+     },
+     {
+      "id": 4004,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "STRENGTH": 10,
+       "DAMAGE_PER_SECOND": 42
+      },
+      "weapon": {
+       "speed": 2.7
+      }
+     },
+     {
+      "id": 4007,
+      "equipLoc": "INVTYPE_HOLDABLE",
+      "stats": {
+       "STAMINA": 10,
+       "AGILITY": 4
+      }
+     }
+    ]
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4001,
+     "equipLoc": "INVTYPE_2HWEAPON",
+     "stats": {
+      "STRENGTH": 25,
+      "STAMINA": 20,
+      "DAMAGE_PER_SECOND": 50
+     },
+     "weapon": {
+      "speed": 3.6
+     }
+    },
+    "RANGED": {
+     "id": 4008,
+     "equipLoc": "INVTYPE_RANGED",
+     "stats": {
+      "AGILITY": 5,
+      "DAMAGE_PER_SECOND": 30
+     },
+     "weapon": {
+      "speed": 3
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4006,
+      "equipLoc": "INVTYPE_SHIELD",
+      "stats": {
+       "STAMINA": 15,
+       "ARMOR": 1500,
+       "IS_SHIELD": 1
+      }
+     },
+     "expect": {
+      "delta": -62.579999999999984,
+      "slotGain": -0.2833982429127796,
+      "overallGain": -0.2140804597701149,
+      "replaced": [
+       "MAINHAND",
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4003,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {
+       "AGILITY": 10,
+       "DAMAGE_PER_SECOND": 35
+      },
+      "weapon": {
+       "speed": 1.8
+      }
+     },
+     "expect": {
+      "delta": 31.920000000000016,
+      "slotGain": 0.14455212390182057,
+      "overallGain": 0.10919540229885064,
+      "replaced": [
+       "MAINHAND",
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4005,
+      "equipLoc": "INVTYPE_WEAPONMAINHAND",
+      "stats": {
+       "STRENGTH": 6,
+       "DAMAGE_PER_SECOND": 45
+      },
+      "weapon": {
+       "speed": 2.4
+      }
+     },
+     "expect": {
+      "delta": 60.56,
+      "slotGain": 0.2742505207861607,
+      "overallGain": 0.20717022441160374,
+      "replaced": [
+       "MAINHAND",
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "MH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: off-hand piece with a worn two-hander and nothing to pair it with",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.5,
+     "STAMINA": 0.2,
+     "DAMAGE_PER_SECOND": 2,
+     "MELEE_DPS": 1,
+     "MAINHAND_DPS": 0.5,
+     "OFFHAND_DPS": -0.5,
+     "RANGED_DPS": 0.3,
+     "MAINHAND_SPEED": 1.2,
+     "TWOHAND_DPS": 0.25,
+     "IS_SHIELD": -5
+    }
+   },
+   "ctx": {
+    "canDualWield": false
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4001,
+     "equipLoc": "INVTYPE_2HWEAPON",
+     "stats": {
+      "STRENGTH": 25,
+      "STAMINA": 20,
+      "DAMAGE_PER_SECOND": 50
+     },
+     "weapon": {
+      "speed": 3.6
+     }
+    },
+    "RANGED": {
+     "id": 4008,
+     "equipLoc": "INVTYPE_RANGED",
+     "stats": {
+      "AGILITY": 5,
+      "DAMAGE_PER_SECOND": 30
+     },
+     "weapon": {
+      "speed": 3
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4007,
+      "equipLoc": "INVTYPE_HOLDABLE",
+      "stats": {
+       "STAMINA": 10,
+       "AGILITY": 4
+      }
+     },
+     "expect": {
+      "delta": -216.82,
+      "slotGain": -0.9818856987591703,
+      "overallGain": -0.7417214012041599,
+      "replaced": [
+       "MAINHAND",
+       "OFFHAND"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": "OH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "weapons: a preset that rules out two-handers",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "AGILITY": 0.5,
+     "STAMINA": 0.2,
+     "DAMAGE_PER_SECOND": 2,
+     "MELEE_DPS": 1,
+     "MAINHAND_DPS": 0.5,
+     "OFFHAND_DPS": -0.5,
+     "RANGED_DPS": 0.3,
+     "MAINHAND_SPEED": 1.2,
+     "TWOHAND_DPS": 0.25,
+     "IS_SHIELD": -5
+    },
+    "options": {
+     "twoHandedOk": false
+    }
+   },
+   "ctx": {
+    "canDualWield": true
+   },
+   "loadout": {
+    "MAINHAND": {
+     "id": 4004,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "STRENGTH": 10,
+      "DAMAGE_PER_SECOND": 42
+     },
+     "weapon": {
+      "speed": 2.7
+     }
+    },
+    "OFFHAND": {
+     "id": 4003,
+     "equipLoc": "INVTYPE_WEAPON",
+     "stats": {
+      "AGILITY": 10,
+      "DAMAGE_PER_SECOND": 35
+     },
+     "weapon": {
+      "speed": 1.8
+     }
+    },
+    "RANGED": {
+     "id": 4008,
+     "equipLoc": "INVTYPE_RANGED",
+     "stats": {
+      "AGILITY": 5,
+      "DAMAGE_PER_SECOND": 30
+     },
+     "weapon": {
+      "speed": 3
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_2HWEAPON",
+      "stats": {
+       "STRENGTH": 25,
+       "STAMINA": 20,
+       "DAMAGE_PER_SECOND": 50
+      },
+      "weapon": {
+       "speed": 3.6
+      }
+     },
+     "expect": {
+      "none": true
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 1,
+      "equipLoc": "INVTYPE_BAG",
+      "stats": {}
+     },
+     "expect": {
+      "none": true
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 2,
+      "stats": {
+       "STRENGTH": 3
+      }
+     },
+     "expect": {
+      "none": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "sets: crossing the 2-piece threshold, a rated 4-piece, an unrated 6-piece",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.5,
+     "CRIT_RATING": 0.7
+    },
+    "setBonusValues": {
+     "100:4": 15
+    }
+   },
+   "ctx": {
+    "sets": {
+     "100": {
+      "bonuses": [
+       {
+        "pieces": 2,
+        "stats": {
+         "STRENGTH": 20
+        }
+       },
+       {
+        "pieces": 4,
+        "text": "Your attacks have a chance to ..."
+       },
+       {
+        "pieces": 6,
+        "text": "Unrated thing"
+       }
+      ]
+     }
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 5001,
+     "equipLoc": "INVTYPE_HEAD",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 10,
+      "STAMINA": 10
+     }
+    },
+    "CHEST": {
+     "id": 5002,
+     "equipLoc": "INVTYPE_CHEST",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 12,
+      "STAMINA": 12
+     }
+    },
+    "LEGS": {
+     "id": 5100,
+     "equipLoc": "INVTYPE_LEGS",
+     "stats": {
+      "STRENGTH": 16,
+      "STAMINA": 14,
+      "CRIT_RATING": 10
+     }
+    },
+    "HANDS": {
+     "id": 5101,
+     "equipLoc": "INVTYPE_HAND",
+     "stats": {
+      "STRENGTH": 9,
+      "STAMINA": 9
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 96.5
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5003,
+      "equipLoc": "INVTYPE_LEGS",
+      "setId": 100,
+      "stats": {
+       "STRENGTH": 11,
+       "STAMINA": 11
+      }
+     },
+     "expect": {
+      "delta": -13.5,
+      "slotGain": -0.45,
+      "overallGain": -0.13989637305699482,
+      "replaced": [
+       "LEGS"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5004,
+      "equipLoc": "INVTYPE_HAND",
+      "setId": 100,
+      "stats": {
+       "STRENGTH": 6,
+       "STAMINA": 6
+      }
+     },
+     "expect": {
+      "delta": -4.5,
+      "slotGain": -0.3333333333333333,
+      "overallGain": -0.046632124352331605,
+      "replaced": [
+       "HANDS"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5007,
+      "equipLoc": "INVTYPE_HEAD",
+      "setId": 999,
+      "stats": {
+       "STRENGTH": 10,
+       "STAMINA": 10
+      }
+     },
+     "expect": {
+      "delta": -20,
+      "slotGain": -1.3333333333333333,
+      "overallGain": -0.20725388601036268,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "sets: 4 worn, the 5th and 6th pieces",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.5,
+     "CRIT_RATING": 0.7
+    },
+    "setBonusValues": {
+     "100:4": 15
+    }
+   },
+   "ctx": {
+    "sets": {
+     "100": {
+      "bonuses": [
+       {
+        "pieces": 2,
+        "stats": {
+         "STRENGTH": 20
+        }
+       },
+       {
+        "pieces": 4,
+        "text": "Your attacks have a chance to ..."
+       },
+       {
+        "pieces": 6,
+        "text": "Unrated thing"
+       }
+      ]
+     }
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 5001,
+     "equipLoc": "INVTYPE_HEAD",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 10,
+      "STAMINA": 10
+     }
+    },
+    "CHEST": {
+     "id": 5002,
+     "equipLoc": "INVTYPE_CHEST",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 12,
+      "STAMINA": 12
+     }
+    },
+    "LEGS": {
+     "id": 5003,
+     "equipLoc": "INVTYPE_LEGS",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 11,
+      "STAMINA": 11
+     }
+    },
+    "HANDS": {
+     "id": 5101,
+     "equipLoc": "INVTYPE_HAND",
+     "stats": {
+      "STRENGTH": 9,
+      "STAMINA": 9
+     }
+    },
+    "FEET": {
+     "id": 5005,
+     "equipLoc": "INVTYPE_FEET",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 7,
+      "STAMINA": 7
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 108.5
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5006,
+      "equipLoc": "INVTYPE_SHOULDER",
+      "setId": 100,
+      "stats": {
+       "STRENGTH": 8,
+       "STAMINA": 8
+      }
+     },
+     "expect": {
+      "delta": 12,
+      "slotGain": null,
+      "overallGain": 0.11059907834101383,
+      "replaced": [
+       "SHOULDER"
+      ],
+      "newSlot": true,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5004,
+      "equipLoc": "INVTYPE_HAND",
+      "setId": 100,
+      "stats": {
+       "STRENGTH": 6,
+       "STAMINA": 6
+      }
+     },
+     "expect": {
+      "delta": -4.5,
+      "slotGain": -0.3333333333333333,
+      "overallGain": -0.041474654377880185,
+      "replaced": [
+       "HANDS"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "sets: the 6th piece reaches an unrated bonus (+?)",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.5,
+     "CRIT_RATING": 0.7
+    },
+    "setBonusValues": {
+     "100:4": 15
+    }
+   },
+   "ctx": {
+    "sets": {
+     "100": {
+      "bonuses": [
+       {
+        "pieces": 2,
+        "stats": {
+         "STRENGTH": 20
+        }
+       },
+       {
+        "pieces": 4,
+        "text": "Your attacks have a chance to ..."
+       },
+       {
+        "pieces": 6,
+        "text": "Unrated thing"
+       }
+      ]
+     }
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 5001,
+     "equipLoc": "INVTYPE_HEAD",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 10,
+      "STAMINA": 10
+     }
+    },
+    "CHEST": {
+     "id": 5002,
+     "equipLoc": "INVTYPE_CHEST",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 12,
+      "STAMINA": 12
+     }
+    },
+    "LEGS": {
+     "id": 5003,
+     "equipLoc": "INVTYPE_LEGS",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 11,
+      "STAMINA": 11
+     }
+    },
+    "HANDS": {
+     "id": 5101,
+     "equipLoc": "INVTYPE_HAND",
+     "stats": {
+      "STRENGTH": 9,
+      "STAMINA": 9
+     }
+    },
+    "FEET": {
+     "id": 5005,
+     "equipLoc": "INVTYPE_FEET",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 7,
+      "STAMINA": 7
+     }
+    },
+    "SHOULDER": {
+     "id": 5006,
+     "equipLoc": "INVTYPE_SHOULDER",
+     "setId": 100,
+     "stats": {
+      "STRENGTH": 8,
+      "STAMINA": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5004,
+      "equipLoc": "INVTYPE_HAND",
+      "setId": 100,
+      "stats": {
+       "STRENGTH": 6,
+       "STAMINA": 6
+      }
+     },
+     "expect": {
+      "delta": -4.5,
+      "slotGain": -0.3333333333333333,
+      "overallGain": -0.03734439834024896,
+      "replaced": [
+       "HANDS"
+      ],
+      "newSlot": false,
+      "unrated": true,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 5102,
+      "equipLoc": "INVTYPE_HAND",
+      "stats": {
+       "STRENGTH": 30
+      }
+     },
+     "expect": {
+      "delta": 16.5,
+      "slotGain": 1.2222222222222223,
+      "overallGain": 0.13692946058091288,
+      "replaced": [
+       "HANDS"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "enchants: worn enchant counts; candidates get the slot best when assumed",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.5
+    },
+    "options": {
+     "assumeEnchants": true
+    }
+   },
+   "ctx": {
+    "enchantFor": {
+     "CHEST": {
+      "stats": {
+       "STAMINA": 10
+      }
+     }
+    }
+   },
+   "loadout": {
+    "CHEST": {
+     "id": 6001,
+     "equipLoc": "INVTYPE_CHEST",
+     "stats": {
+      "STRENGTH": 20,
+      "STAMINA": 20
+     },
+     "enchant": {
+      "stats": {
+       "STAMINA": 10
+      }
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 6001,
+      "equipLoc": "INVTYPE_CHEST",
+      "stats": {
+       "STRENGTH": 20,
+       "STAMINA": 20
+      },
+      "enchant": {
+       "stats": {
+        "STAMINA": 10
+       }
+      }
+     },
+     "slot": "CHEST",
+     "expect": {
+      "value": 35,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 6002,
+      "equipLoc": "INVTYPE_CHEST",
+      "stats": {
+       "STRENGTH": 24,
+       "STAMINA": 20
+      }
+     },
+     "expect": {
+      "delta": 4,
+      "slotGain": 0.11428571428571428,
+      "overallGain": 0.11428571428571428,
+      "replaced": [
+       "CHEST"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "enchants: off",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.5
+    },
+    "options": {
+     "assumeEnchants": false
+    }
+   },
+   "ctx": {
+    "enchantFor": {
+     "CHEST": {
+      "stats": {
+       "STAMINA": 10
+      }
+     }
+    }
+   },
+   "loadout": {
+    "CHEST": {
+     "id": 6001,
+     "equipLoc": "INVTYPE_CHEST",
+     "stats": {
+      "STRENGTH": 20,
+      "STAMINA": 20
+     },
+     "enchant": {
+      "stats": {
+       "STAMINA": 10
+      }
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 6001,
+      "equipLoc": "INVTYPE_CHEST",
+      "stats": {
+       "STRENGTH": 20,
+       "STAMINA": 20
+      },
+      "enchant": {
+       "stats": {
+        "STAMINA": 10
+       }
+      }
+     },
+     "slot": "CHEST",
+     "expect": {
+      "value": 30,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 6002,
+      "equipLoc": "INVTYPE_CHEST",
+      "stats": {
+       "STRENGTH": 24,
+       "STAMINA": 20
+      }
+     },
+     "expect": {
+      "delta": 4,
+      "slotGain": 0.13333333333333333,
+      "overallGain": 0.13333333333333333,
+      "replaced": [
+       "CHEST"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "tank caps: defense in rating, dodge in percent with a non-gear part",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "STAMINA": 0.3,
+     "DEFENSE_SKILL_RATING": 1.5,
+     "DODGE_RATING": 0.9
+    },
+    "caps": [
+     {
+      "stat": "DEFENSE_SKILL_RATING",
+      "targetRating": 140,
+      "over": 0.2,
+      "label": "Uncrushable"
+     },
+     {
+      "stat": "DODGE_RATING",
+      "targetPercent": 10,
+      "over": 0.5,
+      "nonGearPercent": 4
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "DODGE_RATING": 12
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 7001,
+     "equipLoc": "INVTYPE_HEAD",
+     "stats": {
+      "STAMINA": 30,
+      "DEFENSE_SKILL_RATING": 60,
+      "DODGE_RATING": 24
+     }
+    },
+    "CHEST": {
+     "id": 7002,
+     "equipLoc": "INVTYPE_CHEST",
+     "stats": {
+      "STAMINA": 35,
+      "DEFENSE_SKILL_RATING": 70,
+      "DODGE_RATING": 36
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 268.5
+     }
+    },
+    {
+     "op": "capGaps",
+     "expect": {
+      "gaps": {
+       "DEFENSE_SKILL_RATING": 10,
+       "DODGE_RATING": 12
+      }
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 7003,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STAMINA": 34,
+       "DEFENSE_SKILL_RATING": 30,
+       "DODGE_RATING": 12,
+       "STRENGTH": 18
+      }
+     },
+     "expect": {
+      "delta": -36.60000000000002,
+      "slotGain": -0.30348258706467685,
+      "overallGain": -0.13631284916201125,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 7004,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STAMINA": 28,
+       "DEFENSE_SKILL_RATING": 80,
+       "DODGE_RATING": 24
+      }
+     },
+     "expect": {
+      "delta": 17.399999999999977,
+      "slotGain": 0.14427860696517394,
+      "overallGain": 0.06480446927374293,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 7005,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "STAMINA": 28,
+       "DEFENSE_SKILL_RATING": 120,
+       "DODGE_RATING": 60
+      }
+     },
+     "expect": {
+      "delta": 51,
+      "slotGain": 0.4228855721393035,
+      "overallGain": 0.18994413407821228,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "hit cap with auto non-gear hit from the character",
+   "preset": {
+    "stats": {
+     "HIT_RATING": 1
+    },
+    "caps": [
+     {
+      "stat": "HIT_RATING",
+      "targetPercent": 5,
+      "over": 0,
+      "nonGearPercent": "auto"
+     }
+    ]
+   },
+   "ctx": {
+    "ratingPerPercent": {
+     "HIT_RATING": 10
+    },
+    "nonGear": {
+     "HIT_RATING": 2
+    }
+   },
+   "loadout": {
+    "HEAD": {
+     "id": 8001,
+     "equipLoc": "INVTYPE_HEAD",
+     "stats": {
+      "HIT_RATING": 20
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "capGaps",
+     "expect": {
+      "gaps": {
+       "HIT_RATING": 10
+      }
+     }
+    },
+    {
+     "op": "loadoutScore",
+     "expect": {
+      "score": 20
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 8002,
+      "equipLoc": "INVTYPE_HEAD",
+      "stats": {
+       "HIT_RATING": 40
+      }
+     },
+     "expect": {
+      "delta": 10,
+      "slotGain": 0.5,
+      "overallGain": 0.5,
+      "replaced": [
+       "HEAD"
+      ],
+      "newSlot": false,
+      "unrated": false,
+      "unknown": null,
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "unknown stat keys are carried, scored 0 unless weighed",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "BAR_POWER": 2
+    }
+   },
+   "ctx": null,
+   "loadout": {},
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 9001,
+      "equipLoc": "INVTYPE_NECK",
+      "stats": {
+       "STRENGTH": 5,
+       "FOO_RATING": 7,
+       "BAR_POWER": 3
+      }
+     },
+     "slot": "NECK",
+     "expect": {
+      "value": 11,
+      "unrated": false,
+      "unknown": [
+       "BAR_POWER",
+       "FOO_RATING"
+      ]
+     }
+    },
+    {
+     "op": "compare",
+     "candidate": {
+      "id": 9001,
+      "equipLoc": "INVTYPE_NECK",
+      "stats": {
+       "STRENGTH": 5,
+       "FOO_RATING": 7,
+       "BAR_POWER": 3
+      }
+     },
+     "expect": {
+      "delta": 11,
+      "slotGain": null,
+      "overallGain": null,
+      "replaced": [
+       "NECK"
+      ],
+      "newSlot": true,
+      "unrated": false,
+      "unknown": [
+       "BAR_POWER",
+       "FOO_RATING"
+      ],
+      "label": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "display rounding",
+   "preset": {
+    "stats": {}
+   },
+   "ctx": null,
+   "loadout": {},
+   "ops": [
+    {
+     "op": "format",
+     "value": 0.0042,
+     "expect": {
+      "text": "≈ equal"
+     }
+    },
+    {
+     "op": "format",
+     "value": -0.0049,
+     "expect": {
+      "text": "≈ equal"
+     }
+    },
+    {
+     "op": "format",
+     "value": 0.005,
+     "expect": {
+      "text": "+0.5%"
+     }
+    },
+    {
+     "op": "format",
+     "value": 0.0421,
+     "expect": {
+      "text": "+4.2%"
+     }
+    },
+    {
+     "op": "format",
+     "value": -0.0134,
+     "expect": {
+      "text": "-1.3%"
+     }
+    },
+    {
+     "op": "format",
+     "value": 0.12345,
+     "expect": {
+      "text": "+12.3%"
+     }
+    },
+    {
+     "op": "format",
+     "value": -0.5,
+     "expect": {
+      "text": "-50.0%"
+     }
+    },
+    {
+     "op": "format",
+     "value": 2.5,
+     "expect": {
+      "text": "+250.0%"
+     }
+    }
+   ]
+  }
+ ]
+}

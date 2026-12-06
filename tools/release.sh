@@ -36,7 +36,8 @@ git tag -a "v$VERSION" -m "${NOTES:-Tester build $VERSION}"
 if [[ "${LOCAL_UPLOAD:-}" == "1" ]]; then
   # The old way, if bolt is down: zip here and upload from this PC (slow from WSL).
   mkdir -p dist
-  git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI ':(exclude)SanctuaryUI/**/.*'
+  # SanctuaryUI and its gear data addons (SanctuaryUI_GearData*), side by side in the zip
+  git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI $(git ls-tree --name-only HEAD | grep '^SanctuaryUI_GearData') ':(exclude)SanctuaryUI/**/.*'
   git push origin HEAD "v$VERSION"
   GH_TOKEN="$(gh auth token -u "$GH_USER")" gh release create "v$VERSION" "$ZIP" \
     -R "$REPO" --title "SanctuaryUI $VERSION" --notes "${NOTES:-Tester build $VERSION}"

@@ -3,11 +3,11 @@
 ## Notes: Diablo III combat HUD for WoW Forever
 ## Author: SanctuaryUI
 ## Version: 0.42.0
-## SavedVariables: SanctuaryUIDB, SanctuaryUILog
+## SavedVariables: SanctuaryUIDB, SanctuaryUILog, SanctuaryUIGear
 ## LoadSavedVariablesFirst: 1
 ## AllowLoadGameType: camelot
 ## IconTexture: Interface\AddOns\SanctuaryUI\Art\icon
-## OptionalDeps: Bartender4
+## OptionalDeps: Bartender4, SanctuaryUI_GearData
 
 Log.lua
 libs/LibStub/LibStub.lua
@@ -102,6 +102,24 @@ Mining.lua
 MiningMap.lua
 MiningShare.lua
 BookDock.lua
+GearStats.lua
+GearJSON.lua
+GearScore.lua
+GearPresetData.lua
+GearPresets.lua
+GearItems.lua
+GearChar.lua
+GearSync.lua
+GearSources.lua
+GearPlanModel.lua
+GearPlan.lua
+Gear.lua
+GearTooltip.lua
+GearBags.lua
+GearQuest.lua
+GearCapture.lua
+GearSheet.lua
+GearProbe.lua
 Options.lua
 Minimap.lua
 VersionCheck.lua
