@@ -2,7 +2,7 @@
 ## Title: SanctuaryUI
 ## Notes: Diablo III combat HUD for WoW Forever
 ## Author: SanctuaryUI
-## Version: 0.44.1
+## Version: 0.45.0
 ## SavedVariables: SanctuaryUIDB, SanctuaryUILog, SanctuaryUIGear
 ## LoadSavedVariablesFirst: 1
 ## AllowLoadGameType: camelot
