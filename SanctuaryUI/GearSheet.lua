@@ -164,17 +164,17 @@ local ROW_H = 70
 local GLOW = { x = 512, y = 130, w = 160, h = 30 }
 local GROOVE = { x = 92, y = 47, w = 158, h = 32 } -- in the row art's pixels
 local SOCKET = { x = 58, y = 61, r = 23 }
-local TAB = { x = 1024, w = 64, h = 96, per = 16 }
 local FILTERS = {
-	{ key = "all", label = "All upgrades", kinds = { quest = true, dungeon = true, raid = true, vendor = true, craft = true, world = true, ah = true } },
-	{ key = "quest", label = "Quest rewards", kinds = { quest = true } },
-	{ key = "dungeon", label = "Dungeons and raids", kinds = { dungeon = true, raid = true } },
-	{ key = "vendor", label = "Vendors and the auction house", kinds = { vendor = true, ah = true } },
-	{ key = "craft", label = "Crafted", kinds = { craft = true } },
-	{ key = "shop", label = "Your shopping list" },
+	{ key = "all", short = "All", label = "Every way to get an upgrade", kinds = { quest = true, dungeon = true, raid = true, vendor = true, craft = true, world = true, ah = true } },
+	{ key = "quest", short = "Quests", label = "Quest rewards", kinds = { quest = true } },
+	{ key = "dungeon", short = "Dungeons", label = "Dungeon and raid drops", kinds = { dungeon = true, raid = true } },
+	{ key = "vendor", short = "Vendors", label = "Vendors and the auction house", kinds = { vendor = true, ah = true } },
+	{ key = "craft", short = "Crafted", label = "Things you or a crafter can make", kinds = { craft = true } },
 }
-local SORTS = { value = "Best value", biggest = "Biggest", easiest = "Easiest" }
-local NEXT_SORT = { value = "biggest", biggest = "easiest", easiest = "value" }
+local SORTS = { { key = "value", label = "Best value", tip = "Gain for the time it takes" }, { key = "biggest", label = "Biggest", tip = "The biggest upgrades first" }, { key = "easiest", label = "Easiest", tip = "The quickest to get first" } }
+local SORT_LABEL = { value = "Best value", biggest = "Biggest", easiest = "Easiest" }
+local WINDOWS = { { key = "now", label = "Usable now" }, { key = "ahead", label = "Next few levels" }, { key = "range", label = "My level range" } }
+local EMBER = { 0.85, 0.56, 0.29 }
 local OFF = { 0.42, 0.38, 0.32 }
 local BRIGHT = { 0.92, 1, 0.84 }
 
@@ -193,6 +193,7 @@ local function Filters()
 	if f.onePerSlot == nil then f.onePerSlot = true end
 	f.sort = f.sort or "value"
 	f.tab = f.tab or "all"
+	f.kind = f.kind or (f.tab ~= "shop" and f.tab) or "all"
 	return f
 end
 
@@ -245,7 +246,7 @@ local function Row(i)
 	if r then return r end
 	local k = RowK()
 	r = CreateFrame("Button", nil, panel)
-	r:SetSize(Sheet.Width() - 2 * Margin() + 4, RowH())
+	r:SetSize(Sheet.Width() - 2 * Margin() - 6, RowH())
 	r:RegisterForClicks("LeftButtonUp")
 	local art = Art()
 	local function Slice(x0, x1)
@@ -300,8 +301,11 @@ local function Row(i)
 	local bw = r:GetWidth() - bx - (ROWART.w - ROWART.cut2) * k - 4
 	r.name = Text(r, BodyFont(), 13, CREAM)
 	r.name:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -7)
-	r.name:SetWidth(bw)
+	r.name:SetWidth(bw - 54)
 	r.name:SetWordWrap(false)
+	-- on your list or not, in the box's corner
+	r.mark = Text(r, BodyFont(), 10, OFF, "RIGHT")
+	r.mark:SetPoint("TOPRIGHT", r, "TOPRIGHT", -((ROWART.w - ROWART.cut2) * k + 4), -8)
 	r.line = Text(r, BodyFont(), 10, TAN)
 	r.line:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
 	r.line:SetWidth(bw)
@@ -392,12 +396,113 @@ local function Piece(slot, box, layer)
 	return t
 end
 
-local function TabCoord(index, state)
-	local i = (index - 1) * 3 + state
-	local col, row = i % TAB.per, math.floor(i / TAB.per)
-	local x, y = TAB.x + col * TAB.w, row * TAB.h
-	-- mirrored: the tabs hang off the pane's right edge
-	return (x + TAB.w) / ATLAS, x / ATLAS, y / ATLAS, (y + TAB.h) / ATLAS
+-- A thin outline on a frame (four 1-px textures).
+local function Outline(f, r, g, b, a)
+	f.outline = {}
+	for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+		local t = f:CreateTexture(nil, "BORDER")
+		t:SetColorTexture(r, g, b, a)
+		if side == "TOP" or side == "BOTTOM" then
+			t:SetPoint(side .. "LEFT")
+			t:SetPoint(side .. "RIGHT")
+			t:SetHeight(1)
+		else
+			t:SetPoint("TOP" .. side)
+			t:SetPoint("BOTTOM" .. side)
+			t:SetWidth(1)
+		end
+		f.outline[#f.outline + 1] = t
+	end
+end
+
+local function Tip(b, title, text)
+	b:SetScript("OnEnter", function(self)
+		if self.Paint then self.over = true self:Paint() end
+		GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+		GameTooltip:AddLine(title, GOLD[1], GOLD[2], GOLD[3])
+		if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", function(self)
+		if self.Paint then self.over = nil self:Paint() end
+		GameTooltip_Hide()
+	end)
+end
+
+-- A button that looks like one: a dark plate, a bronze outline, lit when on.
+local function Pill(parent, w, h, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(w, h)
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints()
+	Outline(b, 0.55, 0.42, 0.2, 0.6)
+	b.t = Text(b, BodyFont(), size or 11, TAN, "CENTER")
+	b.t:SetPoint("CENTER")
+	function b:Paint()
+		if self.on then
+			self.bg:SetColorTexture(0.42, 0.22, 0.09, 0.95)
+			self.t:SetTextColor(1, 0.93, 0.8)
+		elseif self.over then
+			self.bg:SetColorTexture(0.2, 0.13, 0.08, 0.95)
+			self.t:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+		else
+			self.bg:SetColorTexture(0.07, 0.055, 0.045, 0.9)
+			self.t:SetTextColor(TAN[1], TAN[2], TAN[3])
+		end
+		for _, t in ipairs(self.outline) do t:SetColorTexture(0.55, 0.42, 0.2, (self.on or self.over) and 0.95 or 0.5) end
+	end
+	b:Paint()
+	return b
+end
+
+-- A tick box and its words.
+local function Check(parent, label, get, set, tipTitle, tipText)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(16)
+	b.box = CreateFrame("Frame", nil, b)
+	b.box:SetSize(12, 12)
+	b.box:SetPoint("LEFT")
+	local bbg = b.box:CreateTexture(nil, "BACKGROUND")
+	bbg:SetAllPoints()
+	bbg:SetColorTexture(0, 0, 0, 0.6)
+	Outline(b.box, 0.55, 0.42, 0.2, 0.9)
+	b.tick = b.box:CreateTexture(nil, "ARTWORK")
+	b.tick:SetPoint("TOPLEFT", 3, -3)
+	b.tick:SetPoint("BOTTOMRIGHT", -3, 3)
+	b.tick:SetColorTexture(EMBER[1], EMBER[2], EMBER[3], 1)
+	b.t = Text(b, BodyFont(), 11, TAN)
+	b.t:SetPoint("LEFT", b.box, "RIGHT", 5, 0)
+	b.t:SetText(label)
+	b:SetWidth(17 + (b.t:GetStringWidth() or 60))
+	function b:Paint()
+		local on = get()
+		self.tick:SetShown(on and true or false)
+		local c = self.over and CREAM or (on and TAN or OFF)
+		self.t:SetTextColor(c[1], c[2], c[3])
+	end
+	b:SetScript("OnClick", function(self) set(not get()) Sheet.offset = 0 Sheet.Refresh() end)
+	Tip(b, tipTitle or label, tipText)
+	return b
+end
+
+-- A choice from a short list: the game's menu where there is one, else the next choice.
+local function Choose(owner, list, get, set)
+	if MenuUtil and MenuUtil.CreateContextMenu then
+		MenuUtil.CreateContextMenu(owner, function(_, root)
+			for _, c in ipairs(list) do
+				local radio = root:CreateRadio(c.label, function() return get() == c.key end, function() set(c.key) Sheet.offset = 0 Sheet.Refresh() end)
+				if c.tip and radio and radio.SetTooltip then
+					radio:SetTooltip(function(tip) GameTooltip_SetTitle(tip, c.label) GameTooltip_AddNormalLine(tip, c.tip) end)
+				end
+			end
+		end)
+		return
+	end
+	local at = 1
+	for i, c in ipairs(list) do if c.key == get() then at = i end end
+	set(list[at % #list + 1].key)
+	Sheet.offset = 0
+	Sheet.Refresh()
 end
 
 local function Build()
@@ -469,9 +574,42 @@ local function Build()
 		local px, py = UIParent:GetCenter()
 		if x and px then Opt().x, Opt().y, Opt().moved = x - px, y - py, true end
 	end)
-	panel.title = Text(panel, TitleFont(), 15, GOLD, "LEFT")
-	panel.title:SetPoint("LEFT", panel, "TOPLEFT", 14, -HEAD_H / 2)
-	panel.title:SetText("UPGRADES")
+	-- the two pages, as tabs in the title bar
+	local function TitleTab(label, isShop)
+		local b = CreateFrame("Button", nil, panel)
+		b:SetHeight(HEAD_H - 4)
+		b.t = Text(b, TitleFont(), 14, GOLD, "CENTER")
+		b.t:SetPoint("CENTER", 0, 1)
+		b.line = b:CreateTexture(nil, "ARTWORK")
+		b.line:SetPoint("BOTTOMLEFT", 4, 0)
+		b.line:SetPoint("BOTTOMRIGHT", -4, 0)
+		b.line:SetHeight(2)
+		b.line:SetColorTexture(EMBER[1], EMBER[2], EMBER[3], 1)
+		function b:SetLabel(text)
+			self.t:SetText(text)
+			self:SetWidth((self.t:GetStringWidth() or 80) + 20)
+		end
+		function b:Paint()
+			local on = (Filters().tab == "shop") == isShop
+			self.line:SetShown(on)
+			local c = on and GOLD or (self.over and CREAM or OFF)
+			self.t:SetTextColor(c[1], c[2], c[3])
+		end
+		b:SetLabel(label)
+		b:SetScript("OnClick", function()
+			local f = Filters()
+			f.tab = isShop and "shop" or f.kind
+			Sheet.offset = 0
+			Sheet.Refresh()
+		end)
+		Tip(b, isShop and "Your shopping list" or "Upgrades", isShop and "What you picked to get, grouped by where to go. Click one when you have it." or "What to get next and where it comes from.")
+		return b
+	end
+	panel.upTab = TitleTab("UPGRADES", false)
+	panel.upTab:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", 6, -HEAD_H)
+	panel.shopTab = TitleTab("SHOPPING LIST", true)
+	panel.shopTab:SetPoint("LEFT", panel.upTab, "RIGHT", 4, 0)
+	panel.title = panel.upTab.t
 	-- D3's little X, cut from the window art
 	local close = CreateFrame("Button", nil, panel)
 	close:SetSize(22, 22)
@@ -489,30 +627,52 @@ local function Build()
 	closeHl:SetAllPoints()
 	closeHl:SetColorTexture(1, 0.6, 0.3, 0.25)
 
-	local top = HEAD_H + 10
-	-- search, sort
-	local search = CreateFrame("EditBox", nil, panel)
 	local m = Margin()
-	search:SetPoint("TOPLEFT", m, -top)
-	search:SetSize(W - 2 * m - 112, 20)
+	local top = HEAD_H + 9
+	-- what kind of upgrade: one row of labelled buttons (with counts)
+	panel.kinds = {}
+	local kw = (W - 2 * m - 4 * 4) / #FILTERS
+	for i, fdef in ipairs(FILTERS) do
+		local b = Pill(panel, kw, 22, 11)
+		b:SetPoint("TOPLEFT", m + (i - 1) * (kw + 4), -top)
+		b.key = fdef.key
+		b:SetScript("OnClick", function()
+			local f = Filters()
+			f.kind, f.tab = fdef.key, fdef.key
+			Sheet.offset = 0
+			Sheet.Refresh()
+		end)
+		Tip(b, fdef.label)
+		panel.kinds[i] = b
+	end
+	-- search, then the two choices
+	local row2 = top + 30
+	local search = CreateFrame("EditBox", nil, panel)
+	search:SetPoint("TOPLEFT", m, -row2)
+	search:SetSize(W - 2 * m - 2 * 110 - 8, 22)
 	search:SetFont(BodyFont(), 12, "")
 	search:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
 	search:SetAutoFocus(false)
-	search:SetTextInsets(8, 8, 0, 0)
+	search:SetTextInsets(8, 22, 0, 0)
 	local sbg = search:CreateTexture(nil, "BACKGROUND")
 	sbg:SetAllPoints()
-	sbg:SetColorTexture(0, 0, 0, 0.55)
-	local sline = search:CreateTexture(nil, "BORDER")
-	sline:SetPoint("BOTTOMLEFT")
-	sline:SetPoint("BOTTOMRIGHT")
-	sline:SetHeight(1)
-	sline:SetColorTexture(0.55, 0.42, 0.2, 0.9)
+	sbg:SetColorTexture(0, 0, 0, 0.6)
+	Outline(search, 0.55, 0.42, 0.2, 0.5)
 	search.hint = Text(search, BodyFont(), 11, OFF)
 	search.hint:SetPoint("LEFT", 8, 0)
-	search.hint:SetText("Search items and places")
+	search.hint:SetText("Search items, bosses, places")
+	search.clear = CreateFrame("Button", nil, search)
+	search.clear:SetSize(18, 18)
+	search.clear:SetPoint("RIGHT", -2, 0)
+	search.clear.t = Text(search.clear, BodyFont(), 13, TAN, "CENTER")
+	search.clear.t:SetPoint("CENTER")
+	search.clear.t:SetText("x")
+	search.clear:SetScript("OnClick", function() search:SetText("") search:ClearFocus() end)
+	search.clear:Hide()
 	search:SetScript("OnTextChanged", function(self)
 		local t = self:GetText() or ""
 		self.hint:SetShown(t == "")
+		self.clear:SetShown(t ~= "")
 		Sheet.query = t:lower()
 		Sheet.offset = 0
 		Sheet.Refresh()
@@ -520,66 +680,52 @@ local function Build()
 	search:SetScript("OnEscapePressed", function(self) self:SetText("") self:ClearFocus() end)
 	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	panel.search = search
-	panel.sort = Word(panel, "", 11, function()
+	panel.sort = Pill(panel, 110, 22, 11)
+	panel.sort:SetPoint("TOPRIGHT", -m, -row2)
+	panel.sort:SetScript("OnClick", function(self)
 		local f = Filters()
-		f.sort = NEXT_SORT[f.sort] or "value"
-		Sheet.offset = 0
-		Sheet.Refresh()
-	end, "Sort: best value (gain for the time it takes), biggest upgrade, or easiest first.")
-	panel.sort:SetPoint("TOPRIGHT", -m, -top - 2)
-
-	-- the quiet line: what's showing, bind, one per slot, back
-	local line = top + 26
-	panel.window = Word(panel, "", 11, function()
-		if Filters().tab == "shop" or Sheet.view then return end
+		Choose(self, SORTS, function() return f.sort end, function(k) f.sort = k end)
+	end)
+	Tip(panel.sort, "Sort", "Best value: gain for the time it takes. Biggest: the biggest upgrades first. Easiest: the quickest first. Click to choose.")
+	panel.window = Pill(panel, 110, 22, 11)
+	panel.window:SetPoint("RIGHT", panel.sort, "LEFT", -4, 0)
+	panel.window:SetScript("OnClick", function(self)
 		local o = Gear().Opt()
-		local nextMode = { now = "ahead", ahead = (o.levelMin ~= 1 or o.levelMax ~= 60) and "range" or "now", range = "now" }
-		o.levelWindow = nextMode[o.levelWindow or "now"] or "now"
-		Sheet.offset = 0
-		Sheet.Refresh()
-	end, "Which upgrades count: usable now, the next few levels, or your own range (Options > Gear upgrades > How you play).")
-	panel.window:SetPoint("TOPLEFT", m, -line)
-	panel.boe = Word(panel, "BoE", 11, function() local f = Filters() f.boe = not f.boe Sheet.offset = 0 Sheet.Refresh() end,
-		"Bind on equip: you could also buy these from other players, or send them to an alt.")
-	panel.bop = Word(panel, "BoP", 11, function() local f = Filters() f.bop = not f.bop Sheet.offset = 0 Sheet.Refresh() end,
-		"Bind on pickup and quest items: you have to get these yourself.")
-	panel.onePer = Word(panel, "one per slot", 11, function() local f = Filters() f.onePerSlot = not f.onePerSlot Sheet.offset = 0 Sheet.Refresh() end,
-		"The best upgrade for each slot only. Off: every upgrade, ranked.")
-	panel.onePer:SetPoint("TOPRIGHT", -m, -line)
-	panel.bop:SetPoint("RIGHT", panel.onePer, "LEFT", -12, 0)
-	panel.boe:SetPoint("RIGHT", panel.bop, "LEFT", -6, 0)
-	panel.back = Word(panel, "back to all", 11, function() Sheet.view = nil Sheet.offset = 0 Sheet.Refresh() end)
-	panel.back:SetPoint("TOPRIGHT", -m, -line)
-	panel.listTop = line + 22
-
-	-- red side tabs on the outer edge: what kind of upgrade, or the shopping list
-	panel.tabs = {}
-	for i, fdef in ipairs(FILTERS) do
-		local t = CreateFrame("Button", nil, panel)
-		t:SetSize(40, 60)
-		t:SetPoint("TOPLEFT", panel, "TOPRIGHT", -12, -(HEAD_H + 6 + (i - 1) * 54))
-		t.art = t:CreateTexture(nil, "ARTWORK")
-		t.art:SetAllPoints()
-		local art = Art()
-		if art then t.art:SetTexture(art) else t.art:SetColorTexture(0.45, 0.08, 0.05, 1) end
-		t.index, t.key = i, fdef.key
-		t:SetScript("OnClick", function()
-			local f = Filters()
-			f.tab = fdef.key
-			Sheet.view = nil
-			Sheet.offset = 0
-			Sheet.Refresh()
-		end)
-		t:SetScript("OnEnter", function(self)
-			self.over = true
-			Sheet.PaintTabs()
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(fdef.label, GOLD[1], GOLD[2], GOLD[3])
-			GameTooltip:Show()
-		end)
-		t:SetScript("OnLeave", function(self) self.over = nil Sheet.PaintTabs() GameTooltip_Hide() end)
-		panel.tabs[i] = t
-	end
+		Choose(self, WINDOWS, function() return o.levelWindow or "now" end, function(k) o.levelWindow = k end)
+	end)
+	Tip(panel.window, "Which upgrades count", "Usable now, the next few levels, or your own range (set both in Options > Gear upgrades > How you play). Click to choose.")
+	-- ticks
+	local row3 = row2 + 30
+	local f0 = Filters
+	panel.boe = Check(panel, "Bind on equip", function() return f0().boe end, function(v) f0().boe = v end,
+		"Bind on equip", "Items you could also buy from other players, or send to an alt.")
+	panel.boe:SetPoint("TOPLEFT", m + 2, -row3)
+	panel.bop = Check(panel, "Bind on pickup", function() return f0().bop end, function(v) f0().bop = v end,
+		"Bind on pickup", "Drops and quest rewards you have to get yourself.")
+	panel.bop:SetPoint("LEFT", panel.boe, "RIGHT", 14, 0)
+	panel.onePer = Check(panel, "Best per slot", function() return f0().onePerSlot end, function(v) f0().onePerSlot = v end,
+		"Best per slot", "Only the best upgrade for each slot. Untick to see every upgrade, ranked.")
+	panel.onePer:SetPoint("LEFT", panel.bop, "RIGHT", 14, 0)
+	-- a slot's list (a badge was clicked): its name and the way back
+	panel.slotChip = Pill(panel, 150, 18, 11)
+	panel.slotChip:SetPoint("TOPRIGHT", -m, -row3 + 1)
+	panel.slotChip.on = true
+	panel.slotChip:Paint()
+	panel.slotChip:SetScript("OnClick", function() Sheet.view = nil Sheet.offset = 0 Sheet.Refresh() end)
+	Tip(panel.slotChip, "Back to every slot", "You clicked a slot's badge, so only that slot is listed. Click to list every slot again.")
+	panel.back = panel.slotChip
+	-- the shopping page's line
+	panel.shopLine = Text(panel, BodyFont(), 11, TAN)
+	panel.shopLine:SetPoint("TOPLEFT", m + 2, -(top + 4))
+	panel.listTop = row3 + 24
+	panel.shopTop = top + 24
+	-- the scroll bar beside the list
+	panel.track = panel:CreateTexture(nil, "ARTWORK")
+	panel.track:SetColorTexture(0, 0, 0, 0.6)
+	panel.track:SetWidth(3)
+	panel.thumb = panel:CreateTexture(nil, "OVERLAY")
+	panel.thumb:SetColorTexture(EMBER[1], EMBER[2], EMBER[3], 0.85)
+	panel.thumb:SetWidth(3)
 
 	panel.status = Text(panel, BodyFont(), 12, TAN, "CENTER")
 	panel.status:SetWordWrap(true)
@@ -595,16 +741,6 @@ local function Build()
 		Sheet.offset = math.max(0, (Sheet.offset or 0) - delta)
 		Sheet.Refresh()
 	end)
-end
-
-function Sheet.PaintTabs()
-	if not panel then return end
-	local f = Filters()
-	for _, t in ipairs(panel.tabs) do
-		local state = (f.tab == t.key) and 2 or (t.over and 1 or 0)
-		if Art() then t.art:SetTexCoord(TabCoord(t.index, state)) end
-		t:SetFrameLevel(panel:GetFrameLevel() + (state == 2 and 4 or 2))
-	end
 end
 
 local function Place()
@@ -657,9 +793,9 @@ local function GainOf(e)
 	return e.overallGain or 0
 end
 
-local function Visible(r)
+local function Visible(r, kindKey)
 	local f = Filters()
-	local kinds = FilterDef(f.tab).kinds or FILTERS[1].kinds
+	local kinds = FilterDef(kindKey or f.kind).kinds
 	local q = Sheet.query or ""
 	local source = Sheet.view and (r.slots[Sheet.view] or {}) or r.top
 	local out = {}
@@ -714,6 +850,10 @@ local function Visible(r)
 	return out
 end
 
+local function ListTop()
+	return Filters().tab == "shop" and panel.shopTop or panel.listTop
+end
+
 local function Room()
 	return MAX_ROWS
 end
@@ -721,8 +861,7 @@ end
 -- The pane is as tall as its rows (room for the side tabs at least); the angel behind them is
 -- cut to the same shape so it never stretches.
 local function Fit(n)
-	local h = panel.listTop + math.max(2, n or 0) * (RowH() + 2) + FOOT_H + 8
-	h = math.max(h, HEAD_H + 6 + 6 * 54 + 6)
+	local h = ListTop() + math.max(2, n or 0) * (RowH() + 2) + FOOT_H + 8
 	panel:SetHeight(h)
 	local w = Sheet.Width() - 2
 	local artW = ANGEL.x1 - ANGEL.x0
@@ -732,12 +871,30 @@ end
 
 local function PlaceRow(row, i)
 	row:ClearAllPoints()
-	row:SetPoint("TOPLEFT", panel, "TOPLEFT", Margin() - 2, -(panel.listTop + (i - 1) * (RowH() + 2)))
+	row:SetPoint("TOPLEFT", panel, "TOPLEFT", Margin(), -(ListTop() + (i - 1) * (RowH() + 2)))
+end
+
+-- The scroll bar: shown when the list is longer than the pane.
+local function Scroll(total, room)
+	local show = total > room
+	panel.track:SetShown(show)
+	panel.thumb:SetShown(show)
+	if not show then return end
+	local h = room * (RowH() + 2) - 2
+	local x = Sheet.Width() - Margin() - 3
+	panel.track:ClearAllPoints()
+	panel.track:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -ListTop())
+	panel.track:SetHeight(h)
+	local th = math.max(16, h * room / total)
+	local y = (h - th) * (Sheet.offset or 0) / math.max(1, total - room)
+	panel.thumb:ClearAllPoints()
+	panel.thumb:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -(ListTop() + y))
+	panel.thumb:SetHeight(th)
 end
 
 local function Status(text)
 	panel.status:ClearAllPoints()
-	panel.status:SetPoint("TOP", panel, "TOP", 0, -(panel.listTop + 30))
+	panel.status:SetPoint("TOP", panel, "TOP", 0, -(ListTop() + 30))
 	panel.status:SetWidth(Sheet.Width() - 80)
 	panel.status:SetText(text)
 	panel.status:Show()
@@ -774,14 +931,21 @@ local function ShowUpgrades(r)
 		row.gain:SetTextColor(BRIGHT[1], BRIGHT[2], BRIGHT[3])
 		row.line:SetText(o.label)
 		row.when:SetText((e.atLevel and ("at " .. e.atLevel .. "  \194\183  ") or "") .. Sheet.When(o))
+		local listed = Sheet.Listed(e.id)
+		row.mark:SetText(listed and "on your list" or "+ add to list")
+		row.mark:SetTextColor(unpack(listed and EMBER or OFF))
 		row:SetScript("OnClick", function()
 			if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
 				local _, link = C_Item.GetItemInfo(e.id)
 				if link then ChatEdit_InsertLink(link) end
 				return
 			end
-			Plan.Add(e, o)
-			Gear().Say("%s is on your shopping list.", e.item.name or "it")
+			-- a click puts it on the list, or takes it off again
+			if Sheet.Listed(e.id) then
+				Plan.SetState(Sheet.EntryId(e.id), "skipped")
+			else
+				Plan.Add(e, o)
+			end
 			Sheet.Refresh()
 		end)
 		row:Show()
@@ -790,9 +954,24 @@ local function ShowUpgrades(r)
 	if #list == 0 then
 		Status((Sheet.query or "") ~= "" and "Nothing matches the search." or "Nothing of this kind at your level. Try another tab, or widen what's showing.")
 	end
+	Scroll(#list, room)
 	if #list > room then
 		return ("%d-%d of %d  \194\183  scroll for more"):format(Sheet.offset + 1, math.min(#list, Sheet.offset + room), #list)
 	end
+end
+
+function Sheet.EntryId(itemId)
+	local sv = Gear().SV()
+	local charId = sv and ns.GearChar.Id(sv)
+	return charId and Plan.EntryId(charId, itemId)
+end
+
+-- On this character's shopping list (wanted, not yet got)?
+function Sheet.Listed(itemId)
+	local sv = Gear().SV()
+	local id = Sheet.EntryId(itemId)
+	local v = id and sv.shopping and ns.GearSync.Value(sv.shopping[id])
+	return v and v.state == "want" or false
 end
 
 local function ShowShopping()
@@ -822,6 +1001,8 @@ local function ShowShopping()
 		row.gain:SetTextColor(unpack(got and TAN or BRIGHT))
 		row.line:SetText(v.line or g.title)
 		row.when:SetText(got and "ticked off" or "click when you have it")
+		row.mark:SetText(got and "got it" or "")
+		row.mark:SetTextColor(EMBER[1], EMBER[2], EMBER[3])
 		row:SetScript("OnClick", function()
 			if IsShiftKeyDown() then Plan.SetState(it.entryId, "skipped") else Plan.SetState(it.entryId, got and "want" or "got") end
 			Sheet.Refresh()
@@ -830,31 +1011,44 @@ local function ShowShopping()
 		Sheet.shownRows = i
 	end
 	if #flat == 0 then Status("Nothing on your list yet. Click an upgrade to add it.") end
+	Scroll(#flat, room)
 end
 
 local function Fill()
 	local G2 = Gear()
 	local f = Filters()
-	panel.sort:SetLabel("Sort: " .. SORTS[f.sort])
-	panel.window:SetLabel(Sheet.view and (G.SLOT[Sheet.view].label .. " upgrades") or ("Showing: " .. Plan.WindowLabel(ns.GearChar.Level(), G2.Opt())))
-	panel.boe.t:SetTextColor(unpack(f.boe and AMBER or OFF))
-	panel.bop.t:SetTextColor(unpack(f.bop and AMBER or OFF))
-	panel.onePer.t:SetTextColor(unpack(f.onePerSlot and AMBER or OFF))
 	local shop = f.tab == "shop"
-	panel.back:SetShown(Sheet.view ~= nil and not shop)
-	panel.onePer:SetShown(not Sheet.view and not shop)
-	panel.boe:SetShown(not shop)
-	panel.bop:SetShown(not shop)
-	panel.window:SetShown(true)
-	if shop then
-		local n = 0
-		for _, g in ipairs(Plan.Shopping()) do n = n + #g.entries end
-		panel.window:SetLabel(n == 0 and "Your list is empty" or ("%d on your list  \194\183  click one when you have it"):format(n))
+	local r0 = ns.GearSources.Load() and Plan.results
+	-- the title tabs: the list's size on the shopping one
+	local n = 0
+	for _, g in ipairs(Plan.Shopping()) do
+		for _, it in ipairs(g.entries) do if it.value.state ~= "got" then n = n + 1 end end
 	end
-	panel.search:SetShown(not shop)
-	panel.sort:SetShown(not shop)
-	panel.title:SetText(shop and "SHOPPING LIST" or "UPGRADES")
-	Sheet.PaintTabs()
+	panel.shopTab:SetLabel(n > 0 and ("SHOPPING LIST (%d)"):format(n) or "SHOPPING LIST")
+	panel.upTab:Paint()
+	panel.shopTab:Paint()
+	-- the kind buttons, each with how many it would list
+	for _, b in ipairs(panel.kinds) do
+		local fdef = FilterDef(b.key)
+		local count = (r0 and r0.done) and #Visible(r0, b.key) or nil
+		b.t:SetText(count and (fdef.short .. "  " .. count) or fdef.short)
+		b.on = f.kind == b.key
+		b:Paint()
+		b:SetShown(not shop)
+	end
+	panel.sort.t:SetText(SORT_LABEL[f.sort] or "Best value")
+	local o = G2.Opt()
+	local wl = { now = "Usable now", ahead = ("Up to level %d"):format(select(2, Plan.Window(ns.GearChar.Level(), o))), range = ("Levels %d-%d"):format(Plan.Window(ns.GearChar.Level(), o)) }
+	panel.window.t:SetText(wl[o.levelWindow or "now"] or "Usable now")
+	panel.boe:Paint()
+	panel.bop:Paint()
+	panel.onePer:Paint()
+	panel.slotChip.t:SetText(Sheet.view and (G.SLOT[Sheet.view].label .. " only  x") or "")
+	panel.slotChip:SetShown(Sheet.view ~= nil and not shop)
+	panel.onePer:SetShown(not Sheet.view and not shop)
+	for _, w in ipairs({ panel.search, panel.sort, panel.window, panel.boe, panel.bop }) do w:SetShown(not shop) end
+	panel.shopLine:SetShown(shop)
+	panel.shopLine:SetText(n == 0 and "" or "Click one when you have it. Shift-click takes it off the list.")
 	for _, row in ipairs(rows) do row:Hide() end
 	Sheet.shownRows = 0
 	panel.status:Hide()
