@@ -86,13 +86,35 @@ function S.Record(id)
 		for k, v in pairs(info.stats) do r.stats[k] = v end
 		if info.speed then r.weapon = { speed = info.speed } end
 		if info.pvpRank then r.needsRank = "PvP rank " .. info.pvpRank end
-		if info.minRep then
-			local need, have, name = info.minRep[2], ns.GearChar.Standing(info.minRep[1])
-			if not have or have < need then r.needsRep = { factionId = info.minRep[1], faction = name or "a faction", standing = S.STANDING[need] or "Exalted", level = need } end
+		local factionId, need = S.RepNeed(info.minRep)
+		if need then
+			local have, name = ns.GearChar.Standing(factionId)
+			if not have or have < need then
+				r.needsRep = { factionId = factionId, faction = S.FactionName(factionId, name), standing = S.STANDING[need] or "Exalted", level = need }
+			end
 		end
 		return r, "data"
 	end
 	return nil, "unknown"
+end
+
+-- The faction and standing an item needs, for your side: { faction, standing }, or
+-- { alliance, standing, horde } for battleground quartermaster goods (each side's quartermaster
+-- sells it for its own faction); faction 0 when the data doesn't know which.
+function S.RepNeed(minRep)
+	if type(minRep) ~= "table" or not minRep[2] then return nil end
+	local factionId = minRep[1]
+	if minRep[3] and minRep[3] ~= 0 and S.MySide() == "H" then factionId = minRep[3] end
+	return factionId, minRep[2]
+end
+
+-- A faction's name: the game's, else the data's, else "reputation" (as in "Needs Honored reputation").
+function S.FactionName(factionId, gameName)
+	if gameName and gameName ~= "" then return gameName end
+	local d = S.Load()
+	local n = d and d.faction and d.faction[factionId]
+	if n and n ~= "" then return n end
+	return "reputation"
 end
 
 S.STANDING = { [0] = "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }

@@ -397,7 +397,11 @@ function Plan.DataView(d)
 			if not r then return end
 			return { out = r[1], skill = r[2], rank = r[3], reagents = r[4], taughtBy = r[5] }
 		end),
-		factions = Lazy(function(k) local _, name = ns.GearChar.Standing(N(k)) return name end),
+		factions = Lazy(function(k)
+			local _, name = ns.GearChar.Standing(N(k))
+			local n = ns.GearSources.FactionName(N(k), name)
+			return n ~= "reputation" and n or nil
+		end),
 		ah = type(SanctuaryUIGearInbox) == "table" and SanctuaryUIGearInbox.ah or nil,
 	}
 end

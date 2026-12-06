@@ -311,7 +311,10 @@ end
 
 local function repShort(item, char)
 	if not item.minRep or not item.minRep[2] then return nil end
+	-- { alliance, standing, horde }: the same item from each side's quartermaster (Warsong Gulch,
+	-- Alterac Valley), each asking for its own side's faction. 0: a faction the data doesn't know.
 	local factionId = num(item.minRep[1])
+	if item.minRep[3] and num(item.minRep[3]) ~= 0 and char.faction == "H" then factionId = num(item.minRep[3]) end
 	local standing = num(item.minRep[2])
 	local have = char.reps and char.reps[keyOf(factionId)]
 	if have ~= nil and num(have) >= standing then return nil end

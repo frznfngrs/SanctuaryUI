@@ -318,6 +318,26 @@ vendorTab.scripts.OnClick(vendorTab)
 local onlyBuys = true
 for _, f in ipairs(ALL) do if rawget(f, "entry") and f.shown and not rawget(f, "shop") and not (f.line.text:find("^Sold by") or f.line.text:find("auction")) then onlyBuys = false end end
 ok(onlyBuys and shownRows() > 0, "Vendors tab: only things to buy (" .. shownRows() .. ")")
+-- battleground quartermaster goods say whose reputation they need (an Alliance warrior, Neutral)
+do
+  local missing, seen = {}, 0
+  for _, list in pairs(Plan.results.slots) do
+    for _, e in ipairs(list) do
+      for _, o in ipairs(e.model and e.model.options or {}) do
+        if o.label:find("Illiyana Moonblaze") then
+          seen = seen + 1
+          if not o.label:find("Needs %a+ Silverwing Sentinels") or ns.GearPlanModel.tierOf(o, Plan.model.char, Plan.model.style) == "now" then
+            missing[#missing + 1] = e.item.name .. ": " .. o.label
+          end
+        end
+      end
+    end
+  end
+  ok(seen > 0 and #missing == 0, ("Silverwing goods need the rep and aren't 'Now' (%d options; %s)"):format(seen, table.concat(missing, "; ")))
+  local info = ns.GearSources.Info(19578)
+  local fid, need = ns.GearSources.RepNeed(info and info.minRep)
+  ok(fid == 890 and need == 7, "Berserker Bracers: Exalted Silverwing Sentinels for the Alliance: " .. tostring(fid) .. " " .. tostring(need))
+end
 panel.kinds[1].scripts.OnClick(panel.kinds[1])
 Gear.Opt().sheet.filters.bop = false
 Sheet.Refresh()
