@@ -15,6 +15,13 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.45.1", date = "6 December 2026",
+		notes = {
+			{ "Gear swap crash",
+				"Swapping gear (a trinket, say) with the Upgrades pane open could freeze and crash the game while it worked out your new upgrades. It now waits quietly and finishes." },
+		},
+	},
+	{
 		version = "0.45.0", date = "6 December 2026",
 		notes = {
 			{ "Your other characters",
