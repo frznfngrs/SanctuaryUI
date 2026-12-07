@@ -1,5 +1,5 @@
 -- Run from the repo root: lua5.1 tools/menu_flyout_test.lua [SanctuaryUI/Menu.lua]
--- Offline check for #61: the console menu flyout opens the spellbook and professions book
+-- Offline check for #61 and its follow-up: the console menu flyout opens the spellbook and professions book
 -- through Blizzard's own micro buttons (a secure click), so their OnShow never runs from addon
 -- code; the flyout is a secure header its plates close from restricted code, also in combat.
 local fails = 0
@@ -202,6 +202,45 @@ Click(ns.Menu.flyoutButton, "LeftButton", false)
 Click(spells, "LeftButton", false)
 check("fallback plate runs the addon toggle out of combat", _G.toggledSpells, 1)
 check("  and closes the flyout", ns.Menu.flyout:IsShown(), false)
+
+-- The other Blizzard panels (#61 follow-up, professions book closed in combat): every entry
+-- with a Blizzard button behind it clicks that button securely, so a panel it pushes aside
+-- (the spellbook, the professions book) closes untainted. The rest refuse while a Blizzard
+-- panel is open, or in combat.
+for _, name in ipairs({ "QuickJoinToastButton", "GuildMicroButton", "CollectionsMicroButton",
+	"AchievementMicroButton", "LFDMicroButton" }) do
+	CreateFrame("Button", name)
+end
+ToggleAchievementFrame = function() end
+ToggleGroupFinderFrame = function() end
+local pvpOpened = 0
+TogglePVPUI = function() pvpOpened = pvpOpened + 1 end
+local leftPanel = CreateFrame("Frame", "ProfessionsBookFrame")
+leftPanel.shown = false
+GetUIPanel = function(slot) if slot == "left" then return leftPanel end end
+ns = Load(true)
+local social = _G.SanctuaryUIMenu_social
+check("social button is a secure action button", social.template, "SecureActionButtonTemplate")
+check("  left click: Blizzard's friends button", social.attrs.clickbutton, QuickJoinToastButton)
+check("  right click: the guild micro button", social.attrs.clickbutton2, GuildMicroButton)
+check("collections plate clicks CollectionsMicroButton", _G.SanctuaryUIMenuFlyout_collections.attrs.clickbutton, CollectionsMicroButton)
+check("achievements plate clicks AchievementMicroButton", _G.SanctuaryUIMenuFlyout_achievements.attrs.clickbutton, AchievementMicroButton)
+check("group finder plate clicks LFDMicroButton", _G.SanctuaryUIMenuFlyout_groupfinder.attrs.clickbutton, LFDMicroButton)
+local pvp = _G.SanctuaryUIMenuFlyout_pvp
+check("pvp plate has no Blizzard button", pvp.template, "SecureFrameTemplate")
+leftPanel.shown = true
+Click(pvp, "LeftButton", false)
+check("pvp refused while the professions book is open", pvpOpened, 0)
+leftPanel.shown = false
+Click(ns.Menu.flyoutButton, "LeftButton", false)
+Click(pvp, "LeftButton", false)
+check("pvp opens with no Blizzard panel open", pvpOpened, 1)
+check("RefusedUnsafe exported for the calendar socket", type(ns.Menu.RefusedUnsafe), "function")
+leftPanel.shown = true
+check("  refuses while a panel is open", ns.Menu.RefusedUnsafe("the calendar", "TOGGLECALENDAR"), true)
+leftPanel.shown = false
+check("  allows with none open", ns.Menu.RefusedUnsafe("the calendar 2", "TOGGLECALENDAR"), false)
+GetUIPanel = nil
 
 print(fails == 0 and "all passed" or (fails .. " failed"))
 os.exit(fails == 0 and 0 or 1)

@@ -79,6 +79,46 @@ local function RefusedInCombat(label, bindings)
 	return true
 end
 
+-- Opening any Blizzard panel from addon code is unsafe while another panel is open. The
+-- panel manager puts the new panel in a slot (left, center, doublewide...), and the panel
+-- already there is hidden by our call, so its OnHide runs tainted. The spellbook and the
+-- professions book share the left slot with Friends, Guild, Collections, the group finder and
+-- PvP. Their OnHide hides the empty slots on every action bar (MultiActionBar_HideAllGrids):
+-- in combat that's a hundred blocked SetShown calls blamed on us. Out of combat it writes
+-- each kept bar's showAllButtons tainted, and the next spellbook close in combat is blocked
+-- the same way. So every menu entry with a Blizzard button behind it clicks that button
+-- securely (secureClick). The few without one (PvP, the calendar socket) open from addon code
+-- only when no Blizzard panel is open and we're out of combat; otherwise they say which key
+-- to press.
+local SLOTS = { "left", "center", "right", "doublewide", "fullscreen" }
+
+local function BlizzardPanelOpen()
+	if not GetUIPanel then return false end
+	for _, slot in ipairs(SLOTS) do
+		local ok, frame = pcall(GetUIPanel, slot)
+		if ok and frame and frame.IsShown and frame:IsShown() then return true end
+	end
+	return false
+end
+
+local function RefusedUnsafe(label, bindings)
+	if RefusedInCombat(label, bindings) then return true end
+	if not BlizzardPanelOpen() then return false end
+	local now = GetTime()
+	if now - (lastCombatMsg[label] or 0) < 5 then return true end
+	lastCombatMsg[label] = now
+	local key = PanelKey(bindings, UsingGamepad())
+	local msg = key
+		and ("Close the open window first to open %s from here, or press %s."):format(label, key)
+		or ("Close the open window first to open %s from here."):format(label)
+	ns.Print(msg)
+	if UIErrorsFrame and UIErrorsFrame.AddMessage then
+		UIErrorsFrame:AddMessage("SanctuaryUI: " .. msg, 1, 0.78, 0.38)
+	end
+	return true
+end
+ns.Menu.RefusedUnsafe = RefusedUnsafe
+
 -- Addon-owned, non-protected buttons whose click is refused in combat (the flyout's
 -- Spellbook plate and the Talents button when they have no Blizzard micro button to click
 -- securely). Their plate is dimmed and our tooltip gets an amber line. The secure buttons
@@ -136,7 +176,7 @@ end
 -- buttons open their panel from mouse-down handlers, so clicking them does nothing; these
 -- call the same toggle functions ElvUI uses on this client instead.
 local function ToggleSpells()
-	if RefusedInCombat(SPELLBOOK or "Spellbook", SPELL_BINDINGS) then return end
+	if RefusedUnsafe(SPELLBOOK or "Spellbook", SPELL_BINDINGS) then return end
 	if PlayerSpellsUtil and PlayerSpellsUtil.ToggleSpellBookFrame then
 		PlayerSpellsUtil.ToggleSpellBookFrame()
 	elseif ToggleSpellBook then
@@ -147,7 +187,7 @@ local function ToggleSpells()
 end
 
 local function ToggleTalents()
-	if RefusedInCombat(TALENTS_BUTTON or "Talents", TALENT_BINDINGS) then return end
+	if RefusedUnsafe(TALENTS_BUTTON or "Talents", TALENT_BINDINGS) then return end
 	if PlayerSpellsUtil and PlayerSpellsUtil.ToggleClassTalentFrame then
 		PlayerSpellsUtil.ToggleClassTalentFrame()
 	elseif ToggleTalentFrame then
@@ -156,6 +196,7 @@ local function ToggleTalents()
 end
 
 local function ToggleProfessions()
+	if RefusedUnsafe(PROFESSIONS_BUTTON or "Professions", "TOGGLEPROFESSIONBOOK") then return end
 	if ToggleProfessionsBook then
 		ToggleProfessionsBook()
 	elseif PlayerSpellsUtil and PlayerSpellsUtil.ToggleProfessionsBook then
@@ -180,6 +221,7 @@ local function PressMicro(name)
 end
 
 local function TogglePvP()
+	if RefusedUnsafe(PLAYER_V_PLAYER or "Player vs. Player", "TOGGLECHARACTER4") then return end
 	if TogglePVPUI then
 		TogglePVPUI()
 	elseif TogglePVPFrame then
@@ -193,6 +235,7 @@ end
 
 -- Forever's group finder has its own toggle (ElvUI uses it here).
 local function ToggleGroupFinder()
+	if RefusedUnsafe(LFG_TITLE or "Group Finder", "TOGGLEGROUPFINDER") then return end
 	if ToggleGroupFinderFrame then
 		ToggleGroupFinderFrame()
 	elseif PVEFrame_ToggleFrame then
@@ -233,27 +276,41 @@ local FLYOUT = {
 		key = "collections",
 		label = COLLECTIONS or "Collections",
 		binding = "TOGGLECOLLECTIONS",
-		toggle = function() ToggleCollectionsJournal() end,
+		secureClick = "CollectionsMicroButton",
+		toggle = function()
+			if RefusedUnsafe(COLLECTIONS or "Collections", "TOGGLECOLLECTIONS") then return end
+			ToggleCollectionsJournal()
+		end,
 		available = function() return ToggleCollectionsJournal end,
 	},
 	{
 		-- Forever's Legacy system takes the achievements button's place.
 		key = "legacy",
 		label = LEGACY_BUTTON or "Legacy",
-		toggle = function() ToggleLegacySystemUI() end,
+		binding = "TOGGLELEGACYSYSTEM",
+		secureClick = "LegacyMicroButton",
+		toggle = function()
+			if RefusedUnsafe(LEGACY_BUTTON or "Legacy", "TOGGLELEGACYSYSTEM") then return end
+			ToggleLegacySystemUI()
+		end,
 		available = function() return ToggleLegacySystemUI end,
 	},
 	{
 		key = "achievements",
 		label = ACHIEVEMENTS or "Achievements",
 		binding = "TOGGLEACHIEVEMENT",
-		toggle = function() ToggleAchievementFrame() end,
+		secureClick = "AchievementMicroButton",
+		toggle = function()
+			if RefusedUnsafe(ACHIEVEMENTS or "Achievements", "TOGGLEACHIEVEMENT") then return end
+			ToggleAchievementFrame()
+		end,
 		available = function() return ToggleAchievementFrame and not ToggleLegacySystemUI end,
 	},
 	{
 		key = "groupfinder",
 		label = LFG_TITLE or DUNGEONS_BUTTON or "Group Finder",
 		binding = "TOGGLEGROUPFINDER",
+		secureClick = "LFDMicroButton",
 		toggle = ToggleGroupFinder,
 		available = function()
 			return ToggleGroupFinderFrame or PVEFrame_ToggleFrame or ToggleLFDParentFrame or ToggleLFGParentFrame or _G.LFDMicroButton
@@ -263,6 +320,8 @@ local FLYOUT = {
 		key = "pvp",
 		label = PLAYER_V_PLAYER or PVP or "Player vs. Player",
 		binding = "TOGGLECHARACTER4",
+		-- No Blizzard button opens it on this client, so it opens from our code, only when
+		-- no other Blizzard panel is open (see RefusedUnsafe).
 		toggle = TogglePvP,
 		available = function() return TogglePVPUI or TogglePVPFrame or PVPFrame or _G.PVPMicroButton end,
 	},
@@ -334,8 +393,18 @@ local ENTRIES = {
 		key = "social",
 		label = SOCIAL_BUTTON or "Social",
 		binding = "TOGGLESOCIAL",
-		toggle = function() ToggleFriendsFrame() end,
-		right = function() if ToggleGuildFrame then ToggleGuildFrame() end end,
+		-- Blizzard's friends button (by the chat frame) and guild micro button open them, so
+		-- whatever panel they push aside closes untainted (see RefusedUnsafe).
+		secureClick = "QuickJoinToastButton",
+		rightSecureClick = "GuildMicroButton",
+		toggle = function()
+			if RefusedUnsafe(SOCIAL_BUTTON or "Social", "TOGGLESOCIAL") then return end
+			ToggleFriendsFrame()
+		end,
+		right = function()
+			if RefusedUnsafe(GUILD or "Guild", "TOGGLEGUILDTAB") then return end
+			if ToggleGuildFrame then ToggleGuildFrame() end
+		end,
 		rightLabel = GUILD or "Guild",
 	},
 	{
@@ -443,6 +512,15 @@ local function MakeMenuButton(parent, entry)
 		button:RegisterForClicks("AnyUp", "AnyDown")
 		button:SetAttribute("type", "click")
 		button:SetAttribute("clickbutton", delegate)
+		-- A right-click opens its own Blizzard button (Social: the guild), or nothing.
+		if entry.right then
+			local rightDelegate = entry.rightSecureClick and _G[entry.rightSecureClick]
+			if rightDelegate then
+				button:SetAttribute("clickbutton2", rightDelegate)
+			else
+				button:SetAttribute("type2", "")
+			end
+		end
 	else
 		button = CreateFrame("Button", "SanctuaryUIMenu_" .. entry.key, parent)
 		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")

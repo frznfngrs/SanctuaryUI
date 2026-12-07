@@ -539,7 +539,16 @@ local function Build()
 	calendar:SetScript("OnClick", function(_, button)
 		if button == "RightButton" then
 			if ToggleTimeManager then ToggleTimeManager() elseif TimeManager_Toggle then TimeManager_Toggle() end
-		elseif ToggleCalendar then
+			return
+		end
+		-- The calendar is a doublewide panel: opened from here it would close the spellbook or
+		-- professions book from our code and taint the action bars (see Menu.lua RefusedUnsafe).
+		-- This socket can't be a secure button (the bar is laid out in combat), so it opens only
+		-- when no Blizzard panel is open. The clock window is a plain frame: always fine.
+		if ns.Menu and ns.Menu.RefusedUnsafe and ns.Menu.RefusedUnsafe("the calendar", "TOGGLECALENDAR") then
+			return
+		end
+		if ToggleCalendar then
 			ToggleCalendar()
 		elseif GameTimeFrame then
 			GameTimeFrame:Click()
