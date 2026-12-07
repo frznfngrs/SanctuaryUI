@@ -15,6 +15,13 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.45.2", date = "6 December 2026",
+		notes = {
+			{ "Spellbook and professions book in combat",
+				"Opening Friends, Guild, Collections and the like from the console menu could leave the action bars blocked when the professions book or spellbook closed in a fight. They now open through the game's own buttons. PvP and the calendar ask you to close the open window first." },
+		},
+	},
+	{
 		version = "0.45.1", date = "6 December 2026",
 		notes = {
 			{ "Gear swap crash",
