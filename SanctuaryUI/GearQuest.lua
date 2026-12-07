@@ -76,8 +76,10 @@ function Q.Update()
 			if not cheapPrice or price > cheapPrice then cheapBest, cheapPrice = i, price end
 		end
 	end
-	if waiting then
-		C_Timer.After(0.5, Q.Update)
+	if waiting and not Q.retry then
+		-- one retry waiting at a time, however many events asked
+		Q.retry = true
+		C_Timer.After(0.5, function() Q.retry = nil Q.Update() end)
 	end
 	local pick, label = best, nil
 	if best then
@@ -129,7 +131,7 @@ local function RollTag(i)
 	return t
 end
 
-function Q.Roll(rollID)
+function Q.Roll(rollID, tries)
 	local Gear = ns.Gear
 	if not (Gear and Gear.Enabled() and Gear.Opt().lootHelper) or not GetLootRollItemLink then return end
 	local link = GetLootRollItemLink(rollID)
@@ -137,7 +139,12 @@ function Q.Roll(rollID)
 	local owner = RollFrame(rollID)
 	if not owner then return end
 	local result, why = Gear.Compare(link)
-	if why == "loading" then C_Timer.After(0.5, function() Q.Roll(rollID) end) return end
+	if why == "loading" then
+		-- the item isn't loaded yet: look again, a few times at most
+		tries = (tries or 0) + 1
+		if tries <= 10 then C_Timer.After(0.5, function() Q.Roll(rollID, tries) end) end
+		return
+	end
 	local text, r, g, b
 	if why == "cantuse" then
 		text, r, g, b = "Can't use", 0.70, 0.65, 0.56

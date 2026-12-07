@@ -410,6 +410,24 @@ if first then
   first.scripts.OnClick(first)
   ok(not Sheet.Listed(id) and first.mark.text == "+ add to list", "click again takes it off")
 end
+-- a gear swap with the pane open: refreshes while the ranking runs must not multiply (two per
+-- refresh once doubled every half second until the game crashed)
+do
+  Sheet.Refresh() RunJob() RunTimers()
+  Gear.Invalidate()
+  Plan.Start(function() if Gear.onChange then Gear.onChange() end end)
+  ok(Plan.building ~= nil, "a ranking is under way")
+  local most = 0
+  for round = 1, 24 do
+    Sheet.Refresh() Sheet.Refresh() Sheet.Refresh()
+    if Gear.onChange then Gear.onChange() Gear.onChange() end
+    most = math.max(most, #TIMERS)
+    RunTimers()
+  end
+  ok(most <= 4, ("waiting refreshes stay flat while it ranks: at most %d waiting"):format(most))
+  RunJob() RunTimers() Sheet.Refresh() RunTimers()
+  ok(not Plan.building and Plan.results and Plan.results.done, "the ranking still finishes")
+end
 -- close the panel with x, sheet closing hides all
 Gear.Slash("")
 ok(not panel.shown, "/sug closes the pane")

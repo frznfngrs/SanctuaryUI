@@ -1075,7 +1075,7 @@ local function Fill()
 		Status("Where upgrades come from needs SanctuaryUI Gear Data, which comes with SanctuaryUI: turn it on in the AddOns list, or reinstall SanctuaryUI. Tooltips work without it.")
 	elseif not (r and r.done) then
 		Status(InCombatLockdown() and "Waits for the end of combat." or ("Working it out... %d%%"):format(math.floor((((Plan.building and Plan.building.progress) or 0)) * 100)))
-		C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end)
+		Sheet.Soon(0.5)
 	else
 		note = ShowUpgrades(r)
 		local t = r.tonight and r.tonight[1]
@@ -1088,7 +1088,7 @@ local function Fill()
 	if alts and #lines < 2 then lines[#lines + 1] = alts end
 	panel.foot:SetText(table.concat(lines, "\n"))
 	Fit(Sheet.shownRows)
-	if Plan.building then C_Timer.After(0.5, function() if panel:IsShown() then Sheet.Refresh() end end) end
+	if Plan.building then Sheet.Soon(0.5) end
 end
 
 -- "2 items in your bags would suit Spellsy." (from this character's bags and bank)
@@ -1115,6 +1115,19 @@ function Sheet.AltNote()
 	for name in pairs(names) do list[#list + 1] = name:match("^[^-]+") or name end
 	table.sort(list)
 	return ("%d item%s you own would suit %s."):format(count, count == 1 and "" or "s", table.concat(list, ", "))
+end
+
+-- One refresh later, however many ask for it: at most one is ever waiting. (Two asks per
+-- refresh while the ranking ran used to double the waiting refreshes every half second until
+-- the game ran out of memory and crashed, on a gear swap with the pane open.)
+local soon
+function Sheet.Soon(delay)
+	if soon then return end
+	soon = true
+	C_Timer.After(delay or 0.5, function()
+		soon = nil
+		if SheetShown() then Sheet.Refresh() end
+	end)
 end
 
 function Sheet.Refresh()
@@ -1391,6 +1404,6 @@ end
 
 function Sheet.Start()
 	ns.Gear.onChange = function()
-		if SheetShown() then C_Timer.After(0.6, Sheet.Refresh) end
+		if SheetShown() then Sheet.Soon(0.6) end
 	end
 end
