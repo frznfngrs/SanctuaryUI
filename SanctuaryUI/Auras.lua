@@ -209,6 +209,17 @@ end
 -- their layout code is called (handing it back re-applies the anchor Edit Mode last set,
 -- read with GetPoint, rather than calling ApplySystemAnchor ourselves). Our hooks are
 -- hooksecurefunc post-hooks, which run after Blizzard's code and leave it untainted.
+--
+-- Those two are the frame's own methods, not the ones Edit Mode puts over them (#65).
+-- DebuffFrame is an Edit Mode system: its ClearAllPoints and SetPoint are Edit Mode's Lua,
+-- which records the frame it snaps to and sets EditModeManagerFrame.editModeSystemAnchorDirty.
+-- Called from here they wrote both in our taint, from inside Edit Mode's own ApplySystemAnchor
+-- (so on every layout change while Edit Mode is open). Edit Mode reads that flag every frame
+-- while it is open and then runs every system's anchor callback, so editing anything there,
+-- the raid frames included, could run in our taint (#65: their health colour then failed on
+-- secret values, over and over). Edit Mode keeps the frame's own methods as
+-- ClearAllPointsBase and SetPointBase; they move it exactly the same and write nothing of
+-- Blizzard's.
 
 local holder -- our stand-in for the debuffs' box; their mover drags it
 local editPoints -- DebuffFrame's anchor as Edit Mode last set it: { point, rel, relPoint, x, y } each
@@ -272,12 +283,23 @@ local function PlaceHolder(frame)
 	end
 end
 
+-- The frame's own ClearAllPoints and SetPoint, never Edit Mode's overrides (see above).
+local function ClearPoints(frame)
+	local clear = rawget(frame, "ClearAllPointsBase") or frame.ClearAllPoints
+	clear(frame)
+end
+
+local function SetPoint(frame, ...)
+	local set = rawget(frame, "SetPointBase") or frame.SetPoint
+	set(frame, ...)
+end
+
 -- Hang DebuffFrame on the holder (the holder must not hang on it by now).
 local function Take(frame)
 	if not owned then editPoints = ReadPoints(frame) or editPoints end
 	local corner = Corner()
-	frame:ClearAllPoints()
-	frame:SetPoint(corner, holder, corner)
+	ClearPoints(frame)
+	SetPoint(frame, corner, holder, corner)
 	owned = true
 end
 
@@ -286,14 +308,14 @@ end
 local function GiveBack(frame)
 	owned = nil
 	if editPoints then
-		frame:ClearAllPoints()
+		ClearPoints(frame)
 		for _, p in ipairs(editPoints) do
-			frame:SetPoint(p[1], p[2], p[3], p[4], p[5])
+			SetPoint(frame, p[1], p[2], p[3], p[4], p[5])
 		end
 	elseif not ReadPoints(frame) then
 		local left, top = frame:GetLeft(), frame:GetTop()
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left or 0, top or 0)
+		ClearPoints(frame)
+		SetPoint(frame, "TOPLEFT", UIParent, "BOTTOMLEFT", left or 0, top or 0)
 	end
 end
 
