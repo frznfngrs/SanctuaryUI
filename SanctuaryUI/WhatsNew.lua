@@ -15,6 +15,13 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.45.3", date = "8 December 2026",
+		notes = {
+			{ "Raid frame errors in Edit Mode",
+				"With your debuffs moved by SanctuaryUI's mover, editing the raid frames in Edit Mode (in a battleground, say) could leave them throwing health colour errors over and over. The debuffs now move without touching Edit Mode." },
+		},
+	},
+	{
 		version = "0.45.2", date = "6 December 2026",
 		notes = {
 			{ "Spellbook and professions book in combat",
