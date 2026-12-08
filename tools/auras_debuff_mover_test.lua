@@ -1,7 +1,8 @@
 -- Run from the repo root: lua5.1 tools/auras_debuff_mover_test.lua [SanctuaryUI/Auras.lua]
 -- Offline check for #49: the debuffs' mover in Auras.lua against stand-in frames. Blizzard's
 -- DebuffFrame must not be touched until the mover is used, nothing moves in combat, and a
--- reset puts back the anchor Edit Mode set.
+-- reset puts back the anchor Edit Mode set. #65: it is moved with the frame's own methods
+-- (ClearAllPointsBase, SetPointBase), never Edit Mode's overrides, which write Edit Mode state.
 SanctuaryUI = {}
 local ns = SanctuaryUI
 local combat = false
@@ -43,12 +44,31 @@ DebuffFrame.w, DebuffFrame.h = 200, 40
 -- Edit Mode's anchor and the methods the hooks wrap.
 DebuffFrame:SetPoint("TOPRIGHT", BuffFrame, "BOTTOMRIGHT", 0, -10)
 DebuffFrame.calls = 0
+-- Edit Mode's OnSystemLoad: the frame's own methods kept as *Base, its Lua over them. Calls to
+-- the overrides from outside Blizzard's own methods below are ours, and taint Edit Mode (#65).
+local inBlizzard = false
+local ourOverrideCalls = 0
+DebuffFrame.ClearAllPointsBase, DebuffFrame.SetPointBase = DebuffFrame.ClearAllPoints, DebuffFrame.SetPoint
+function DebuffFrame:ClearAllPoints()
+	if not inBlizzard then ourOverrideCalls = ourOverrideCalls + 1 end
+	self:ClearAllPointsBase()
+end
+function DebuffFrame:SetPoint(...)
+	if not inBlizzard then ourOverrideCalls = ourOverrideCalls + 1 end
+	self:SetPointBase(...)
+end
 function DebuffFrame:ApplySystemAnchor()
+	inBlizzard = true
 	self:ClearAllPoints()
 	self:SetPoint("TOPRIGHT", MinimapCluster, "TOPLEFT", -20, -60)
+	inBlizzard = false
 end
 function DebuffFrame:OnDragStart() end
-function DebuffFrame:OnDragStop() self:ClearAllPoints(); self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 300, 300) end
+function DebuffFrame:OnDragStop()
+	inBlizzard = true
+	self:ClearAllPoints(); self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", 300, 300)
+	inBlizzard = false
+end
 DebuffFrame.auraFrames = {}
 
 local db = { auras = { enabled = true, duration = true, bars = true, debuffPos = { moved = false, mx = 0, my = 0 } } }
@@ -142,6 +162,8 @@ check("edit mode drag: frame where Edit Mode dropped it", select(2, DebuffFrame:
 check("edit mode drag: told in chat", #printed > 0, true)
 ns.Refresh()
 check("then refresh: left alone", select(2, DebuffFrame:GetPoint(1)), UIParent)
+
+check("#65: Edit Mode's SetPoint/ClearAllPoints overrides never called by us", ourOverrideCalls, 0)
 
 print(fails == 0 and "all passed" or ("FAILS " .. fails))
 os.exit(fails == 0 and 0 or 1)
