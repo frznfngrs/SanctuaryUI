@@ -153,6 +153,8 @@ function StartScan(name)
 				S.ApplySettings()
 				-- Skill alerts on buffs use the same lookup (Alerts.lua).
 				if ns.Alerts and ns.Alerts.ApplySettings then pcall(ns.Alerts.ApplySettings) end
+				-- And the raid frames' buff watch (Raid.lua): filters change out of combat only.
+				if ns.Raid and ns.Raid.ApplySettings then pcall(ns.Raid.ApplySettings) end
 				S.NotifyOptions()
 			end
 		end)

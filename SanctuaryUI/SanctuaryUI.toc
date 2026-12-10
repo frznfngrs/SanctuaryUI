@@ -79,6 +79,7 @@ Portraits.lua
 PartyArt.lua
 PartyStyles.lua
 Party.lua
+Raid.lua
 Plates.lua
 Pollution.lua
 Freeze.lua

@@ -37,6 +37,8 @@ ns.Art.slots = {
 	targetStyleSlab = { file = "target-style-slab.png", lazy = true }, -- the party Slab at target size (tools/blender/target_slab.py)
 	targetStyleParts = { file = "target-style-parts.png", lazy = true },
 	pipSockets = { file = "pip-sockets.png" },
+	-- The raid frames (Raid.lua; tools/build_raid_art.py): rims, wells, fills, role medallions.
+	raid = { file = "raid.png", lazy = true },
 	-- The minimap (Map.lua, MapPins.lua, MapOverlay.lua; tools/build_minimap_art.py): lazy, so
 	-- a style that is off never loads its art.
 	mapRing = { file = "map-ring.png", lazy = true },
@@ -728,6 +730,26 @@ function ns.Art.Require(slot)
 		probe:SetTexture(nil)
 	end
 	return ns.Art.Path(slot)
+end
+
+-- The raid atlas (tools/build_raid_art.py): x, y, w, h at 512 x 256, and the 9-slice margin
+-- of the pieces that stretch.
+ns.Art.RAID = {
+	atlas = { 512, 256 },
+	forged = { 0, 0, 96, 32, slice = 6 }, forgedGold = { 96, 0, 96, 32, slice = 6 },
+	cell = { 192, 0, 64, 64, slice = 10 }, cellGold = { 256, 0, 64, 64, slice = 10 },
+	well = { 320, 0, 32, 32, slice = 6 }, glow = { 352, 0, 64, 64, slice = 16 },
+	corner = { 416, 0, 32, 32 }, gem = { 448, 0, 32, 32 },
+	fillH = { 0, 64, 128, 32 }, fillV = { 128, 64, 32, 128 }, gloss = { 160, 64, 128, 32 },
+	TANK = { 288, 64, 64, 64 }, HEALER = { 352, 64, 64, 64 }, DAMAGER = { 416, 64, 64, 64 },
+}
+
+-- Texture coordinates of a raid atlas piece, or of part of it (px, py, pw, ph inside the piece).
+function ns.Art.RaidCoord(key, px, py, pw, ph)
+	local r, A = ns.Art.RAID[key], ns.Art.RAID.atlas
+	local x, y = r[1] + (px or 0), r[2] + (py or 0)
+	local w, h = pw or r[3], ph or r[4]
+	return x / A[1], (x + w) / A[1], y / A[2], (y + h) / A[2]
 end
 
 function ns.Art.Apply(texture, slot, color)

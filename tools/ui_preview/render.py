@@ -102,6 +102,17 @@ class Layout:
         if T(o, "name") == "UIParent":
             return (0.0, 0.0, 1920.0, 1080.0)
         self.cache[idx] = (0, 0, 0, 0)
+        bar = T(o, "fillOf")
+        if bar is not None:
+            # a StatusBar's fill (a mock's GetStatusBarTexture): its share of the bar's rect
+            br = self.rect(bar)
+            f = T(o, "frac") or 0
+            if T(o, "vertical"):
+                r = (br[0], br[1], br[2], br[1] + (br[3] - br[1]) * f)
+            else:
+                r = (br[0], br[1], br[0] + (br[2] - br[0]) * f, br[3])
+            self.cache[idx] = r
+            return r
         s = own_scale(o)
         pts = T(o, "points")
         L = R = B = Tp = CX = CY = None
@@ -150,6 +161,15 @@ def visible(o):
     return True
 
 
+def eff_alpha(o):
+    a, w = 1.0, o
+    while w is not None:
+        v = T(w, "alpha")
+        a *= 1.0 if v is None else v
+        w = T(w, "parent")
+    return a
+
+
 def level(o):
     chain, w = [], (o if T(o, "kind") not in ("Texture", "FontString") else T(o, "parent"))
     while w is not None:
@@ -192,6 +212,22 @@ def draw(out, root_name, K=2.0, pad=50):
     def px(x, y):
         return (x - minx) * K + pad, (maxy - y) * K + pad
 
+    def clip(o, piece, x0, y0, w, h):
+        # SetClipsChildren: cut the piece to every clipping frame above it
+        cw = T(o, "parent")
+        while cw is not None:
+            if T(cw, "clips"):
+                cr = lay.rect(cw)
+                cx0, cy0 = px(cr[0], cr[3]); cx1, cy1 = px(cr[2], cr[1])
+                lx, ty = max(0, int(round(cx0 - x0))), max(0, int(round(cy0 - y0)))
+                rx, by = min(w, int(round(cx1 - x0))), min(h, int(round(cy1 - y0)))
+                if rx <= lx or by <= ty:
+                    return None, x0, y0, w, h
+                piece = piece.crop((lx, ty, rx, by))
+                x0, y0, w, h = x0 + lx, y0 + ty, rx - lx, by - ty
+            cw = T(cw, "parent")
+        return piece, x0, y0, w, h
+
     order = sorted(range(len(items)), key=lambda i: (level(items[i]), T(items[i], "layer") or 0, T(items[i], "sub") or 0, T(items[i], "idx")))
     d = ImageDraw.Draw(img)
     for i in order:
@@ -206,8 +242,10 @@ def draw(out, root_name, K=2.0, pad=50):
             m = (vc[1], vc[2], vc[3], vc[4] or 1) if vc is not None else (1, 1, 1, 1)
             ct = T(o, "colorTex")
             if ct is not None:
-                col = tuple(int(255 * max(0, min(1, ct[j] * m[j - 1]))) for j in (1, 2, 3)) + (int(255 * ct[4] * m[3] * (T(o, "alpha") or 1)),)
-                img.alpha_composite(Image.new("RGBA", (w, h), col), (x0, y0))
+                col = tuple(int(255 * max(0, min(1, ct[j] * m[j - 1]))) for j in (1, 2, 3)) + (int(255 * ct[4] * m[3] * eff_alpha(o)),)
+                piece, x0, y0, w, h = clip(o, Image.new("RGBA", (w, h), col), x0, y0, w, h)
+                if piece is not None:
+                    img.alpha_composite(piece, (x0, y0))
                 continue
             tex = T(o, "tex")
             if tex is None:
@@ -229,6 +267,12 @@ def draw(out, root_name, K=2.0, pad=50):
             if w * h > 40_000_000:
                 raise RuntimeError(f"a {w}x{h} texture")
             piece = piece.resize((w, h), Image.LANCZOS)
+            piece, x0, y0, w, h = clip(o, piece, x0, y0, w, h)
+            if piece is None:
+                continue
+            ea = eff_alpha(o)
+            if ea < 0.999:
+                piece.putalpha(piece.split()[3].point(lambda v, k=ea: int(v * k)))
             if vc is not None:
                 ch = piece.split()
                 piece = Image.merge("RGBA", [ch[j].point(lambda v, k=m[j]: min(255, v * k)) for j in range(3)] + [ch[3].point(lambda v, k=m[3]: v * k)])

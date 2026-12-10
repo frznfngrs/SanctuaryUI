@@ -1458,6 +1458,161 @@ local function ThreatArgs()
 	}
 end
 
+-- Unit frames > Raid (Raid.lua)
+local function RaidArgs()
+	local function R() return DB().raid end
+	local function Off() return not R().enabled end
+	-- Width and height belong to the look in use: each look keeps its own.
+	local function SizeField(key, label, min, max)
+		return Width({
+			type = "range", order = key == "w" and 2 or 3, name = label, min = min, max = max, step = 1, disabled = Off,
+			get = function()
+				local w, h = ns.Raid.Size()
+				return key == "w" and w or h
+			end,
+			set = function(_, value)
+				local style = ns.Raid.Style()
+				R().size = R().size or {}
+				local w, h = ns.Raid.Size()
+				R().size[style] = { w = key == "w" and value or w, h = key == "h" and value or h }
+				Changed()
+			end,
+		}, THIRD)
+	end
+	local function Watch(i)
+		local function W()
+			local opt = R()
+			opt.watch = opt.watch or {}
+			opt.watch[i] = opt.watch[i] or { spells = "", color = { 1, 1, 1 } }
+			return opt.watch[i]
+		end
+		local function none() return Off() or R().watchOn == false end
+		return Card(10 + i, "Gem " .. i, {
+			spells = Width({
+				type = "input", order = 1, name = "Buff name or spell ID", disabled = none,
+				desc = "Your buff to watch on each member: its exact name (every rank counts) or a spell ID. Commas between several share this gem.",
+				get = function() return W().spells or "" end,
+				set = function(_, value)
+					W().spells = (value or ""):gsub("^%s+", ""):gsub("%s+$", "")
+					Changed()
+				end,
+			}, 0.6),
+			color = Width({
+				type = "color", order = 2, name = "Colour", disabled = none,
+				get = function() local c = W().color or { 1, 1, 1 } return c[1], c[2], c[3] end,
+				set = function(_, r, g, b)
+					W().color = { r, g, b }
+					Changed()
+				end,
+			}, 0.2),
+			status = Note(3, function() return ns.Raid.DescribeWatch(i) end),
+		})
+	end
+	local groups = {}
+	for g = 1, 8 do
+		groups["g" .. g] = Width({
+			type = "toggle", order = g, name = "Group " .. g, disabled = Off,
+			get = function() return not (R().groups and R().groups[g] == false) end,
+			set = function(_, value)
+				R().groups = R().groups or {}
+				R().groups[g] = value and nil or false
+				Changed()
+			end,
+		}, 0.25)
+	end
+	return {
+		intro = Note(1, "Everyone in a raid or battleground, in a look of our own: D3 never had raid frames. Left-click targets, right-click opens the unit menu, and click-casting addons (Clique) work on them. 5-man groups keep the party frames. Turning this off gives Blizzard's raid frames back after a reload."),
+		enabled = Toggle(2, "Enabled", nil, "raid", "enabled"),
+		preview = Width({
+			type = "toggle", order = 3, name = "Preview",
+			desc = "A stand-in raid of twenty in every state the frames show: leader, assistant, aggro, marks, heals and shields, debuffs you can remove, dead, offline, out of range, ready check, your buff gems. Also shown while frames are unlocked, so you can place the blocks. Hidden in a raid, where the real frames are.",
+			get = function() return ns.Raid.preview end,
+			set = OwningFlag("raid", ns.Raid, function(_, value) ns.Raid.SetPreview(value) end),
+			disabled = Off,
+		}, HALF),
+		frames = Tab(4, "Look", {
+			look = Card(1, "Look and size", {
+				style = Select(1, "Style", "Forged bars: iron-rimmed glass bars with the health poured in as liquid. Liquid cells: square iron sockets the health rises in, like the globes; the most compact for forty. Slate: flat dark slate with a gold hairline, the lightest. Each keeps its own width and height.", "raid", "style",
+					{ forged = "Forged bars", cells = "Liquid cells", slate = "Slate" }, { "forged", "cells", "slate" }),
+				width = SizeField("w", "Width", 40, 220),
+				height = SizeField("h", "Height", 14, 80),
+				scale = Range(4, "Scale", "Everything at once: frames, spacing, text.", "raid", "scale", 0.5, 2, 0.05, true),
+				spacing = Range(5, "Spacing", "Between members.", "raid", "spacing", -2, 20, 1),
+				subScale = Range(6, "Pets and targets", "The pets' and tank targets' frames against the members'.", "raid", "subScale", 0.5, 1.2, 0.05, true),
+			}, { disabled = Off }),
+			health = Card(2, "Health", {
+				healthColor = Select(1, "Health colour", "Class colour, your health globe's red, or dark (with names in class colour).", "raid", "healthColor",
+					{ class = "Class colour", globe = "Globe red", dark = "Dark" }, { "class", "globe", "dark" }),
+				healthText = Select(2, "Health text", nil, "raid", "healthText",
+					{ none = "None", percent = "Percent", current = "Hitpoints", missing = "Missing (-1.2k)" }, { "missing", "percent", "current", "none" }),
+				hideFull = Toggle(3, "Hide at full health", nil, "raid", "hideFull"),
+				healPrediction = Toggle(4, "Incoming heals and shields", nil, "raid", "healPrediction"),
+				power = Select(5, "Resource strip", "A thin strip under the health: everyone's, healers' only (their mana), or none.", "raid", "power",
+					{ all = "Everyone", healers = "Healers only", none = "None" }, { "healers", "all", "none" }),
+			}, { disabled = Off }),
+			name = Card(3, "Names and icons", {
+				nameSize = Range(1, "Name size", nil, "raid", "nameSize", 7, 16, 1),
+				nameLength = Range(2, "Name letters", "Cut names to this many letters. 0 shows as many as fit.", "raid", "nameLength", 0, 12, 1),
+				nameColor = Select(3, "Name colour", "In class colour when the health isn't, or always cream.", "raid", "nameColor", { class = "Class colour", plain = "Cream" }, { "class", "plain" }),
+				roleIcon = Toggle(4, "Role medallions", "A shield for tanks, a cross for healers, a sword for damage, from the roles players set (right-click a member > Set Role, or the raid's role check).", "raid", "roleIcon"),
+				marks = Toggle(5, "Raid markers", nil, "raid", "marks"),
+				targetGold = Toggle(6, "Gold on your target", "Your target's frame turns gold (a gold line on Slate).", "raid", "targetGold"),
+				threat = Toggle(7, "Aggro flag", "A red corner on whoever has aggro, orange as they near it.", "raid", "threat"),
+				rangeFade = Toggle(8, "Fade out of range", nil, "raid", "rangeFade"),
+			}, { disabled = Off }),
+		}),
+		layout = Tab(5, "Layout", {
+			grouping = Card(1, "Grouping and sorting", {
+				groupBy = Select(1, "Group by", "Raid group: a block per group. Role: tanks, healers, damage and no role, each a block. Class: a block per class. None: everyone in one block.", "raid", "groupBy",
+					{ group = "Raid group", role = "Role", class = "Class", none = "None (one block)" }, { "group", "role", "class", "none" }),
+				sortBy = Select(2, "Sort by", "Inside each block: raid order or name.", "raid", "sortBy", { index = "Raid order", name = "Name" }, { "index", "name" }),
+				allOrder = Width(Select(3, "One block's order", "With Group by None: keep tanks, healers and damage together, classes together, groups together, or none.", "raid", "allOrder",
+					{ group = "By group", role = "By role", class = "By class", none = "None" }, { "group", "role", "class", "none" }), THIRD),
+				noRoleBlock = Toggle(4, "Block for no role", "Grouped by role: a block for players with no role set. Off, they don't show.", "raid", "noRoleBlock"),
+				headers = Toggle(5, "Block labels", "GROUP 1, TANKS, HEALERS... above each block.", "raid", "headers"),
+			}, { disabled = Off }),
+			flow = Card(2, "Flow", {
+				grow = Select(1, "Members run", "Down: each block a column, blocks side by side. Across: each block a row, blocks stacked.", "raid", "grow", { down = "Down", across = "Across" }, { "down", "across" }),
+				perLine = Range(2, "Per column", "How many members before a block starts its next column (or row). Groups always hold five.", "raid", "perLine", 1, 40, 1),
+				blockGap = Range(3, "Gap between blocks", nil, "raid", "blockGap", 0, 40, 1),
+			}, { disabled = Off }),
+			groups = Card(3, "Groups shown", groups, { disabled = Off }),
+		}),
+		auras = Tab(6, "Auras", {
+			debuffs = Card(1, "Debuffs", {
+				debuffs = Select(1, "Show", "All their debuffs, only the ones you can remove, or none. The ones you can remove come first and glow in their type's colour.", "raid", "debuffs",
+					{ all = "All", dispellable = "Ones you can remove", none = "None" }, { "all", "dispellable", "none" }),
+				maxDebuffs = Range(2, "Most debuffs", nil, "raid", "maxDebuffs", 1, 6, 1),
+				debuffSize = Range(3, "Icon size", "0 sizes them from the frame's height.", "raid", "debuffSize", 0, 30, 1),
+				dispelGlow = Toggle(4, "Dispel glow", "A pulsing glow round the frame, in the debuff's colour, while they have one you can remove.", "raid", "dispelGlow"),
+				dispelIcons = Toggle(5, "Removable first", "Debuffs you can remove move to the front and glow.", "raid", "dispelIcons"),
+			}, { disabled = Off }),
+			watchCard = Card(2, "Buff watch", {
+				note = Note(1, "Up to four of your own buffs (heals over time, shields) as coloured gems on each member, with the time left swept over them. Shown in combat too: the client draws them."),
+				watchOn = Toggle(2, "Show buff gems", nil, "raid", "watchOn"),
+			}, { disabled = Off }),
+			w1 = Watch(1), w2 = Watch(2), w3 = Watch(3), w4 = Watch(4),
+		}),
+		extra = Tab(7, "Tanks & pets", {
+			tanks = Card(1, "Tanks", {
+				note = Note(1, "Main tanks and players marked tank in a block of their own, each with what they're targeting beside them. It has its own mover."),
+				enabled = Toggle(2, "Tank block", nil, "raid.tanks", "enabled"),
+				targets = Toggle(3, "Their targets", nil, "raid.tanks", "targets"),
+				reset = { type = "execute", order = 4, name = "Reset position", func = function() ns.Raid.ResetTankPosition() end,
+					disabled = function() return not DB().raid.tanks.place.moved end },
+			}, { disabled = Off }),
+			pets = Card(2, "Pets", {
+				enabled = Toggle(1, "Pet block", "Hunters' and warlocks' pets in a block of their own, with its own mover.", "raid.pets", "enabled"),
+				reset = { type = "execute", order = 2, name = "Reset position", func = function() ns.Raid.ResetPetPosition() end,
+					disabled = function() return not DB().raid.pets.place.moved end },
+			}, { disabled = Off }),
+		}),
+		position = Tab(8, "Position", {
+			place = PositionCard(1, "Top left by default; the tank block to its right, pets under it. Stand-ins show while frames are unlocked. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Raid.ResetPosition() end, function() return not DB().raid.moved end),
+		}),
+	}
+end
+
 -- Unit frames > Nameplates (Plates.lua)
 local function PlatesArgs()
 	local function T(order, name, desc, key) return Toggle(order, name, desc, "plates", key) end
@@ -3953,6 +4108,7 @@ local function Build()
 					place = PositionCard(1, "Under your portrait by default. Stand-ins show while frames are unlocked. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Party.ResetPosition() end, function() return not DB().party.moved end),
 				}),
 			}, "tab"),
+			raid = Page(33.2, "Raid", RaidArgs(), "tab"),
 			auras = Page(34, "Your buffs", {
 				intro = Note(1, "Blizzard's buff and debuff frames set in stone sockets, because this client lets only Blizzard read your buffs in combat. Right-click a buff to cancel it. Turning this off gives Blizzard's look back."),
 				enabled = Toggle(2, "Enabled", nil, "auras", "enabled"),

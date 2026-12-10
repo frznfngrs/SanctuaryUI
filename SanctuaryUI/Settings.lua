@@ -398,6 +398,50 @@ ns.DEFAULTS = {
 			my = 0,
 		},
 
+		-- raid frames (Raid.lua): raids and battlegrounds only; 5-man groups keep the party frames
+		raid = {
+			enabled = true,
+			style = "forged", -- forged | cells | slate
+			size = {}, -- per look: { w, h }; missing = the look's own size
+			scale = 1,
+			spacing = 2, -- between members
+			blockGap = 10, -- between blocks
+			groupBy = "group", -- group | role | class | none (one block)
+			allOrder = "group", -- one block's order: group | role | class | none
+			sortBy = "index", -- inside a block: index (raid order) | name
+			grow = "down", -- down: members run down, blocks side by side | across: members across, blocks stacked
+			perLine = 5, -- members per column (or row) before the next
+			groups = {}, -- [n] = false hides group n
+			noRoleBlock = true, -- grouped by role: a block for players with no role set
+			headers = true, -- block labels
+			healthText = "missing", -- none | percent | current | missing
+			hideFull = true, -- no health text at full health
+			healthColor = "class", -- class | globe | dark
+			nameColor = "class", -- class (when the fill isn't) | plain
+			nameSize = 11,
+			nameLength = 0, -- letters; 0 = as many as fit
+			power = "healers", -- all | healers | none
+			roleIcon = true,
+			marks = true,
+			targetGold = true,
+			threat = true,
+			rangeFade = true,
+			healPrediction = true,
+			debuffs = "all", -- all | dispellable | none
+			maxDebuffs = 3,
+			debuffSize = 0, -- 0 = from the frame's height
+			dispelIcons = true,
+			dispelGlow = true,
+			watchOn = true,
+			watch = {}, -- [1..4] = { spells = "Renew", color = { r, g, b } }
+			subScale = 0.8, -- pets and tank targets against the members
+			tanks = { enabled = true, targets = true, place = { moved = false, mx = 0, my = 0 } },
+			pets = { enabled = false, place = { moved = false, mx = 0, my = 0 } },
+			moved = false,
+			mx = 0,
+			my = 0,
+		},
+
 		-- stance / form bar
 		stance = {
 			enabled = true,
@@ -1136,6 +1180,7 @@ function ns.Refresh()
 	Run("nameplates", ns.Plates and ns.Plates.ApplySettings)
 	Run("portraits", ns.Portraits and ns.Portraits.ApplySettings)
 	Run("party", ns.Party and ns.Party.ApplySettings)
+	Run("raid", ns.Raid and ns.Raid.ApplySettings)
 	Run("pollution", ns.Pollution and ns.Pollution.ApplySettings)
 	Run("freeze", ns.Freeze and ns.Freeze.ApplySettings)
 	Run("slashes", ns.Reckless and ns.Reckless.ApplySettings)
