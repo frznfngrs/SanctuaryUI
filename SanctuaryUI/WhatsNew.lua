@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.47.0", date = "10 December 2026",
+		notes = {
+			{ "Raid frames by raid size",
+				"Each raid size (5 to 40) can keep its own raid frame settings: look, layout, auras and position. Pick a size under Settings for on the Raid page. Battlegrounds and instances use their own size.",
+				"Options", function() ns.Options.Open("raid") end },
+		},
+	},
+	{
 		version = "0.46.0", date = "10 December 2026",
 		notes = {
 			{ "Raid frames",
