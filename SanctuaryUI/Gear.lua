@@ -117,6 +117,13 @@ function Gear.State()
 	end
 	rev = rev + 1
 	state = { preset = scoring, name = preset.name, id = preset.id, auto = auto, ctx = C.Ctx(preset, owned), loadout = loadout, rev = rev, sig = sig }
+	-- damage procs fire per landed attack: your swings (both hands) plus some specials
+	local aps = 0
+	for _, key in ipairs({ "MAINHAND", "OFFHAND" }) do
+		local w = loadout[key] and loadout[key].weapon
+		if w and w.speed and w.speed > 0 then aps = aps + 1 / w.speed end
+	end
+	if aps > 0 then state.ctx.attacksPerSecond = aps + 0.15 end
 	results = {}
 	if auto and preset.id ~= lastAuto then
 		if lastAuto then Say("weights now %s (your talents changed).", preset.name) end

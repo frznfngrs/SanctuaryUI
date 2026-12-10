@@ -14,7 +14,8 @@ local S = ns.GearScore
 --
 --   item   = { id, equipLoc = "INVTYPE_HEAD", stats = { STRENGTH = 15, DAMAGE_PER_SECOND = 41.5,
 --              IS_PLATE = 1, ... }, weapon = { speed = 2.6 }, effects = { { kind = "use",
---              spellId = 123, text = "...", scoreable = false } }, setId = 209,
+--              spellId = 123, text = "...", scoreable = false, proc = { min = 101, max = 123,
+--              chance = 0.15 } (or ppm = 1) } }, setId = 209,
 --              unique = true, enchant = { stats = { STRENGTH = 8 } } }
 --   preset = { stats = { STRENGTH = 1.0, ... }, caps = { { stat = "HIT_RATING",
 --              targetPercent = 9, over = 0, nonGearPercent = 0 } }, effectValues = { ["123"] = 20,
@@ -22,7 +23,7 @@ local S = ns.GearScore
 --              dualWieldOk, twoHandedOk } }
 --   ctx    = { ratingPerPercent = { HIT_RATING = 10 }, nonGear = { HIT_RATING = 1 (percent) },
 --              sets = { [209] = { bonuses = { { pieces = 2, stats = {...}, text = "..." } } } },
---              canDualWield = true, owned = { item, ... } (bag items that may fill the other hand),
+--              canDualWield = true, attacksPerSecond = 0.55 (damage procs), owned = { item, ... } (bag items that may fill the other hand),
 --              enchantFor = { HEAD = { stats = {...} } } (best enchant assumed on a candidate) }
 --   loadout = { HEAD = item, FINGER1 = item, ... } (slot keys from GearStats)
 --
@@ -103,19 +104,45 @@ local function ItemStats(item, preset, slot, ctx)
 	return out
 end
 
+-- A damage proc (e.proc = { min, max, chance = 0.15 } per landed attack, or ppm = procs a
+-- minute) is anyone's damage, whatever their talents: worth the attack power that adds the same
+-- DPS (14 AP = 1 DPS), at ctx.attacksPerSecond (default 0.5: a swing plus some specials).
+-- Returns that attack power, or nil when it can't say.
+S.AP_PER_DPS = 14
+S.ATTACKS_PER_SECOND = 0.5
+function S.ProcAttackPower(e, ctx)
+	local p = e and e.proc
+	if type(p) ~= "table" then return end
+	local avg = (Num(p.min) + Num(p.max ~= nil and p.max or p.min)) / 2
+	local perSecond
+	if p.chance then
+		local aps = ctx and ctx.attacksPerSecond
+		perSecond = Num(p.chance) * (type(aps) == "number" and aps > 0 and aps or S.ATTACKS_PER_SECOND)
+	elseif p.ppm then
+		perSecond = Num(p.ppm) / 60
+	end
+	if not perSecond or avg <= 0 then return end
+	return avg * perSecond * S.AP_PER_DPS
+end
+
 -- Effects (on-use, chance on hit, equip text we can't turn into stats) are worth what the preset
--- or the player rated them; anything unrated adds nothing and marks the result "+?".
-local function EffectValue(item, preset)
+-- or the player rated them; a damage proc is worth its attack power to weights that value attack
+-- power; anything else adds nothing and marks the result "+?".
+local function EffectValue(item, preset, ctx)
 	local values = preset.effectValues or {}
 	if item.id and values["i" .. item.id] then
 		return Num(values["i" .. item.id]), false
 	end
 	local value, unrated = 0, false
+	local apW = Weight(preset, "ATTACK_POWER")
 	for _, e in ipairs(item.effects or {}) do
 		if not e.scoreable then
 			local v = e.spellId and values[tostring(e.spellId)]
+			local ap = not v and apW > 0 and S.ProcAttackPower(e, ctx)
 			if v then
 				value = value + Num(v)
+			elseif ap then
+				value = value + ap * apW
 			else
 				unrated = true
 			end
@@ -145,7 +172,7 @@ function S.ItemValue(item, preset, slot, ctx)
 	if item.weapon and item.weapon.speed then
 		value = value + speedW * Num(item.weapon.speed)
 	end
-	local eff, unrated = EffectValue(item, preset)
+	local eff, unrated = EffectValue(item, preset, ctx)
 	value = value + eff
 	if unknown then table.sort(unknown) end
 	return value, unrated, unknown
@@ -230,7 +257,7 @@ function S.LoadoutScore(loadout, preset, ctx)
 			local dpsW, speedW = WeaponWeights(preset, item, slot.key)
 			score = score + dpsW * Num(stats.DAMAGE_PER_SECOND)
 			if item.weapon and item.weapon.speed then score = score + speedW * Num(item.weapon.speed) end
-			local eff, u = EffectValue(item, preset)
+			local eff, u = EffectValue(item, preset, ctx)
 			score = score + eff
 			unrated = unrated or u
 		end

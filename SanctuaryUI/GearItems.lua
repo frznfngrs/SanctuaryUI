@@ -103,6 +103,22 @@ function I.ParseEffect(text)
 	end
 end
 
+-- A damage proc in Equip / Chance on hit text, English client: { min, max, chance } (chance per
+-- landed attack, from "Has a 15% chance when landing a harmful spell or attack to Smite the target
+-- for 101 to 123 Holy damage") or { min, max, ppm = 1 } (a weapon's "Chance on hit:", which says
+-- no rate). Only for procs that land on melee hits and deal damage; nil otherwise.
+function I.ParseProc(text)
+	if type(text) ~= "string" then return end
+	local lo, hi = text:match("(%d+) to (%d+) [%a ]-[Dd]amage")
+	if not lo then lo = text:match("for (%d+) [%a ]-[Dd]amage") hi = lo end
+	lo, hi = tonumber(lo), tonumber(hi)
+	if not lo then return end
+	local pct = text:match("(%d+)%% chance when landing a harmful spell or attack")
+		or text:match("(%d+)%% chance on melee hit") or text:match("(%d+)%% chance when you hit")
+	if pct then return { min = lo, max = hi, chance = tonumber(pct) / 100 } end
+	if text:find("^Chance on hit:") then return { min = lo, max = hi, ppm = 1 } end
+end
+
 local function AddParsed(stats, text)
 	local key, v = I.ParseEffect(text)
 	if not key then return false end
@@ -235,6 +251,7 @@ function I.Get(link, where)
 			local kind = left:match("^(Equip): ") or left:match("^(Use): ") or left:match("^(Chance on hit): ")
 			if kind then
 				local e = { kind = kind == "Chance on hit" and "chance" or kind:lower(), text = left }
+				if kind ~= "Use" then e.proc = I.ParseProc(left) end
 				if kind == "Equip" then
 					local key, v = I.ParseEffect(left)
 					if key then

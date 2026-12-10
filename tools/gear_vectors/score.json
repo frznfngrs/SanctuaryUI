@@ -869,6 +869,176 @@
    ]
   },
   {
+   "name": "damage procs: worth attack power to weights that value it",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "ATTACK_POWER": 0.5
+    }
+   },
+   "ctx": null,
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_HAND",
+      "stats": {
+       "ATTACK_POWER": 10
+      },
+      "effects": [
+       {
+        "kind": "equip",
+        "text": "Equip: Has a 15% chance when landing a harmful spell or attack to Smite the target for 101 to 123 Holy damage.",
+        "proc": {
+         "min": 101,
+         "max": 123,
+         "chance": 0.15
+        }
+       }
+      ]
+     },
+     "slot": "HANDS",
+     "expect": {
+      "value": 63.800000000000004,
+      "unrated": false,
+      "unknown": null
+     }
+    },
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4002,
+      "equipLoc": "INVTYPE_WEAPON",
+      "stats": {},
+      "effects": [
+       {
+        "kind": "chance",
+        "text": "Chance on hit: Blasts the target for 60 Fire damage.",
+        "proc": {
+         "min": 60,
+         "max": 60,
+         "ppm": 1
+        }
+       }
+      ]
+     },
+     "slot": "MAINHAND",
+     "expect": {
+      "value": 7,
+      "unrated": false,
+      "unknown": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "damage procs: the attack rate comes from the character",
+   "preset": {
+    "stats": {
+     "STRENGTH": 1,
+     "ATTACK_POWER": 0.5
+    }
+   },
+   "ctx": {
+    "attacksPerSecond": 0.4
+   },
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_HAND",
+      "stats": {
+       "ATTACK_POWER": 10
+      },
+      "effects": [
+       {
+        "kind": "equip",
+        "text": "Equip: Has a 15% chance when landing a harmful spell or attack to Smite the target for 101 to 123 Holy damage.",
+        "proc": {
+         "min": 101,
+         "max": 123,
+         "chance": 0.15
+        }
+       }
+      ]
+     },
+     "slot": "HANDS",
+     "expect": {
+      "value": 52.04,
+      "unrated": false,
+      "unknown": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "damage procs: no attack power weight leaves them unrated",
+   "preset": {
+    "stats": {
+     "SPELL_POWER": 1
+    }
+   },
+   "ctx": null,
+   "loadout": {
+    "TRINKET1": {
+     "id": 3002,
+     "equipLoc": "INVTYPE_TRINKET",
+     "stats": {
+      "STRENGTH": 8
+     }
+    }
+   },
+   "ops": [
+    {
+     "op": "itemValue",
+     "item": {
+      "id": 4001,
+      "equipLoc": "INVTYPE_HAND",
+      "stats": {
+       "ATTACK_POWER": 10
+      },
+      "effects": [
+       {
+        "kind": "equip",
+        "text": "Equip: Has a 15% chance when landing a harmful spell or attack to Smite the target for 101 to 123 Holy damage.",
+        "proc": {
+         "min": 101,
+         "max": 123,
+         "chance": 0.15
+        }
+       }
+      ]
+     },
+     "slot": "HANDS",
+     "expect": {
+      "value": 0,
+      "unrated": true,
+      "unknown": null
+     }
+    }
+   ]
+  },
+  {
    "name": "weapons: slot-aware DPS and speed weights",
    "preset": {
     "stats": {

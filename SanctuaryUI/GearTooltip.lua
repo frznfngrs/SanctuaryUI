@@ -116,6 +116,14 @@ function T.Lines(link, where, shift)
 	if item.needsRep then out[#out + 1] = C(COLOR.tan, ("Needs %s %s"):format(item.needsRep.standing, item.needsRep.faction)) end
 	if item.needsRank then out[#out + 1] = C(COLOR.tan, "Needs a PvP rank") end
 	if item.needsSkill then out[#out + 1] = C(COLOR.tan, ("Needs %s %d"):format(item.needsSkill.name, item.needsSkill.rank)) end
+	local st = Gear.State()
+	local apW = st and st.preset and st.preset.stats and st.preset.stats.ATTACK_POWER
+	if apW and apW > 0 and not (st.preset.effectValues or {})["i" .. tostring(item.id)] then
+		for _, e in ipairs(item.effects or {}) do
+			local ap = not e.scoreable and not (e.spellId and (st.preset.effectValues or {})[tostring(e.spellId)]) and Score.ProcAttackPower(e, st.ctx)
+			if ap then out[#out + 1] = C(COLOR.tan, ("Damage proc counted as ~%d attack power"):format(ap + 0.5)) end
+		end
+	end
 	if result.unrated then
 		out[#out + 1] = C(COLOR.tan, "Has an effect we can't score" .. (shift and ": /sug rate <item> <worth>" or ""))
 	end
