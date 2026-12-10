@@ -684,16 +684,22 @@ end
 
 local function NameIsTotem(name)
 	if not Plain(name) or type(name) ~= "string" then return false end
-	return name:find("Totem$", 1) ~= nil or name:find("Totem%s+[IVX]+$", 1) ~= nil
+	-- A word before "Totem": player names are one word, so a player called Totem never matches.
+	return name:find("%sTotem$") ~= nil or name:find("%sTotem%s+[IVX]+$") ~= nil
 end
 
 -- A totem often comes back as a player (the shaman's class). Creature type is the sure sign;
--- a readable name ending in Totem covers the rest. A secret name with no creature type stays
+-- a readable name ending in " Totem" covers the rest, but never for a real player. A secret name with no creature type stays
 -- a player plate, because we cannot tell them apart.
 function P.IsTotem(unit, name)
 	if unit and UnitCreatureType then
 		local ok, kind = pcall(UnitCreatureType, unit)
 		if ok and Plain(kind) and kind == "Totem" then return true end
+	end
+	-- A real player is never a totem, whatever they are called.
+	if unit and UnitIsPlayer then
+		local ok, isPlayer = pcall(UnitIsPlayer, unit)
+		if ok and Plain(isPlayer) and isPlayer == true then return false end
 	end
 	if P.TotemOf(name) then return true end
 	return NameIsTotem(name)
