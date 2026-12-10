@@ -41,8 +41,91 @@ local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "
 local ROLES = { "TANK", "HEALER", "DAMAGER", "NONE" }
 local ROLE_LABELS = { TANK = "Tanks", HEALER = "Healers", DAMAGER = "Damage", NONE = "No role" }
 
-local function Opt()
+-- Settings per raid size: profile.raid holds the shared settings, and raid.sizes[n] a size's own
+-- copy (Options > Raid > Settings for). A raid uses its size's copy when it has one: the
+-- instance's size (Warsong Gulch 10, Alterac Valley 40, Molten Core 40), or how many are in
+-- the raid outside an instance. Outside a raid the stand-ins show the size picked in Options.
+R.SIZES = { 5, 10, 15, 20, 25, 40 }
+
+local function Bracket(n)
+	if not n or n <= 0 then return nil end
+	for _, size in ipairs(R.SIZES) do
+		if n <= size then return size end
+	end
+	return 40
+end
+
+local function Base()
 	return ns.DB().raid
+end
+
+-- The size whose settings are in use: the raid's, or (outside one) the one being edited.
+function R.ActiveSize()
+	if IsInRaid() then
+		local _, kind, _, _, maxPlayers = GetInstanceInfo()
+		if kind and kind ~= "none" and type(maxPlayers) == "number" and maxPlayers > 5 then
+			return Bracket(maxPlayers)
+		end
+		return Bracket(GetNumGroupMembers())
+	end
+	return R.editSize
+end
+
+-- A size's own settings, or nil when it uses the shared ones.
+function R.Own(size)
+	local own = size and Base().sizes and Base().sizes[size]
+	if own and not getmetatable(own) then
+		-- Settings added after the copy was made read their defaults.
+		setmetatable(own, { __index = ns.DEFAULTS.profile.raid })
+	end
+	return own
+end
+
+local function Opt()
+	return R.Own(R.ActiveSize()) or Base()
+end
+
+-- The settings Options is editing: the picked size's own, else the shared ones.
+function R.Edit()
+	return R.Own(R.editSize) or Base()
+end
+
+local function Copy(value)
+	if type(value) ~= "table" then return value end
+	local out = {}
+	for k, v in pairs(value) do out[k] = Copy(v) end
+	return out
+end
+
+-- Gives a size settings of its own, starting from the shared ones; off returns it to them.
+function R.SetOwn(size, on)
+	local base = Base()
+	if on then
+		base.sizes = base.sizes or {}
+		if base.sizes[size] then return end
+		local own = {}
+		for k, v in pairs(base) do
+			if k ~= "sizes" and k ~= "enabled" then own[k] = Copy(v) end
+		end
+		base.sizes[size] = own
+	elseif base.sizes then
+		base.sizes[size] = nil
+	end
+end
+
+-- Options picked a size to edit (nil: the shared settings).
+function R.SetEditSize(size)
+	R.editSize = size
+	R.SizeChanged()
+end
+
+-- Lays out again when the size in use changes (a raid filling up, a new instance).
+function R.SizeChanged()
+	local size = R.ActiveSize()
+	local key = (size or 0) .. ":" .. (R.Own(size) and 1 or 0)
+	if key == R.lastSizeKey then return end
+	R.lastSizeKey = key
+	if R.ApplySettings then R.ApplySettings() end
 end
 
 local function Secret(value)
@@ -81,7 +164,7 @@ function R.DressKey()
 end
 
 function R.Enabled()
-	return Opt().enabled and true or false
+	return Base().enabled and true or false
 end
 
 ---------------------------------------------------------------------------
@@ -110,6 +193,24 @@ local PREVIEW = {
 	{ "Zara", "WARLOCK", "NONE", 4, 0.96, far = true },
 	{ "Hask", "HUNTER", "DAMAGER", 4, 0.73 },
 }
+-- Groups 5 to 8, for the 25 and 40 sizes.
+do
+	local names = { "Brannoc", "Elowen", "Mirrik", "Saela", "Torvak", "Ysolde", "Grent", "Halvi", "Corwin", "Nessa",
+		"Ulric", "Tamsin", "Orla", "Vex", "Juno", "Rurik", "Ilsa", "Dorn", "Faye", "Kester" }
+	local classes = { "WARRIOR", "PRIEST", "MAGE", "ROGUE", "HUNTER", "PALADIN", "WARLOCK", "DRUID", "SHAMAN", "MAGE" }
+	local roles = { WARRIOR = "DAMAGER", PRIEST = "HEALER", PALADIN = "HEALER", DRUID = "HEALER" }
+	local health = { 1, 0.86, 0.64, 1, 0.92, 0.45, 1, 0.78, 1, 0.33 }
+	for i, name in ipairs(names) do
+		local class = classes[(i - 1) % #classes + 1]
+		PREVIEW[#PREVIEW + 1] = { name, class, roles[class] or "DAMAGER", 4 + math.ceil(i / 5), health[(i - 1) % #health + 1] }
+	end
+end
+
+-- How many stand-ins show: the size being edited, else twenty.
+local function PreviewCount()
+	return R.ActiveSize() or 20
+end
+
 local PREVIEW_TARGETS = { { "Onyxia", 0.62, mark = 8 }, { "Onyxian Whelp", 0.3 } }
 local PREVIEW_PETS = { { "Wolf", "HUNTER", 0.8 }, { "Imp", "WARLOCK", 1 }, { "Voidwalker", "WARLOCK", 0.45 } }
 
@@ -1646,8 +1747,8 @@ local function PreviewBlocks()
 	local shown = {}
 	for _, g in ipairs(ShownGroups()) do shown[tonumber(g)] = true end
 	local members = {}
-	for _, e in ipairs(PREVIEW) do
-		if shown[e[4]] then members[#members + 1] = PreviewData(e) end
+	for i, e in ipairs(PREVIEW) do
+		if i <= PreviewCount() and shown[e[4]] then members[#members + 1] = PreviewData(e) end
 	end
 	if opt.sortBy == "name" then
 		table.sort(members, function(a, b) return a.name < b.name end)
@@ -1840,8 +1941,8 @@ function R.PreviewLayout()
 		R.previewTanks:SetShown(tanksOn and true or false)
 		if tanksOn then
 			local list = {}
-			for _, e in ipairs(PREVIEW) do
-				if e[3] == "TANK" then list[#list + 1] = PreviewData(e) end
+			for i, e in ipairs(PREVIEW) do
+				if i <= PreviewCount() and e[3] == "TANK" then list[#list + 1] = PreviewData(e) end
 			end
 			index = index + 1
 			local tw, th = FlowPreview(list, R.previewTanks, { 0, 0 }, w, h, false, 10, "TANKS", labels, index)
@@ -1961,6 +2062,7 @@ local function OnEvent(_, event, unit)
 			end
 		end
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+		R.SizeChanged()
 		if not InCombatLockdown() then R.PreviewLayout() end
 		ForShown(R.UpdateButton)
 	end
@@ -2014,18 +2116,17 @@ function R.ApplySettings()
 end
 
 function R.ResetPosition()
-	local opt = Opt()
-	opt.moved = false
+	R.Edit().moved = false
 	ns.Refresh()
 end
 
 function R.ResetTankPosition()
-	Opt().tanks.place.moved = false
+	R.Edit().tanks.place.moved = false
 	ns.Refresh()
 end
 
 function R.ResetPetPosition()
-	Opt().pets.place.moved = false
+	R.Edit().pets.place.moved = false
 	ns.Refresh()
 end
 
@@ -2038,7 +2139,7 @@ local WATCH_DEFAULTS = {
 }
 
 local function SeedWatch()
-	local opt = Opt()
+	local opt = Base()
 	opt.watch = opt.watch or {}
 	if opt.watchSeeded then return end
 	opt.watchSeeded = true
@@ -2060,7 +2161,7 @@ end
 
 -- For Options: what a watch line resolves to.
 function R.DescribeWatch(i)
-	local w = Opt().watch and Opt().watch[i]
+	local w = R.Edit().watch and R.Edit().watch[i]
 	local text = w and w.spells or ""
 	if text == "" or not ns.SpellIDs then return "" end
 	local ids, looking, unknown = ns.SpellIDs.Resolve(text)

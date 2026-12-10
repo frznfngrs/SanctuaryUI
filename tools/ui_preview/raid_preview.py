@@ -126,6 +126,7 @@ function UnitGUID(u) return UNITS[u] and ("G-" .. UNITS[u].name) end
 function UnitIsFriend() return false end
 function UnitReaction() return 2 end
 function IsInRaid() return INRAID end
+function GetNumGroupMembers() return 20 end
 function RegisterStateDriver(f, k, v) f.driver = v end
 function UnregisterStateDriver(f) f.driver = nil end
 function GetReadyCheckStatus() return nil end
@@ -152,6 +153,9 @@ shot("cells-roles", 'o.groupBy = "role"')
 shot("slate-groups", 'o.style = "slate" o.groupBy = "group"')
 shot("slate-class-across", 'o.groupBy = "class" o.grow = "across" o.perLine = 8')
 shot("forged-one-block-big", 'o.style = "forged" o.groupBy = "none" o.allOrder = "role" o.grow = "down" o.perLine = 10 o.size = { forged = { w = 150, h = 34 } } o.healthText = "percent"')
+shot("cells-size-40", 'o.style = "cells" o.groupBy = "group" o.grow = "down" o.perLine = 5 o.size = {} o.healthText = "missing" SanctuaryUI.Raid.editSize = 40')
+shot("forged-size-5", 'o.style = "forged" SanctuaryUI.Raid.editSize = 5')
+lua.execute("SanctuaryUI.Raid.editSize = nil")
 
 # The secure header path: a mock header makes buttons through CallMethod, the roster comes in
 # as unit attributes.
@@ -218,6 +222,39 @@ R.ApplySettings()
 assert(R.anchor.driver == nil and not R.anchor.shown, "off: hidden, no driver")
 ''')
 print("header path ok")
+
+# Settings per raid size: a size's own copy is used by raids of that size, others share.
+lua.execute(r'''
+local ns, R = SanctuaryUI, SanctuaryUI.Raid
+local o = ns.DB().raid
+o.enabled = true o.style = "forged" o.groupBy = "group" o.size = {}
+INRAID = false
+R.SetEditSize(40)
+assert(R.Edit() == o, "no own settings yet: edits the shared ones")
+R.SetOwn(40, true)
+local own = R.Own(40)
+assert(own and own ~= o and rawget(own, "sizes") == nil and rawget(own, "enabled") == nil, "own copy, without sizes or enabled")
+assert(own.tanks ~= o.tanks and own.tanks.enabled == o.tanks.enabled, "deep copy")
+assert(R.Edit() == own, "edits the size's own")
+own.style = "cells"
+assert(R.Style() == "cells", "stand-ins show the size being edited")
+R.SetEditSize(nil)
+assert(R.Style() == "forged", "shared")
+-- In a raid: the instance's size, else the member count.
+INRAID = true
+GetInstanceInfo = function() return "Alterac Valley", "pvp", 0, "", 40 end
+assert(R.ActiveSize() == 40 and R.Style() == "cells", "AV uses 40's")
+GetInstanceInfo = function() return "Warsong Gulch", "pvp", 0, "", 10 end
+assert(R.ActiveSize() == 10 and R.Style() == "forged", "WSG has none: shared")
+GetInstanceInfo = function() return "", "none", 0, "", 0 end
+GetNumGroupMembers = function() return 27 end
+assert(R.ActiveSize() == 40, "27 out in the world rounds to 40")
+R.SetOwn(40, false)
+assert(R.Own(40) == nil and R.Style() == "forged", "back to shared")
+INRAID = false
+o.style = "forged"
+''')
+print("sizes ok")
 errs, printed = lua.eval("ERRORS"), lua.eval("PRINTED")
 errs = [errs[i] for i in range(1, len(errs) + 1)]
 print("errors:", len(errs), errs[:5])
