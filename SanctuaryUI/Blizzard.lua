@@ -58,10 +58,15 @@ end
 local REPLACED_BY = {
 	PlayerFrame = function(db) return db.portraits.enabled end,
 	TargetFrame = function(db) return db.target.enabled end,
+	-- Its target of target (FocusFrameToT) and cast bar are its children and go with it.
+	FocusFrame = function(db) return db.focus and db.focus.enabled end,
 	-- Blizzard's party frames while a SanctuaryUI party style is on; with None they are left
 	-- alone for Blizzard or another addon. The raid-style party frames (CompactPartyFrame) are
 	-- PartyFrame's child, so they go with it. Raids keep Blizzard's raid frames either way.
 	PartyFrame = PartyStyled,
+	-- Blizzard's raid frames while SanctuaryUI's (Raid.lua) are on. An Edit Mode frame: hidden
+	-- through its C Hide, quieted below, and given back only by a reload, like PartyFrame.
+	CompactRaidFrameContainer = function(db) return db.raid and db.raid.enabled or false end,
 }
 
 -- Blizzard's other action bars, by the page each shows. A SanctuaryUI row on the same page
@@ -426,17 +431,23 @@ end
 -- Blizzard's code then reads those and runs tainted for the rest of the session: the members' own
 -- updates test outOfRange, and Edit Mode's exit (ResetPartyFrames) compares a secret health colour
 -- (#32, #33). Until the reload it stays hidden, as the Show hook still applies.
-local RELOAD_TO_RESTORE = { PartyFrame = true }
+local RELOAD_TO_RESTORE = { PartyFrame = true, CompactRaidFrameContainer = true }
+
+-- Given back only shown if there is something to show: an empty focus frame otherwise sits
+-- on screen until the next focus change.
+local SHOW_ON_RESTORE = {
+	FocusFrame = function() return UnitExists("focus") end,
+}
 local reloadAsked = {}
 
 StaticPopupDialogs["SANCTUARYUI_PARTY_RELOAD"] = {
-	text = "Blizzard's party frames come back after a reload. Until then, you won't see any party frames.",
+	text = "Blizzard's party or raid frames come back after a reload. Until then, they stay hidden.",
 	button1 = "Reload now",
 	button2 = "Reload later",
 	OnAccept = function() ReloadUI() end,
 	-- Reload later, and Escape: never reloads, leaves a reminder in chat.
 	OnCancel = function()
-		print("SanctuaryUI: Party frames are hidden until you /reload.")
+		print("SanctuaryUI: Blizzard's party or raid frames are hidden until you /reload.")
 	end,
 	timeout = 0,
 	whileDead = true,
@@ -451,7 +462,7 @@ local function AskPartyReload()
 			partyPopupWaiter = CreateFrame("Frame")
 			partyPopupWaiter:SetScript("OnEvent", function(self)
 				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-				if reloadAsked.PartyFrame then
+				if next(reloadAsked) then
 					StaticPopup_Show("SANCTUARYUI_PARTY_RELOAD")
 				end
 			end)
@@ -529,6 +540,87 @@ function ns.Blizzard.Auras(show)
 	end
 end
 
+-- Blizzard's raid-style party frames (CompactPartyFrame, PartyFrame's child) keep working while
+-- hidden under our party frames: every raid frame update (CompactRaidFrameContainer:TryUpdate,
+-- run on roster changes and Edit Mode raid settings) refreshes them too, and their members go
+-- on handling unit events. Values they stored while our code hid them are read back in
+-- combat, and Blizzard's own code then throws on secret ones: outOfRange in
+-- CompactUnitFrame_GetRangeAlpha, the health colour in CompactUnitFrame_UpdateHealthColor
+-- (seen in a battleground, 2026-12-10). So, as ElvUI's build for this client does, the hidden
+-- frame and its members lose their events and their OnEvent/OnUpdate while a SanctuaryUI party
+-- style is on. Blizzard's SetUnit registers a member's events again on each refresh, so it is
+-- quieted again after every one. Blizzard's raid frames (CompactRaidGroup*) are not touched.
+-- Protected frames can't be changed in combat: those wait for combat's end (Hide runs then).
+-- Given back only by a reload, like PartyFrame itself.
+local compactQuiet = false
+
+local function QuietCompactFrame(frame)
+	if type(frame) ~= "table" then return end
+	pcall(frame.UnregisterAllEvents, frame)
+	pcall(frame.SetScript, frame, "OnEvent", nil)
+	pcall(frame.SetScript, frame, "OnUpdate", nil)
+end
+
+-- The same goes for Blizzard's raid frames (CompactRaidFrameContainer: its group frames and their
+-- members, or the members straight under it) while SanctuaryUI's raid frames are on.
+local quietRoots = {} -- root frame -> true while quieted
+
+-- Every frame under a root, two levels down (the raid container's groups, then their members).
+local function QuietUnder(frame, depth)
+	if depth > 3 or type(frame) ~= "table" or type(frame.GetChildren) ~= "function" then return end
+	local ok, children = pcall(function() return { frame:GetChildren() } end)
+	if not ok then return end
+	for _, child in ipairs(children) do
+		local name = FrameName(child)
+		if name and name:match("^Compact") then QuietCompactFrame(child) end
+		QuietUnder(child, depth + 1)
+	end
+end
+
+local function QuietRoot(root)
+	if not root or InCombatLockdown() then return end
+	QuietCompactFrame(root)
+	for _, key in ipairs({ "memberUnitFrames", "petUnitFrames" }) do
+		local list = rawget(root, key)
+		if type(list) == "table" then
+			for _, member in ipairs(list) do QuietCompactFrame(member) end
+		end
+	end
+	QuietUnder(root, 1)
+end
+
+-- Under a quieted root, up to three parents up.
+local function QuietMember(frame)
+	if next(quietRoots) == nil or type(frame) ~= "table" or type(frame.GetParent) ~= "function" then return false end
+	local f = frame
+	for _ = 1, 3 do
+		local ok, parent = pcall(f.GetParent, f)
+		if not ok or not parent then return false end
+		if quietRoots[parent] then return true end
+		f = parent
+	end
+	return false
+end
+
+function ns.Blizzard.QuietCompactParty()
+	local db = ns.DB()
+	local roots = {}
+	if PartyStyled(db) and _G.CompactPartyFrame then roots[#roots + 1] = _G.CompactPartyFrame end
+	if db.raid and db.raid.enabled and _G.CompactRaidFrameContainer then roots[#roots + 1] = _G.CompactRaidFrameContainer end
+	if #roots == 0 then return end
+	if not compactQuiet and type(CompactUnitFrame_SetUnit) == "function" then
+		compactQuiet = true
+		hooksecurefunc("CompactUnitFrame_SetUnit", function(frame)
+			if InCombatLockdown() or not QuietMember(frame) then return end
+			QuietCompactFrame(frame)
+		end)
+	end
+	for _, root in ipairs(roots) do
+		quietRoots[root] = true
+		QuietRoot(root)
+	end
+end
+
 function ns.Blizzard.Replaced()
 	if InCombatLockdown() then return end
 	local db = ns.DB()
@@ -591,12 +683,19 @@ function ns.Blizzard.Replaced()
 						reloadAsked[name] = true
 						AskPartyReload()
 					end
+				elseif SHOW_ON_RESTORE[name] and not SHOW_ON_RESTORE[name]() then
+					-- Back under UIParent but not shown: Blizzard shows it on the next focus.
+					frame.sanctuaryAllow = true
+					pcall(frame.SetParent, frame, UIParent)
+					frame:SetAlpha(1)
+					pcall(frame.EnableMouse, frame, true)
 				else
 					Restore(frame, UIParent)
 				end
 			end
 		end
 	end
+	ns.Blizzard.QuietCompactParty()
 	if hidMulti then ns.Blizzard.PruneDispatchers() end
 	if #gaveBack > 0 then
 		table.sort(gaveBack)

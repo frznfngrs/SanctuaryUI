@@ -146,8 +146,26 @@ local function Reply(channel)
 	end)
 end
 
+-- Client 1.60.1 (December 2026) made JoinTemporaryChannel a protected call: from addon code it
+-- is blocked (ADDON_ACTION_BLOCKED "UNKNOWN()", logged as taint). The block comes in the same
+-- call, so it is caught here; this client build is then remembered and the join isn't tried
+-- again on it (group and guild news still work). /sanctuary updates on tries once more.
+local BUILD = (GetBuildInfo and select(2, GetBuildInfo())) or "?"
+local joining, joinBlocked = false, false
+local watch = CreateFrame("Frame")
+watch:RegisterEvent("ADDON_ACTION_BLOCKED")
+watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+watch:SetScript("OnEvent", function(_, _, addon)
+	if joining and addon == "SanctuaryUI" then joinBlocked = true end
+end)
+
+local function JoinRefused()
+	local global = Global()
+	return global and global.channelBlocked == BUILD
+end
+
 local function JoinChannel(announce)
-	if not ChannelEnabled() then return end
+	if not ChannelEnabled() or JoinRefused() then return end
 	if ChannelID() then
 		if announce then Send("CHANNEL") end
 		return
@@ -156,8 +174,15 @@ local function JoinChannel(announce)
 		C_Timer.After(30, function() JoinChannel(announce) end)
 		return
 	end
+	joining, joinBlocked = true, false
 	local ok, err = pcall(JoinTemporaryChannel, CHANNEL)
-	ns.Log("version: joining channel (%s, %s)", tostring(ok), tostring(err))
+	joining = false
+	ns.Log("version: joining channel (%s, %s%s)", tostring(ok), tostring(err), joinBlocked and ", blocked" or "")
+	if joinBlocked then
+		local global = Global()
+		if global then global.channelBlocked = BUILD end
+		return
+	end
 	C_Timer.After(5, function()
 		local id = ChannelID()
 		ns.Log("version: channel is %s", tostring(id))
@@ -171,11 +196,15 @@ function ns.UpdateChannel(on)
 	if on == nil then
 		local id = ChannelID()
 		ns.Print(("update notices over the realm channel are %s%s. You have %s; newest heard: %s.")
-			:format(ChannelEnabled() and "on" or "off", id and (" (channel " .. id .. ")") or ", not joined",
+			:format(ChannelEnabled() and "on" or "off",
+				id and (" (channel " .. id .. ")") or (JoinRefused() and ", not joined: this client blocks it" or ", not joined"),
 				MINE, Newest()))
 		return
 	end
-	if global then global.updateChannel = on and nil or false end
+	if global then
+		global.updateChannel = on and nil or false
+		if on then global.channelBlocked = nil end
+	end
 	if on then
 		JoinChannel(true)
 	elseif ChannelID() then
