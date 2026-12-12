@@ -1,6 +1,6 @@
 # Fallback publisher: tools/release.sh publishes from the PC by default; with BOLT=1 it pushes
 # the v* tag and starts this workflow with that tag, and the zip is built from the tag and
-# uploaded from bolt (the user's homelab runner, tools/ci/bolt-release-runner.yaml).
+# uploaded from the self-hosted runner (tools/ci/bolt-release-runner.yaml).
 # Tag pushes don't start it, so it never races a release published from the PC.
 #
 # Run it by hand with no tag (Actions > Release > Run workflow) for a test: it builds the zip
