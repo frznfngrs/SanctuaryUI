@@ -18,6 +18,10 @@ ns.Art.slots = {
 	xpGold = { file = "xp-gold.png" },
 	xpBlue = { file = "xp-blue.png" },
 	xpWhite = { file = "xp-white.png" },
+	-- The XP and reputation rails' fills without D3's segment lines (the console has its own).
+	xpOrangePlain = { file = "xp-orange-plain.png" },
+	xpBluePlain = { file = "xp-blue-plain.png" },
+	xpWhitePlain = { file = "xp-white-plain.png" },
 	menu = { file = "menu.png" },
 	buttonGlow = { file = "button-glow.png" },
 	socket = { file = "socket.png" },

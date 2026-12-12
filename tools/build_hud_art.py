@@ -701,6 +701,36 @@ def xp_fills() -> None:
     Image.merge("RGBA", (lum, lum, lum, orange.split()[3])).save(OUT / "xp-white.png")
 
 
+def rail_fills() -> None:
+    # The fills carry D3's ten segment lines, but our console's rail has its own dividers on the
+    # socket pitch, so both showed once the bar filled. The rails take copies with the lines
+    # painted over by the texture beside them (the cast bar, plates and auras keep the lines).
+    for name in ("xp-orange", "xp-blue", "xp-white"):
+        img = Image.open(OUT / f"{name}.png").convert("RGBA")
+        w, h = img.size
+        lum = [sum(sum(img.getpixel((x, y))[:3]) for y in range(h)) / h for x in range(w)]
+        dark = set()
+        for x in range(w):
+            near = sorted(lum[max(0, x - 24):x + 25])
+            if lum[x] < near[len(near) // 2] * 0.7:
+                dark.update((x - 1, x, x + 1))
+        out = img.copy()
+        x = 0
+        while x < w:
+            if x not in dark:
+                x += 1
+                continue
+            end = x
+            while end + 1 in dark:
+                end += 1
+            span = end - x + 1
+            # The same stretch of texture from just left of the line (right of it at the start).
+            src = x - span - 4 if x - span - 4 >= 0 else end + 5
+            out.paste(img.crop((src, 0, src + span, h)), (x, 0))
+            x = end + 1
+        out.save(OUT / f"{name}-plain.png")
+
+
 def menu() -> None:
     sheet = load("2DUIBottomBar")
     atlas = Image.new("RGBA", (512, 256), (0, 0, 0, 0))
@@ -2468,7 +2498,7 @@ def party_styled() -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[1:])
-    for step in (cast_bars, frame_and_glass, console_tiers, console_pods, liquid, liquid_halves, animated_liquid, surface_mask, hotline, xp_fills, menu, glow, blade, socket_glow, bag_frame, bank_frame, bag_cells, d3_button, pips, pip_frames, shimmer, socket, skill_timer, icon, unit_frames, menu_flyout, target_rings, globe_aura, globe_shell, globe_surge, globe_storm, party, rendered_liquid, pollution_art, rendered_break, surge_art, rendered_storm, heal_art, rendered_shields, target_slab, party_styled):
+    for step in (cast_bars, frame_and_glass, console_tiers, console_pods, liquid, liquid_halves, animated_liquid, surface_mask, hotline, xp_fills, rail_fills, menu, glow, blade, socket_glow, bag_frame, bank_frame, bag_cells, d3_button, pips, pip_frames, shimmer, socket, skill_timer, icon, unit_frames, menu_flyout, target_rings, globe_aura, globe_shell, globe_surge, globe_storm, party, rendered_liquid, pollution_art, rendered_break, surge_art, rendered_storm, heal_art, rendered_shields, target_slab, party_styled):
         if only and step.__name__ not in only:
             continue
         step()

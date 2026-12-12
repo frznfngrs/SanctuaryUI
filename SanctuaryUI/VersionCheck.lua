@@ -158,6 +158,8 @@ watch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 watch:SetScript("OnEvent", function(_, _, addon)
 	if joining and addon == "SanctuaryUI" then joinBlocked = true end
 end)
+-- Log.lua leaves this block out of the error report: it is expected, caught and remembered.
+function ns.JoiningUpdateChannel() return joining end
 
 local function JoinRefused()
 	local global = Global()

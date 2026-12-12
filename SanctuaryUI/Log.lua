@@ -757,6 +757,9 @@ pcall(events.RegisterEvent, events, "MACRO_ACTION_BLOCKED")
 pcall(events.RegisterEvent, events, "LUA_WARNING")
 events:SetScript("OnEvent", function(_, event, a, b)
 	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" or event == "MACRO_ACTION_BLOCKED" then
+		-- Joining the update channel, which some client builds block (VersionCheck.lua): it
+		-- logs that itself and stops trying on this build.
+		if ns.JoiningUpdateChannel and ns.JoiningUpdateChannel() then return end
 		local combat = InCombatLockdown and InCombatLockdown() and " (in combat)" or ""
 		local stack = BlockedStack()
 		local where = OurLine(stack)
