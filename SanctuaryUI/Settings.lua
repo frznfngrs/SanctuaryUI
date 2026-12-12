@@ -259,6 +259,7 @@ ns.DEFAULTS = {
 			debuffSize = 26, -- debuff icon size (the aura* keys below are the debuffs' layout)
 			myDebuffSize = 0, -- your own debuffs' size; 0 = the same as the rest
 			myBuffSize = 0, -- your own buffs' size; 0 = the same as the rest
+			greyOthers = false, -- everyone else's debuffs greyed and faded (yours stay bright)
 			auraPos = "below", -- below | above the bar | left | right of the frame (columns)
 			auraAlign = "center", -- left | center | right edge of the bar
 			auraGrow = "right", -- right | left, from a left or right edge

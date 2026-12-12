@@ -4,7 +4,7 @@ local ns = SanctuaryUI
 -- The target plate, D3's monster health bar at the top of the screen: the name inside the bar, the frame
 -- by rank (silver for ordinary monsters, gold for elites and rares, the gold banner for bosses),
 -- name colours by rank as D3 does (champion blue, rare yellow, boss orange), a cast bar in a
--- small silver frame and every debuff on the target underneath, yours bright and the rest dim.
+-- small silver frame and every debuff on the target underneath, yours in a gold socket, the rest greyed if Grey everyone else's debuffs is on.
 --
 -- Drawn at D3's own size (ns.Art.D3Scale) so the art is never blown up; the scale and width
 -- options go from there. Width stretches the frame between its ornaments. Health drains
@@ -1113,7 +1113,7 @@ local function Animate(plate, elapsed)
 end
 
 ---------------------------------------------------------------------------
--- Auras: every debuff on the target (yours first and bright, the rest dimmed), and its buffs
+-- Auras: every debuff on the target (yours first, in a gold socket), and its buffs
 -- if wanted, on a line of their own. Above or below the bar, aligned left, centre or right,
 -- growing either way, each set on its own; options in Settings (target.aura*, target.buff*). The icons are plain frames, so they
 -- can move in combat.
@@ -1201,8 +1201,10 @@ local function PaintAura(button, aura, filter, bright)
 	button.index, button.filter = aura.index, filter
 	button.auraID = aura.auraInstanceID
 	pcall(button.icon.SetTexture, button.icon, aura.icon)
-	button.icon:SetDesaturated(not bright)
-	button:SetAlpha(bright and 1 or 0.6)
+	-- Everyone else's greyed only with Grey everyone else's debuffs on.
+	local grey = not bright and Opt().greyOthers == true
+	button.icon:SetDesaturated(grey)
+	button:SetAlpha(grey and 0.6 or 1)
 	if button.purge then
 		local c = filter == "HELPFUL" and not Previewing() and Opt().purgeGlow ~= false and PurgeColorOf(aura, PurgeMode())
 		if c then button.purge:SetVertexColor(c[1], c[2], c[3], 0.85) end
@@ -1213,8 +1215,10 @@ local function PaintAura(button, aura, filter, bright)
 			button.sanctuarySocketTex:SetVertexColor(1, 1, 1)
 		elseif bright then
 			button.sanctuarySocketTex:SetVertexColor(1, 0.85, 0.5)
-		else
+		elseif grey then
 			button.sanctuarySocketTex:SetVertexColor(0.55, 0.5, 0.45)
+		else
+			button.sanctuarySocketTex:SetVertexColor(1, 1, 1)
 		end
 	end
 	-- Stacks: read them when we may, else the client writes the count (blank under 2).
@@ -1473,7 +1477,7 @@ end
 -- finds, sorts and fills the icons itself, and the addon only supplies the look. We never
 -- learn how many there are, so the container sizes itself and the cast bar hangs off it.
 --
--- Debuffs: "mine" (bright) and "others" (dimmed) groups on one line, yours first. Buffs on the
+-- Debuffs: "mine" (gold socket) and "others" (greyed only with greyOthers) groups on one line, yours first. Buffs on the
 -- debuffs' side are a third group starting on a new line, else their own container.
 
 local function HasTemplate(name)
@@ -1486,11 +1490,30 @@ local HAS_CONTAINERS = HasTemplate("CustomAuraContainerTemplate")
 local NO_LAYOUT_SCRIPTS = HasTemplate("DisableUntrustedLayoutScriptsTemplate") and "DisableUntrustedLayoutScriptsTemplate" or nil
 
 -- Socket tints: your debuffs gold, the others' grey, buffs plain.
+-- Yours in a gold socket; everyone else's in plain stone, or greyed and faded with Grey
+-- everyone else's debuffs on (greyOthers, off by default).
 local AURA_LOOK = {
 	mine = { socket = { 1, 0.85, 0.5 }, alpha = 1 },
-	others = { socket = { 0.55, 0.5, 0.45 }, alpha = 0.6, grey = true },
+	others = { socket = { 1, 1, 1 }, alpha = 1 },
+	othersGrey = { socket = { 0.55, 0.5, 0.45 }, alpha = 0.6, grey = true },
 	buffs = { socket = { 1, 1, 1 }, alpha = 1 },
 }
+
+local function LookOf(look)
+	if look == "others" and Opt().greyOthers == true then return AURA_LOOK.othersGrey end
+	return AURA_LOOK[look]
+end
+
+-- The socket's tint, the icon's grey and the button's fade: set when a button is made, and again
+-- out of combat when the setting changes.
+local function PaintLook(button, look)
+	local style = LookOf(look)
+	if button.sanctuarySocketTex then
+		button.sanctuarySocketTex:SetVertexColor(style.socket[1], style.socket[2], style.socket[3])
+	end
+	if button.sanctuaryIconTex then button.sanctuaryIconTex:SetDesaturated(style.grey or false) end
+	button:SetAlpha(style.alpha)
+end
 
 -- Size an aura button and fit its stone socket around it (no OnSizeChanged hook: aura buttons
 -- don't run addon layout scripts).
@@ -1511,20 +1534,18 @@ end
 -- Called by the client for each button it makes, before it locks the button down. Everything
 -- about the look is set here: afterwards the button can't be touched while auras are secret.
 local function DressAuraButton(button, look, size)
-	local style = AURA_LOOK[look]
 	local socket = button:CreateTexture(nil, "BACKGROUND", nil, -7)
 	if ns.Art.Apply(socket, "socket") then
 		socket:SetTexCoord(unpack(ns.Art.SOCKET_TEXCOORD))
 	else
 		socket:SetColorTexture(0.05, 0.05, 0.05, 0.9)
 	end
-	socket:SetVertexColor(style.socket[1], style.socket[2], style.socket[3])
 	button.sanctuarySocketTex = socket
 
 	local icon = button:CreateTexture(nil, "ARTWORK")
 	icon:SetAllPoints()
 	icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	icon:SetDesaturated(style.grey or false)
+	button.sanctuaryIconTex = icon
 	button:SetIcon(icon)
 
 	local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
@@ -1553,7 +1574,7 @@ local function DressAuraButton(button, look, size)
 	end
 
 	if button.SetTooltipAnchorPoint then button:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT", 0, 0) end
-	button:SetAlpha(style.alpha)
+	PaintLook(button, look)
 	SizeAuraButton(button, size)
 end
 
@@ -1667,7 +1688,7 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 	local preview = (Previewing() and not plate.forceReal) and true or false
 	local key = table.concat({
 		tostring(opt.debuffs), tostring(opt.buffs), tostring(same), tostring(preview),
-		tostring(opt.purgeGlow ~= false and PurgeMode() or false),
+		tostring(opt.purgeGlow ~= false and PurgeMode() or false), tostring(opt.greyOthers == true),
 		opt.maxDebuffs or 16, opt.maxBuffs or 8,
 		d.pos, d.align, d.grow, d.size, d.mine, d.cols, d.gap, b.pos, b.align, b.grow, b.size, b.mine, b.cols, b.gap,
 	}, ":")
@@ -1687,6 +1708,7 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 		local purge = (opt.purgeGlow ~= false and not preview and PurgeMode()) and 1 or 0
 		ns.ResizeAuraButtons(box, group.key, size, function(button)
 			SizeAuraButton(button, size)
+			PaintLook(button, group.look)
 			if button.sanctuaryDispelGlow then button.sanctuaryDispelGlow:SetAlpha(purge) end
 		end, box.sanctuarySizes)
 	end

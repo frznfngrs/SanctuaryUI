@@ -2961,7 +2961,8 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 				}, HALF),
 			}),
 			debuffs = Card(2, "Debuffs", {
-				debuffs = Third(Toggle(1, "Show debuffs", "Every debuff on the " .. WHO .. ": yours first and bright, the rest greyed.", K, "debuffs")),
+				debuffs = Third(Toggle(1, "Show debuffs", "Every debuff on the " .. WHO .. ", yours first in a gold socket.", K, "debuffs")),
+				greyOthers = Third(TargetAura("debuffs", Toggle(1.5, "Grey everyone else's debuffs", "Other players' (and monsters') debuffs greyed and faded, so yours stand out.", K, "greyOthers"))),
 				maxDebuffs = TargetAura("debuffs", Range(2, "How many", "For your debuffs and other players' debuffs separately: the client hides how many of each there are in combat, so up to twice this can show.", K, "maxDebuffs", 1, 24, 1)),
 				auraSize = TargetAura("debuffs", Range(3, "Icon size", nil, K, "debuffSize", 14, 48, 1)),
 				myDebuffSize = TargetAura("debuffs", Range(3.5, "Your debuffs' size", "Your own debuffs at a size of their own, so they stand out from everyone else's. 0 keeps them at Icon size.", K, "myDebuffSize", 0, 64, 1)),
