@@ -2015,19 +2015,75 @@ end
 -- Preview: a made-up pull in the middle of the screen, looping
 
 local PACK = {
-	{ name = "Defias Pillager", level = 18, rank = "normal", x = -230, y = 70, hp = 0.82, cast = { "Fireball", 2.2, you = true, icon = "Interface\\Icons\\Spell_Fire_FlameBolt" } },
-	{ name = "Defias Overseer", level = 19, rank = "normal", x = 0, y = 95, hp = 0.64, target = true, raid = 8 },
-	{ name = "Young Stranglethorn Tiger", level = 31, rank = "normal", x = 230, y = 70, hp = 0.55, quest = true, threat = "aggro" },
+	{ name = "Defias Pillager", level = 18, rank = "normal", x = -230, y = 70, hp = 0.82, mine = 1, others = 1, cast = { "Fireball", 2.2, you = true, icon = "Interface\\Icons\\Spell_Fire_FlameBolt" } },
+	{ name = "Defias Overseer", level = 19, rank = "normal", x = 0, y = 95, hp = 0.64, target = true, raid = 8, mine = 3, others = 3 },
+	{ name = "Young Stranglethorn Tiger", level = 31, rank = "normal", x = 230, y = 70, hp = 0.55, quest = true, threat = "aggro", mine = 2 },
 	{ name = "Defias Taskmaster", level = 19, rank = "normal", x = -230, y = -10, hp = 0.16 },
 	{ name = "Defias Evoker", level = 19, rank = "normal", x = 0, y = -10, hp = 0.9, cast = { "Shadow Bolt", 3, locked = true, icon = "Interface\\Icons\\Spell_Shadow_ShadowBolt" } },
 	{ name = "Defias Watchman", level = 18, rank = "normal", x = 230, y = -10, hp = 0.7, threat = "warn" },
-	{ name = "Sneed", level = 20, rank = "elite", x = -150, y = -90, hp = 0.73 },
+	{ name = "Sneed", level = 20, rank = "elite", x = -150, y = -90, hp = 0.73, mine = 1, others = 2 },
 	{ name = "Foreman Thistlenettle", level = -1, rank = "rare", x = 150, y = -90, hp = 0.55 },
-	{ name = "Edwin VanCleef", level = -1, rank = "boss", x = 0, y = -165, hp = 0.62 },
+	{ name = "Edwin VanCleef", level = -1, rank = "boss", x = 0, y = -165, hp = 0.62, mine = 4, others = 4 },
 	{ name = "Lord Grayson Shadowbreaker", friend = true, guild = "Paladin Trainer", detail = "Level 60 · Stormwind", x = -380, y = -165, hp = 1 },
-	{ name = "Brakka", friend = true, class = "WARRIOR", guild = "The Rethiadians", x = 380, y = -165, hp = 0.6 },
+	{ name = "Brakka", friend = true, class = "WARRIOR", guild = "The Rethiadians", x = 380, y = -165, hp = 0.6, buffs = 3 },
 	{ name = "Searing Totem III", totem = true, element = 2, icon = "Interface\\Icons\\Spell_Fire_SearingTotem", x = 0, y = 175, hp = 0.7 },
 }
+
+-- Stand-in auras for the preview (the real ones come from the client's aura containers, which
+-- are built with the sizes at login): yours, then everyone else's, as the settings show them.
+local DEMO_MINE = { "Ability_Gouge", "Ability_Warrior_Sunder", "Spell_Nature_ThunderClap", "Ability_Warrior_WarCry" }
+local DEMO_OTHERS = { "Spell_Shadow_ShadowWordPain", "Spell_Shadow_AbominationExplosion", "Spell_Nature_FaerieFire", "Ability_Hunter_SniperShot" }
+local DEMO_BUFFS = { "Spell_Holy_Renew", "Spell_Holy_PowerWordShield", "Spell_Nature_Rejuvenation", "Spell_Holy_GreaterHeal" }
+
+local function DemoIcon(p, i)
+	p.demoAuras = p.demoAuras or {}
+	local icon = p.demoAuras[i]
+	if not icon then
+		icon = CreateFrame("Frame", nil, p.over or p.root)
+		icon.edge = icon:CreateTexture(nil, "BACKGROUND")
+		icon.edge:SetPoint("TOPLEFT", -1, 1)
+		icon.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+		icon.edge:SetColorTexture(0.12, 0.06, 0.02, 1)
+		icon.tex = icon:CreateTexture(nil, "ARTWORK")
+		icon.tex:SetAllPoints()
+		icon.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		p.demoAuras[i] = icon
+	end
+	return icon
+end
+
+local function DrawDemoAuras(p, d)
+	local o = Opt()
+	local list = {}
+	local function Put(icons, count, size, max)
+		for i = 1, math.min(count or 0, max or 4, #icons) do
+			list[#list + 1] = { "Interface\\Icons\\" .. icons[i], size }
+		end
+	end
+	local mine, others, buffs = AuraSizes()
+	if d.friend then
+		if FriendAurasOn() then Put(DEMO_BUFFS, d.buffs, buffs, o.maxFriendlyAuras) end
+	elseif not d.totem and o.auras ~= false then
+		Put(DEMO_MINE, d.mine, mine, o.maxAuras)
+		if o.otherAuras then Put(DEMO_OTHERS, d.others, others, o.maxOtherAuras) end
+	end
+	-- One line over the name, centred, bottoms level, 2 apart (as the containers lay them out).
+	local width = 0
+	for _, a in ipairs(list) do width = width + a[2] end
+	width = width + math.max(0, #list - 1) * 2
+	local anchor = (not d.friend and o.namePos == "inside") and p.root or p.name
+	local x = -width / 2
+	for i, a in ipairs(list) do
+		local icon = DemoIcon(p, i)
+		icon:SetSize(a[2], a[2])
+		icon.tex:SetTexture(a[1])
+		icon:ClearAllPoints()
+		icon:SetPoint("BOTTOMLEFT", anchor, "TOP", x, 3)
+		icon:Show()
+		x = x + a[2] + 2
+	end
+	for i = #list + 1, #(p.demoAuras or {}) do p.demoAuras[i]:Hide() end
+end
 
 local holder
 local function PreviewTick(_, elapsed)
@@ -2214,6 +2270,7 @@ function P.DrawPreview()
 		p.cast:Hide()
 		p.root:Show()
 		end
+		DrawDemoAuras(p, d)
 	end
 	holder:Show()
 end
