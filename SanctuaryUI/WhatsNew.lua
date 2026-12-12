@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.48.0", date = "12 December 2026",
+		notes = {
+			{ "Reputation bar while levelling",
+				"Turn on Reputation bar while levelling and your watched faction gets its own rail on top of the experience rail until max level. Reputation now takes Blizzard's colour for your standing, on this rail and on the rail at max level.",
+				"Options", function() ns.Options.Open("rail") end },
+		},
+	},
+	{
 		version = "0.47.0", date = "10 December 2026",
 		notes = {
 			{ "Raid frames by raid size",
