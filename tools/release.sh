@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Cut a tester release: bump the .toc version, tag, push. The tag runs the release workflow on
-# bolt's runner (.github/workflows/release.yml), which zips the addon and publishes the GitHub
-# Release that WowUp picks up as an update. LOCAL_UPLOAD=1 zips and uploads from here instead.
+# Cut a tester release: bump the .toc version, tag, push, then zip here and publish the GitHub
+# Release that WowUp picks up as an update. BOLT=1 hands the zip and upload to the release
+# workflow on bolt's runner (.github/workflows/release.yml) instead, if this PC's uplink is slow.
 # Usage: tools/release.sh 0.3.2 ["release notes"]
 set -euo pipefail
 
@@ -33,8 +33,8 @@ git commit -m "Release $VERSION"
 # An annotated tag: its message is the release notes the workflow publishes.
 git tag -a "v$VERSION" -m "${NOTES:-Tester build $VERSION}"
 
-if [[ "${LOCAL_UPLOAD:-}" == "1" ]]; then
-  # The old way, if bolt is down: zip here and upload from this PC (slow from WSL).
+if [[ "${BOLT:-}" != "1" ]]; then
+  # Zip here and upload from this PC.
   mkdir -p dist
   # SanctuaryUI and its gear data addons (SanctuaryUI_GearData*), side by side in the zip
   git archive --format=zip -9 -o "$ZIP" HEAD -- SanctuaryUI $(git ls-tree --name-only HEAD | grep '^SanctuaryUI_GearData') ':(exclude)SanctuaryUI/**/.*'
@@ -45,14 +45,18 @@ if [[ "${LOCAL_UPLOAD:-}" == "1" ]]; then
   exit 0
 fi
 
-# The tag starts .github/workflows/release.yml on bolt's runner, which zips the tag and
-# publishes the release (bolt uploads far faster than this PC). Follow it to the end.
+# BOLT=1: start .github/workflows/release.yml on bolt's runner for the tag; it zips the tag and
+# publishes the release. Follow it to the end.
 git push origin HEAD "v$VERSION"
 export GH_TOKEN="$(gh auth token -u "$GH_USER")"
+STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+gh workflow run release.yml -R "$REPO" --ref main -f tag="v$VERSION"
 RUN=""
 for _ in $(seq 1 30); do
-  RUN="$(gh run list -R "$REPO" --workflow release.yml --branch "v$VERSION" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)"
-  [[ -n "$RUN" ]] && break
+  RUN="$(gh run list -R "$REPO" --workflow release.yml --event workflow_dispatch --limit 5 \
+    --json databaseId,createdAt -q "[.[] | select(.createdAt >= \"$STARTED\")][0].databaseId" 2>/dev/null || true)"
+  [[ -n "$RUN" && "$RUN" != "null" ]] && break
+  RUN=""
   sleep 2
 done
 if [[ -z "$RUN" ]]; then

@@ -1,15 +1,19 @@
-# Publishes a tester release when tools/release.sh pushes a v* tag: the zip is built from the
-# tag and uploaded from bolt (the user's homelab runner, tools/ci/bolt-release-runner.yaml),
-# which reaches GitHub far faster than the PC. WowUp picks the release up as usual.
+# Fallback publisher: tools/release.sh publishes from the PC by default; with BOLT=1 it pushes
+# the v* tag and starts this workflow with that tag, and the zip is built from the tag and
+# uploaded from bolt (the user's homelab runner, tools/ci/bolt-release-runner.yaml).
+# Tag pushes don't start it, so it never races a release published from the PC.
 #
-# Run it by hand (Actions > Release > Run workflow) for a test: it builds the zip from main,
-# uploads it to a draft release, reports how long the upload took, and deletes the draft.
+# Run it by hand with no tag (Actions > Release > Run workflow) for a test: it builds the zip
+# from main, uploads it to a draft release, reports how long the upload took, and deletes it.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v0.48.0); empty for a pipeline test"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -26,13 +30,15 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 1
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Build the zip
         id: build
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            TAG="$GITHUB_REF_NAME"
+          if [ -n "$TAG" ]; then
             VERSION="${TAG#v}"
             # release.sh bumps the .toc in the tagged commit; a tag on anything else is a mistake.
             grep -q "^## Version: ${VERSION}\s*$" SanctuaryUI/SanctuaryUI.toc || {
@@ -56,13 +62,14 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           VERSION: ${{ steps.build.outputs.version }}
+          TAG: ${{ inputs.tag }}
           ZIP: ${{ steps.build.outputs.zip }}
         with:
           script: |
             const fs = require("fs");
             const { owner, repo } = context.repo;
             const version = process.env.VERSION;
-            const test = context.eventName !== "push";
+            const test = !process.env.TAG;
             const notes = fs.readFileSync("notes.md", "utf8").trim() || `Tester build ${version}`;
             const release = await github.rest.repos.createRelease({
               owner, repo,
