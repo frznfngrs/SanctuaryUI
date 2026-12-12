@@ -15,6 +15,14 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.48.1", date = "12 December 2026",
+		notes = {
+			{ "Room for the reputation bar",
+				"With the reputation bar on, the console's skull and ornaments stand taller so the bar's text sits clear of them. Raise the crest sets how much.",
+				"Options", function() ns.Options.Open("rail") end },
+		},
+	},
+	{
 		version = "0.48.0", date = "12 December 2026",
 		notes = {
 			{ "Reputation bar while levelling",
