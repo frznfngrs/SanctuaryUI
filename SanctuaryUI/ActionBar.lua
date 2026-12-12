@@ -546,7 +546,7 @@ function ns.ActionBar.CradleSpec(metrics, tiers, side)
 			x0 = x0, x1 = x1, y0 = y0, y1 = y1, sub = sub,
 		}
 	end
-	local barTop = (201 + ns.TIER_H * tiers + (metrics.strip or 0)) * s
+	local barTop = (201 + ns.TIER_H * tiers + (metrics.strip or 0) + (metrics.raise or 0)) * s
 	local bandBottom = barTop - (tiers > 0 and CREST_H or 104) * s
 	local rimTop = cy + RIM_R * g
 	-- The wing's foot: on the rim's top (4 px under it, as the art has it at equal scales), or at
@@ -642,16 +642,28 @@ local function LayoutCradles(metrics, tiers, wrap)
 end
 
 -- One band texture: its source slot and atlas, the source rows it shows and where they land.
-local function BandPiece(tex, src, x0, x1, r0, r1, lift, s)
+-- at (sheet x) takes the source columns x0..x1 somewhere else along the band; grow stretches
+-- the rows that many sheet px taller, downwards.
+local function BandPiece(tex, src, x0, x1, r0, r1, lift, s, at, grow)
 	if tex.slot ~= src.slot then
 		ns.Art.Apply(tex, src.slot)
 		tex.slot = src.slot
 	end
 	tex:SetTexCoord((x0 - src.x) / 2048, (x1 - src.x) / 2048, (src.y + r0) / src.h, (src.y + r1) / src.h)
-	tex:SetSize((x1 - x0) * s, (r1 - r0) * s)
+	tex:SetSize((x1 - x0) * s, (r1 - r0 + (grow or 0)) * s)
 	tex:ClearAllPoints()
-	tex:SetPoint("TOPLEFT", ns.ConsoleFrame, "TOPLEFT", x0 * s, lift - r0 * s)
+	tex:SetPoint("TOPLEFT", ns.ConsoleFrame, "TOPLEFT", (at or x0) * s, lift - r0 * s)
+	tex:Show()
 end
+
+-- The band's art around the reputation strip, in sheet px. The skull's jaw hangs into the
+-- channel below it (JAW columns); on the reputation strip that stretch of channel is taken from
+-- JAW_CLEAN, plain channel in the same segment, so the bar's text sits clear of it. The crest
+-- (ornaments, skull) ends at CREST_BOTTOM, on the strip's top border; raised, its rows
+-- STRETCH_TOP to STRETCH_BOTTOM grow taller, so the ornaments still stand on the strip.
+local JAW_X0, JAW_X1, JAW_CLEAN = 766, 798, 725
+local CREST_BOTTOM = 96
+local STRETCH_TOP, STRETCH_BOTTOM = ns.CREST_STRETCH_TOP, ns.CREST_STRETCH_BOTTOM
 
 function LayoutTiers(metrics)
 	local frame = ns.ConsoleFrame
@@ -671,7 +683,12 @@ function LayoutTiers(metrics)
 	end
 	if not frame.tier then
 		frame.tier = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-		frame.crest = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+		frame.repL = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+		frame.repM = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+		frame.repR = frame:CreateTexture(nil, "ARTWORK", nil, 2)
+		frame.crest = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+		frame.crestMid = frame:CreateTexture(nil, "ARTWORK", nil, 3)
+		frame.crestFoot = frame:CreateTexture(nil, "ARTWORK", nil, 3)
 	end
 	local src, x0, x1, h
 	if lifted then
@@ -688,13 +705,26 @@ function LayoutTiers(metrics)
 		if metrics.split then x0, x1 = ns.SEAM_L, ns.SEAM_R end
 	end
 	frame.tier:SetShown(src ~= nil)
-	frame.crest:SetShown(src ~= nil and stripped)
+	for _, key in ipairs({ "repL", "repM", "repR", "crest", "crestMid", "crestFoot" }) do
+		frame[key]:Hide()
+	end
 	if src then
 		local lift = metrics.dockLift or metrics.lift
 		if stripped then
 			local top, bottom = ns.REP_STRIP_TOP, ns.REP_STRIP_TOP + strip
+			local raise = metrics.raise or 0
+			local repLift, crestLift = lift + strip * s, lift + (strip + raise) * s
+			-- The XP rail's strip and everything under it, where the band had them.
 			BandPiece(frame.tier, src, x0, x1, top, h, lift, s)
-			BandPiece(frame.crest, src, x0, x1, 0, bottom, lift + strip * s, s)
+			-- The reputation strip, the strip's height up, with the jaw's stretch of channel plain.
+			BandPiece(frame.repL, src, x0, JAW_X0, top, bottom, repLift, s)
+			BandPiece(frame.repM, src, JAW_CLEAN, JAW_CLEAN + JAW_X1 - JAW_X0, top, bottom, repLift, s, JAW_X0)
+			BandPiece(frame.repR, src, JAW_X1, x1, top, bottom, repLift, s)
+			-- The crest on the reputation strip, its middle rows stretched to raise its top by
+			-- the player's choice.
+			BandPiece(frame.crest, src, x0, x1, 0, STRETCH_TOP, crestLift, s)
+			BandPiece(frame.crestMid, src, x0, x1, STRETCH_TOP, STRETCH_BOTTOM, crestLift, s, nil, raise)
+			BandPiece(frame.crestFoot, src, x0, x1, STRETCH_BOTTOM, CREST_BOTTOM, repLift, s)
 		else
 			BandPiece(frame.tier, src, x0, x1, 0, h, lift, s)
 		end

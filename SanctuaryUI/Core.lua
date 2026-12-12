@@ -580,6 +580,8 @@ ns.TIER_H = 93 -- sheet px of one docked row
 -- The rail's strip (frame.png rows, its metal borders included): copied over itself for the
 -- reputation rail, which lifts the band's crest by its height.
 ns.REP_STRIP_TOP, ns.REP_STRIP_H = 91, 15
+-- The crest's rows that stretch taller to raise it off that strip (Raise the crest).
+ns.CREST_STRETCH_TOP, ns.CREST_STRETCH_BOTTOM = 40, 90
 function ns.DockedRows()
 	local list = {}
 	local ids = ns.ActionBar and ns.ActionBar.ROW_IDS
@@ -651,18 +653,27 @@ function ns.Metrics()
 	-- The reputation rail (Experience.lua): a copy of the rail's strip over it, with the band's
 	-- crest (ornaments, centre skull) lifted by its height.
 	local strip = ns.Experience and ns.Experience.strip and ns.REP_STRIP_H or 0
+	-- Options > XP & Reputation > Raise the crest: the crest stretched taller (ActionBar.lua).
+	local raise = strip > 0 and math.max(0, math.min(25, ns.DB().repCrestRaise or 0)) or 0
 	local repRail = box(336, 96 - strip, 1259, 104 - strip)
 	repRail.y = repRail.y + lift
 	-- Your level, in a medallion resting on the centre skull.
-	local plaque = box(761, 28 - strip, 803, 70 - strip)
+	-- The crest stretches between CREST_STRETCH rows, so the skull under it rises by its share.
+	local function risen(row)
+		local t, b = ns.CREST_STRETCH_TOP, ns.CREST_STRETCH_BOTTOM
+		return raise * math.max(0, math.min(1, (b - row) / (b - t)))
+	end
+	local lifted = strip + risen(49)
+	local plaque = box(761, 28 - lifted, 803, 70 - lifted)
 	plaque.y = plaque.y + lift
 	return {
 		tiers = tiers,
 		-- lift: how far the console's top rose (docked rows and the reputation strip);
 		-- dockLift: the docked rows alone.
-		lift = lift + strip * scale,
+		lift = lift + (strip + raise) * scale,
 		dockLift = lift,
 		strip = strip,
+		raise = raise,
 		repRail = repRail,
 		dock = dock,
 		width = width,

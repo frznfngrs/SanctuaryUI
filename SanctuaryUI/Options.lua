@@ -3835,6 +3835,11 @@ local function Build()
 					railRested = Toggle(2, "Show rested experience", nil, nil, "railRested"),
 					levelPlaque = Toggle(3, "Your level on the console", "Your level in a D3 medallion resting on the skull at the console's top centre.", nil, "levelPlaque"),
 					repBar = Toggle(3.5, "Reputation bar while levelling", "A second rail on top of the experience rail shows your watched faction until max level; the console's top rises to make room. At max level it goes away: the rail itself shows reputation (when Rail shows is Experience, then reputation). It needs a watched faction.", nil, "repBar"),
+					repCrestRaise = (function()
+						local option = Range(3.6, "Raise the crest", "With the reputation bar showing, how much taller the console's crest (the skull and its ornaments) stands, lifting your level with it, to leave room for the bar's text.", nil, "repCrestRaise", 0, 25, 1)
+						option.disabled = function() return not DB().repBar end
+						return option
+					end)(),
 					note = Note(4, "Reputation takes Blizzard's colour for your standing: red when hostile, yellow at neutral, green from friendly. Watch a faction from the Reputation panel."),
 				}),
 				text = Card(2, "Text on the rail", {
