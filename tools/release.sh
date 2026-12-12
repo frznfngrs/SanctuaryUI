@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cut a tester release: bump the .toc version, tag, push, then zip here and publish the GitHub
 # Release that WowUp picks up as an update. BOLT=1 hands the zip and upload to the release
-# workflow on bolt's runner (.github/workflows/release.yml) instead, if this PC's uplink is slow.
+# workflow on the self-hosted runner (.github/workflows/release.yml) instead, if this PC's uplink is slow.
 # Usage: tools/release.sh 0.3.2 ["release notes"]
 set -euo pipefail
 
@@ -45,7 +45,7 @@ if [[ "${BOLT:-}" != "1" ]]; then
   exit 0
 fi
 
-# BOLT=1: start .github/workflows/release.yml on bolt's runner for the tag; it zips the tag and
+# BOLT=1: start .github/workflows/release.yml on the self-hosted runner for the tag; it zips the tag and
 # publishes the release. Follow it to the end.
 git push origin HEAD "v$VERSION"
 export GH_TOKEN="$(gh auth token -u "$GH_USER")"
