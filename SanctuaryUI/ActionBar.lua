@@ -546,7 +546,7 @@ function ns.ActionBar.CradleSpec(metrics, tiers, side)
 			x0 = x0, x1 = x1, y0 = y0, y1 = y1, sub = sub,
 		}
 	end
-	local barTop = (201 + ns.TIER_H * tiers) * s
+	local barTop = (201 + ns.TIER_H * tiers + (metrics.strip or 0)) * s
 	local bandBottom = barTop - (tiers > 0 and CREST_H or 104) * s
 	local rimTop = cy + RIM_R * g
 	-- The wing's foot: on the rim's top (4 px under it, as the art has it at equal scales), or at
@@ -641,35 +641,66 @@ local function LayoutCradles(metrics, tiers, wrap)
 	end
 end
 
+-- One band texture: its source slot and atlas, the source rows it shows and where they land.
+local function BandPiece(tex, src, x0, x1, r0, r1, lift, s)
+	if tex.slot ~= src.slot then
+		ns.Art.Apply(tex, src.slot)
+		tex.slot = src.slot
+	end
+	tex:SetTexCoord((x0 - src.x) / 2048, (x1 - src.x) / 2048, (src.y + r0) / src.h, (src.y + r1) / src.h)
+	tex:SetSize((x1 - x0) * s, (r1 - r0) * s)
+	tex:ClearAllPoints()
+	tex:SetPoint("TOPLEFT", ns.ConsoleFrame, "TOPLEFT", x0 * s, lift - r0 * s)
+end
+
 function LayoutTiers(metrics)
 	local frame = ns.ConsoleFrame
 	local tiers = math.min(metrics.tiers, #TIER_ATLAS_Y)
 	local s = metrics.scale
-	local lifted = tiers > 0 and ns.Art.Path("consoleBase") and ns.Art.Path("consoleTiers") and true or false
-	if ns.Trough.lifted ~= lifted and ns.Art.Path("frame") then
-		ns.Art.Apply(ns.Trough, lifted and "consoleBase" or "frame")
+	local strip = metrics.strip or 0
+	local hasTiers = ns.Art.Path("consoleBase") and ns.Art.Path("consoleTiers") and true or false
+	local lifted = tiers > 0 and hasTiers
+	-- The reputation strip: the frame without its band, the band's strip at its place (the XP
+	-- rail) and the band from its top to the strip's bottom again, the strip's height higher.
+	local stripped = strip > 0 and ns.Art.Path("consoleBase") and ns.Art.Path("frame") and (tiers == 0 or lifted) and true or false
+	local base = lifted or stripped
+	if ns.Trough.lifted ~= base and ns.Art.Path("frame") then
+		ns.Art.Apply(ns.Trough, base and "consoleBase" or "frame")
 		ns.Trough:SetTexCoord(unpack(ns.FRAME_TEXCOORD))
-		ns.Trough.lifted = lifted
+		ns.Trough.lifted = base
 	end
 	if not frame.tier then
 		frame.tier = frame:CreateTexture(nil, "ARTWORK", nil, 1)
-		ns.Art.Apply(frame.tier, "consoleTiers")
+		frame.crest = frame:CreateTexture(nil, "ARTWORK", nil, 2)
 	end
-	frame.tier:SetShown(lifted)
+	local src, x0, x1, h
 	if lifted then
-		local h = CREST_H + ns.TIER_H * tiers
-		local y0 = TIER_ATLAS_Y[tiers]
+		src = { slot = "consoleTiers", x = TIER_X, y = TIER_ATLAS_Y[tiers], h = TIER_ATLAS_H }
+		h = CREST_H + ns.TIER_H * tiers
 		-- Its wings reach out over the globes; with the globes scaled separately they would miss
 		-- them, so the band stops at the seams (LayoutCradles brings wings fitted to the globes).
-		local x0, x1 = TIER_X, TIER_X + TIER_W
+		x0, x1 = TIER_X, TIER_X + TIER_W
 		if metrics.split then x0, x1 = ns.SEAM_L, ns.SEAM_R end
-		frame.tier:SetTexCoord((x0 - TIER_X) / 2048, (x1 - TIER_X) / 2048, y0 / TIER_ATLAS_H, (y0 + h) / TIER_ATLAS_H)
-		frame.tier:SetSize((x1 - x0) * s, h * s)
-		frame.tier:ClearAllPoints()
-		frame.tier:SetPoint("TOPLEFT", frame, "TOPLEFT", x0 * s, metrics.lift)
+	elseif stripped then
+		-- frame.png's band: consoleBase differs from it only in x 331-1271, rows 57-108.
+		src = { slot = "frame", x = 0, y = 0, h = 256 }
+		h, x0, x1 = 108, 328, 1274
+		if metrics.split then x0, x1 = ns.SEAM_L, ns.SEAM_R end
+	end
+	frame.tier:SetShown(src ~= nil)
+	frame.crest:SetShown(src ~= nil and stripped)
+	if src then
+		local lift = metrics.dockLift or metrics.lift
+		if stripped then
+			local top, bottom = ns.REP_STRIP_TOP, ns.REP_STRIP_TOP + strip
+			BandPiece(frame.tier, src, x0, x1, top, h, lift, s)
+			BandPiece(frame.crest, src, x0, x1, 0, bottom, lift + strip * s, s)
+		else
+			BandPiece(frame.tier, src, x0, x1, 0, h, lift, s)
+		end
 	end
 	local wrap = ns.ActionBar.Wraps(metrics, lifted and tiers or 0) and (lifted or tiers == 0)
-	LayoutPieces(metrics, lifted, wrap)
+	LayoutPieces(metrics, base, wrap)
 	LayoutCradles(metrics, lifted and tiers or 0, wrap)
 end
 

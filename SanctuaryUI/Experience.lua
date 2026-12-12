@@ -25,7 +25,7 @@ local function AtMaxLevel()
 	return level >= cap
 end
 
--- name, standing label, value into the current standing, size of the standing
+-- name, standing label, value into the current standing, size of the standing, standing (1-8)
 local function WatchedFaction()
 	if C_Reputation and C_Reputation.GetWatchedFactionData then
 		local data = C_Reputation.GetWatchedFactionData()
@@ -35,16 +35,16 @@ local function WatchedFaction()
 			local value = data.currentStanding or low
 			local label = _G["FACTION_STANDING_LABEL" .. (data.reaction or 0)]
 			-- Exalted has no next threshold: a full bar, as Blizzard's own draws it.
-			if high <= low then return data.name, label, 1, 1 end
-			return data.name, label, value - low, math.max(1, high - low)
+			if high <= low then return data.name, label, 1, 1, data.reaction end
+			return data.name, label, value - low, math.max(1, high - low), data.reaction
 		end
 	end
 	if GetWatchedFactionInfo then
 		local name, standing, low, high, value = GetWatchedFactionInfo()
 		if name then
 			local label = _G["FACTION_STANDING_LABEL" .. (standing or 0)]
-			if high and low and high <= low then return name, label, 1, 1 end
-			return name, label, (value or 0) - (low or 0), math.max(1, (high or 1) - (low or 0))
+			if high and low and high <= low then return name, label, 1, 1, standing end
+			return name, label, (value or 0) - (low or 0), math.max(1, (high or 1) - (low or 0)), standing
 		end
 	end
 end
@@ -55,6 +55,39 @@ local function Mode()
 		return AtMaxLevel() and "rep" or "xp"
 	end
 	return mode
+end
+
+-- The reputation rail over the XP rail (Options > XP & Reputation > Reputation bar while
+-- levelling): while the rail shows experience, below max level, with a faction watched.
+local function WantStrip()
+	if not ns.DB().repBar or Mode() ~= "xp" or AtMaxLevel() then return false end
+	if not (ns.Art.Path("consoleBase") and ns.Art.Path("frame")) then return false end
+	return WatchedFaction() ~= nil
+end
+
+-- The strip changes the console's art and lifts everything over it, which moves secure
+-- buttons: never in combat, so a change then waits for it to end.
+local pending
+local function ApplyStrip()
+	local want = WantStrip()
+	if want == (ns.Experience.strip or false) then return end
+	if not ns.Experience.laidOut then
+		ns.Experience.strip = want
+		return
+	end
+	if InCombatLockdown() then
+		if not pending then
+			pending = CreateFrame("Frame")
+			pending:SetScript("OnEvent", function(self)
+				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+				ns.Experience.Update()
+			end)
+		end
+		pending:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
+	ns.Experience.strip = want
+	ns.Layout()
 end
 
 local function SetFill(bar, slot)
@@ -103,20 +136,48 @@ local function SetRailText(bar, value, size)
 	end
 end
 
+-- Blizzard's colour for a standing: red when hostile, yellow neutral, green from friendly.
+local function StandingColor(standing)
+	local c = FACTION_BAR_COLORS and FACTION_BAR_COLORS[standing or 4]
+	if not c then return 0.75, 0.6, 0, 1 end
+	return c.r, c.g, c.b, 1
+end
+
+local function UpdateRepBar()
+	local bar = ns.RepBar
+	if not bar then return end
+	local name, value, size, standing
+	if ns.Experience.strip and WantStrip() then
+		local _
+		name, _, value, size, standing = WatchedFaction()
+	end
+	if not name or Secret(value, size) then
+		bar:Hide()
+		return
+	end
+	bar:Show()
+	bar:SetStatusBarColor(StandingColor(standing))
+	bar:SetMinMaxValues(0, size)
+	bar:SetValue(value)
+	SetRailText(bar, value, size)
+end
+
 function ns.Experience.Update(_, event, arg)
 	UpdateLevel(event == "PLAYER_LEVEL_UP" and tonumber(arg) or nil)
 	if event == "PLAYER_LEVEL_UP" then
 		-- UnitLevel lags this event, and the rail's mode depends on it at the level cap.
 		C_Timer.After(0.5, function() ns.Experience.Update() end)
 	end
+	ApplyStrip()
 	local bar = ns.ExperienceBar
 	if not bar then return end
+	UpdateRepBar()
 	local rested = bar.Rested
 	local mode = Mode()
 	bar.mode = mode
 
 	if mode == "rep" then
-		local name, _, value, size = WatchedFaction()
+		local name, _, value, size, standing = WatchedFaction()
 		if not name or Secret(value, size) then
 			bar:Hide()
 			return
@@ -124,11 +185,7 @@ function ns.Experience.Update(_, event, arg)
 		bar:Show()
 		rested:Hide()
 		SetFill(bar, "xpWhite")
-		local r, g, b = 0.95, 0.75, 0.3
-		if ns.Globes and ns.Globes.ResourceColor then
-			r, g, b = ns.Globes.ResourceColor()
-		end
-		bar:SetStatusBarColor(r, g, b, 1)
+		bar:SetStatusBarColor(StandingColor(standing))
 		bar:SetMinMaxValues(0, size)
 		bar:SetValue(value)
 		SetRailText(bar, value, size)
@@ -183,6 +240,21 @@ function ns.Experience.Layout()
 		bar.Text:ClearAllPoints()
 		bar.Text:SetPoint("CENTER", bar.TextHolder, "CENTER", db.railTextX or 0, db.railTextY or 0)
 	end
+	local rep = ns.RepBar
+	if rep then
+		ns.Experience.laidOut = true
+		local spot = metrics.repRail
+		rep:SetSize(spot.w, spot.h)
+		rep:ClearAllPoints()
+		rep:SetPoint("CENTER", cluster, "BOTTOM", spot.x, metrics.baseY + spot.y)
+		rep:SetFrameLevel(cluster:GetFrameLevel() + ns.LEVEL.rail)
+		rep.TextHolder:SetFrameLevel(cluster:GetFrameLevel() + ns.LEVEL.console + 1)
+		local db = ns.DB()
+		ns.Fonts.Set(rep.Text, "body", db.railTextSize or 11, "OUTLINE")
+		rep.Text:ClearAllPoints()
+		rep.Text:SetPoint("CENTER", rep.TextHolder, "CENTER", db.railTextX or 0, 0)
+		if not metrics.strip or metrics.strip == 0 then rep:Hide() end
+	end
 	local badge, spot = ns.LevelPlaque, metrics.levelPlaque
 	if badge and spot then
 		badge:SetSize(spot.w, spot.h)
@@ -215,7 +287,30 @@ local function ShowTooltip(self)
 	GameTooltip:Show()
 end
 
+-- A rail's fill, with the words over it on their own frame above the console art.
+local function TextOver(bar)
+	local holder = CreateFrame("Frame", nil, bar)
+	holder:SetAllPoints(bar)
+	bar.TextHolder = holder
+	bar.Text = holder:CreateFontString(nil, "OVERLAY")
+	ns.Fonts.Set(bar.Text, "body", 11, "OUTLINE")
+	bar.Text:SetPoint("CENTER", holder, "CENTER", 0, 0)
+	bar.Text:SetTextColor(0.98, 0.9, 0.75)
+end
+
 function ns.Experience.Init()
+	local rep = CreateFrame("StatusBar", "SanctuaryUIReputation", ns.Cluster)
+	rep:SetMinMaxValues(0, 1)
+	rep:SetValue(0)
+	SetFill(rep, "xpWhite")
+	TextOver(rep)
+	rep.mode = "rep"
+	rep:EnableMouse(true)
+	rep:SetScript("OnEnter", ShowTooltip)
+	rep:SetScript("OnLeave", GameTooltip_Hide)
+	rep:Hide()
+	ns.RepBar = rep
+
 	local bar = CreateFrame("StatusBar", "SanctuaryUIExperience", ns.Cluster)
 	bar:SetMinMaxValues(0, 1)
 	bar:SetValue(0)
@@ -230,13 +325,7 @@ function ns.Experience.Init()
 	rested:Hide()
 	bar.Rested = rested
 
-	local holder = CreateFrame("Frame", nil, bar)
-	holder:SetAllPoints(bar)
-	bar.TextHolder = holder
-	bar.Text = holder:CreateFontString(nil, "OVERLAY")
-	ns.Fonts.Set(bar.Text, "body", 11, "OUTLINE")
-	bar.Text:SetPoint("CENTER", holder, "CENTER", 0, 0)
-	bar.Text:SetTextColor(0.98, 0.9, 0.75)
+	TextOver(bar)
 
 	bar:EnableMouse(true)
 	bar:SetScript("OnEnter", ShowTooltip)
