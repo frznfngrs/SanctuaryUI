@@ -1244,8 +1244,14 @@ function P.CountdownFont(size)
 	return countdownFonts[key] or nil
 end
 
-local function DressAura(button)
-	local size = Opt().auraSize or 16
+-- Icon sizes (Options > Nameplates > Auras): your debuffs on enemies, everyone else's, and your
+-- buffs on friendly plates. Read when a container is built, so a change needs a reload.
+local function AuraSizes()
+	local o = Opt()
+	return o.auraSize or 16, o.otherAuraSize or 12, o.friendlyAuraSize or 14
+end
+
+local function DressAura(button, size)
 	button:SetSize(size, size)
 	local edge = button:CreateTexture(nil, "BACKGROUND")
 	edge:SetPoint("TOPLEFT", -1, 1)
@@ -1275,21 +1281,32 @@ local function DressAura(button)
 	if button.SetTooltipAnchorPoint then button:SetTooltipAnchorPoint("ANCHOR_BOTTOMRIGHT", 0, 0) end
 end
 
-local function NewContainer()
+-- friend: a friendly plate's container (your buffs on it); else an enemy's (your debuffs, then
+-- other players' when that's on).
+local function NewContainer(friend)
 	if not HAS_CONTAINERS then return nil end
 	local ok, box = pcall(function()
 		local b = CreateFrame("AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
 		b:SetSize(1, 1)
 		local o = Opt()
-		local size = o.auraSize or 16
-		b:AddAuraGroup("mine", "HARMFUL", {
-			maxFrameCount = o.maxAuras or 4,
-			sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or 0,
-			sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0,
-			candidateFilters = { isFromPlayerOrPlayerPet = true },
-			initializeFrame = DressAura,
-			layout = { elementSpacing = 2, lineSpacing = 2, groupLineSpacing = 2, forceNewLine = false, elementWidth = size, elementHeight = size },
-		})
+		local mine, others, buffs = AuraSizes()
+		-- PLAYER: yours (and your pet's); !PLAYER: everyone else's. (isFromPlayerOrPlayerPet
+		-- would mean any player's.)
+		local function Group(key, filter, size, max)
+			b:AddAuraGroup(key, filter, {
+				maxFrameCount = max,
+				sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Expiration or 0,
+				sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0,
+				initializeFrame = function(button) DressAura(button, size) end,
+				layout = { elementSpacing = 2, lineSpacing = 2, groupLineSpacing = 2, forceNewLine = false, elementWidth = size, elementHeight = size },
+			})
+		end
+		if friend then
+			Group("mine", "HELPFUL|PLAYER", buffs, o.maxFriendlyAuras or 4)
+		else
+			Group("mine", "HARMFUL|PLAYER", mine, o.maxAuras or 4)
+			if o.otherAuras then Group("others", "HARMFUL|!PLAYER", others, o.maxOtherAuras or 4) end
+		end
 		return b
 	end)
 	if not ok then
@@ -1299,21 +1316,33 @@ local function NewContainer()
 	return box
 end
 
+local friendPool = {}
+
+local function FriendAurasOn()
+	local o = Opt()
+	return o.friendlyAuras and o.friendly ~= "off"
+end
+
 -- Behind the loading screen: containers are slow to build (Plater saw a 1-2 s freeze).
+-- Friendly plates' come from a pool of their own, half as big, while those are on.
 function P.FillPool(n)
 	if not HAS_CONTAINERS or InCombatLockdown() then return end
-	while #containerPool < n do
-		local box = NewContainer()
-		if not box then return end
-		box:Hide()
-		containerPool[#containerPool + 1] = box
+	local function Fill(pool, want, friend)
+		while #pool < want do
+			local box = NewContainer(friend)
+			if not box then return end
+			box:Hide()
+			pool[#pool + 1] = box
+		end
 	end
+	if Opt().auras ~= false then Fill(containerPool, n, false) end
+	if FriendAurasOn() then Fill(friendPool, math.ceil(n / 2), true) end
 end
 
 local function TakeContainer(p)
 	if p.auras or Opt().auras == false then return end
 	local box = table.remove(containerPool)
-	if not box and not InCombatLockdown() then box = NewContainer() end
+	if not box and not InCombatLockdown() then box = NewContainer(false) end
 	if not box then return end
 	box:SetParent(p.over)
 	p.auras = box
@@ -1322,6 +1351,31 @@ local function TakeContainer(p)
 		box:SetPoint("BOTTOM", p.root, "TOP", 0, 3)
 	else
 		box:SetPoint("BOTTOM", p.name, "TOP", 0, 3)
+	end
+end
+
+-- Your buffs over a friendly plate's name.
+local function TakeFriendContainer(p)
+	if p.friendAuras or not FriendAurasOn() then return end
+	local box = table.remove(friendPool)
+	if not box and not InCombatLockdown() then box = NewContainer(true) end
+	if not box then return end
+	box:SetParent(p.over)
+	p.friendAuras = box
+	box:ClearAllPoints()
+	box:SetPoint("BOTTOM", p.name, "TOP", 0, 3)
+end
+
+local function SetFriendAuraUnit(p, unit)
+	local box = p.friendAuras
+	if not box then return end
+	if unit and FriendAurasOn() then
+		pcall(box.SetUnit, box, unit)
+		pcall(box.SetEnabled, box, true)
+		box:Show()
+	else
+		pcall(box.SetEnabled, box, false)
+		box:Hide()
 	end
 end
 
@@ -1742,8 +1796,10 @@ local function Added(unit)
 		return
 	end
 	if enemy and not p.totem then TakeContainer(p) end
+	if not enemy then TakeFriendContainer(p) end
 	Layout(p)
 	SetAuraUnit(p, (enemy and not p.totem) and unit or nil)
+	SetFriendAuraUnit(p, (not enemy) and unit or nil)
 	p.root:Show()
 	Refresh(p)
 	HideBlizzard(plate.UnitFrame)
@@ -1770,6 +1826,7 @@ local function Removed(unit, quiet)
 	p.cast.holdUntil = nil
 	p.cast:Hide()
 	SetAuraUnit(p, nil)
+	SetFriendAuraUnit(p, nil)
 	p.root:Hide()
 end
 

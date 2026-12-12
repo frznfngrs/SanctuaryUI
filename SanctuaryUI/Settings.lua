@@ -257,6 +257,8 @@ ns.DEFAULTS = {
 			maxBuffs = 8,
 			purgeGlow = true, -- a glow on buffs you can purge or spellsteal (#57)
 			debuffSize = 26, -- debuff icon size (the aura* keys below are the debuffs' layout)
+			myDebuffSize = 0, -- your own debuffs' size; 0 = the same as the rest
+			myBuffSize = 0, -- your own buffs' size; 0 = the same as the rest
 			auraPos = "below", -- below | above the bar | left | right of the frame (columns)
 			auraAlign = "center", -- left | center | right edge of the bar
 			auraGrow = "right", -- right | left, from a left or right edge
@@ -343,8 +345,14 @@ ns.DEFAULTS = {
 			castTarget = true, -- who the cast is at; "» YOU" in red when it's you
 			interrupter = true,
 			auras = true,
-			auraSize = 16,
+			auraSize = 16, -- your debuffs on enemies
 			maxAuras = 4,
+			otherAuras = true, -- everyone else's debuffs on enemies, after yours (smaller)
+			otherAuraSize = 12,
+			maxOtherAuras = 4,
+			friendlyAuras = false, -- your buffs (heals over time, shields) over friendly names
+			friendlyAuraSize = 14,
+			maxFriendlyAuras = 4,
 			pool = 20, -- aura containers built ahead (behind the loading screen)
 		},
 

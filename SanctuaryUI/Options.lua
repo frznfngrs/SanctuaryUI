@@ -1796,11 +1796,33 @@ local function PlatesArgs()
 			castTarget = T(2, "Who it's cast at", "The name of whoever the spell is aimed at, or a red \"» YOU\" when it's you.", "castTarget"),
 			interrupter = T(3, "Who interrupted it", "\"Interrupted\" with the name of whoever kicked it, in their class colour.", "interrupter"),
 		}),
-		auras = Tab(6, "Debuffs", {
-			note = Note(0, "Your own debuffs, above the name, soonest to expire first, with the time left (the game draws the numbers when its cooldown numbers setting is on). Size and count apply to plates made after a reload."),
-			auras = T(1, "Your debuffs", nil, "auras"),
+		auras = Tab(6, "Auras", {
+			note = Note(0, "Above the name, soonest to expire first, with the time left (the game draws the numbers when its cooldown numbers setting is on). Every change here applies after a reload."),
+			auras = T(1, "Your debuffs on enemies", nil, "auras"),
 			auraSize = Range(2, "Icon size", nil, "plates", "auraSize", 10, 30, 1),
 			maxAuras = Range(3, "Most shown", nil, "plates", "maxAuras", 1, 8, 1),
+			otherAuras = T(4, "Everyone else's debuffs on enemies", "Other players' (and monsters') debuffs, after yours on the same line, at their own size: smaller by default, so yours stand out.", "otherAuras"),
+			otherAuraSize = (function()
+				local option = Range(5, "Icon size", nil, "plates", "otherAuraSize", 8, 30, 1)
+				option.disabled = function() return not DB().plates.otherAuras end
+				return option
+			end)(),
+			maxOtherAuras = (function()
+				local option = Range(6, "Most shown", nil, "plates", "maxOtherAuras", 1, 8, 1)
+				option.disabled = function() return not DB().plates.otherAuras end
+				return option
+			end)(),
+			friendlyAuras = T(7, "Your buffs on friendly plates", "Your heals over time, shields and blessings over a friend's name. Needs the friendly plates on (Friendly tab); the game keeps friendly plates to itself in dungeons and raids.", "friendlyAuras"),
+			friendlyAuraSize = (function()
+				local option = Range(8, "Icon size", nil, "plates", "friendlyAuraSize", 8, 30, 1)
+				option.disabled = function() return not DB().plates.friendlyAuras end
+				return option
+			end)(),
+			maxFriendlyAuras = (function()
+				local option = Range(9, "Most shown", nil, "plates", "maxFriendlyAuras", 1, 8, 1)
+				option.disabled = function() return not DB().plates.friendlyAuras end
+				return option
+			end)(),
 		}),
 		effects = Tab(7, "Effects", {
 			trail = T(1, "Lost health trail", "The health a hit takes stays pale for a moment, then drains away.", "trail"),
@@ -2942,6 +2964,7 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 				debuffs = Third(Toggle(1, "Show debuffs", "Every debuff on the " .. WHO .. ": yours first and bright, the rest greyed.", K, "debuffs")),
 				maxDebuffs = TargetAura("debuffs", Range(2, "How many", "For your debuffs and other players' debuffs separately: the client hides how many of each there are in combat, so up to twice this can show.", K, "maxDebuffs", 1, 24, 1)),
 				auraSize = TargetAura("debuffs", Range(3, "Icon size", nil, K, "debuffSize", 14, 48, 1)),
+				myDebuffSize = TargetAura("debuffs", Range(3.5, "Your debuffs' size", "Your own debuffs at a size of their own, so they stand out from everyone else's. 0 keeps them at Icon size.", K, "myDebuffSize", 0, 64, 1)),
 				auraPos = TargetAura("debuffs", Select(4, "Position", "Beside the frame, icons run down in columns (Icons per line sets how many in each).", K, "auraPos", AURA_POSITIONS, AURA_POSITION_ORDER)),
 				auraAlign = TargetAura("debuffs", Select(5, "Align to", "Where each line starts: the bar's left end, centre or right end. Beside the frame: its top, middle or bottom.", K, "auraAlign", AuraAlignValues("auraPos"))),
 				auraGrow = (function()
@@ -2958,13 +2981,14 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 			}),
 			buffs = Card(3, "Buffs", {
 				buffs = Third(Toggle(1, "Show buffs", "The " .. WHO .. "'s buffs, laid out on their own.", K, "buffs")),
-				maxBuffs = TargetAura("buffs", Range(2, "How many", nil, K, "maxBuffs", 1, 24, 1)),
+				maxBuffs = TargetAura("buffs", Range(2, "How many", "For your buffs and other players' buffs separately: the client hides how many of each there are in combat, so up to twice this can show.", K, "maxBuffs", 1, 24, 1)),
 				purgeGlow = Third(TargetAura("buffs", Toggle(2.5, "Purgeable glow", function()
 					-- Greyed while Show buffs is off, but the tooltip still shows (a disabled control keeps its OnEnter).
 					return "Glows in the dispel colour (blue for magic) around " .. WHO .. " buffs you can remove: Purge, Dispel Magic, Devour Magic, or Spellsteal. Nothing glows if your class can't remove buffs."
 						.. (ns.DB()[K].buffs and "" or " Turn on Show buffs to use this.")
 				end, K, "purgeGlow"))),
 				buffSize = TargetAura("buffs", Range(3, "Icon size", nil, K, "buffSize", 14, 48, 1)),
+				myBuffSize = TargetAura("buffs", Range(3.5, "Your buffs' size", "Your own buffs (heals over time, shields, blessings) first and at a size of their own. 0 keeps them at Icon size.", K, "myBuffSize", 0, 64, 1)),
 				buffPos = TargetAura("buffs", Select(4, "Position", "Laid out the same as the debuffs, the buffs start on the line (or column) after them.", K, "buffPos", AURA_POSITIONS, AURA_POSITION_ORDER)),
 				buffAlign = TargetAura("buffs", Select(5, "Align to", "Where each line starts: the bar's left end, centre or right end. Beside the frame: its top, middle or bottom.", K, "buffAlign", AuraAlignValues("buffPos"))),
 				buffGrow = (function()

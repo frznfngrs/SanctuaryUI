@@ -1282,16 +1282,22 @@ end
 -- Debuffs and buffs each have their own layout: side, alignment, growth, icon size, icons per
 -- line, spacing and nudge (target.aura* / debuffSize for debuffs, target.buff* for buffs).
 local function AuraSpec(opt, kind)
+	-- mine: the size of your own (myDebuffSize / myBuffSize; 0 is the same as the rest).
+	local function Mine(size, own)
+		return (own and own > 0) and own or size
+	end
 	if kind == "debuff" then
+		local size = opt.debuffSize or 26
 		return {
 			pos = opt.auraPos or "below", align = opt.auraAlign or "center", grow = opt.auraGrow or "right",
-			size = opt.debuffSize or 26, cols = math.max(1, opt.auraPerLine or 12),
+			size = size, mine = Mine(size, opt.myDebuffSize), cols = math.max(1, opt.auraPerLine or 12),
 			gap = opt.auraSpacing or 4, x = opt.auraX or 0, y = opt.auraY or 0,
 		}
 	end
+	local size = opt.buffSize or 26
 	return {
 		pos = opt.buffPos or "below", align = opt.buffAlign or "center", grow = opt.buffGrow or "right",
-		size = opt.buffSize or 26, cols = math.max(1, opt.buffPerLine or 12),
+		size = size, mine = Mine(size, opt.myBuffSize), cols = math.max(1, opt.buffPerLine or 12),
 		gap = opt.buffSpacing or 4, x = opt.buffX or 0, y = opt.buffY or 0,
 	}
 end
@@ -1552,24 +1558,43 @@ local function DressAuraButton(button, look, size)
 end
 
 -- Layout per group: spacing between icons, between lines, and the icon size.
-local function GroupLayout(spec, newLine)
+local function GroupLayout(spec, newLine, size)
+	size = size or spec.size
 	return {
 		elementSpacing = spec.gap, lineSpacing = spec.gap + 2,
 		groupLineSpacing = spec.gap + 2, forceNewLine = newLine or false,
-		elementWidth = spec.size, elementHeight = spec.size,
+		elementWidth = size, elementHeight = size,
 	}
+end
+
+-- A group's icon size: your own auras can be sized apart from the rest.
+local function GroupSize(spec, group)
+	return group.mine and spec.mine or spec.size
 end
 
 -- The groups each container holds, in display order. size() reads the current setting, so
 -- buttons made later (more than the first batch of auras) come out at the right size.
+-- Buffs too: yours first (at their own size), then everyone else's. shared: the buffs riding on
+-- the debuffs' line, used only while both are laid out alike.
+-- Yours are told apart by the filter string: PLAYER is yours (and your pet's), !PLAYER everyone
+-- else's. (The isFromPlayerOrPlayerPet candidate means any player's, so it split players from
+-- monsters, not you from the rest.)
 local DEBUFF_GROUPS = {
-	{ key = "mine", filter = "HARMFUL", look = "mine", candidates = { isFromPlayerOrPlayerPet = true } },
-	{ key = "others", filter = "HARMFUL", look = "others", candidates = { isFromPlayerOrPlayerPet = false } },
-	{ key = "buffs", filter = "HELPFUL", look = "buffs", newLine = true, kind = "buff" },
+	{ key = "mine", filter = "HARMFUL|PLAYER", look = "mine", mine = true },
+	{ key = "others", filter = "HARMFUL|!PLAYER", look = "others" },
+	{ key = "myBuffs", filter = "HELPFUL|PLAYER", look = "buffs", newLine = true, shared = true, kind = "buff", mine = true },
+	{ key = "buffs", filter = "HELPFUL|!PLAYER", look = "buffs", shared = true, kind = "buff" },
 }
 local BUFF_GROUPS = {
-	{ key = "buffs", filter = "HELPFUL", look = "buffs", kind = "buff" },
+	{ key = "myBuffs", filter = "HELPFUL|PLAYER", look = "buffs", kind = "buff", mine = true },
+	{ key = "buffs", filter = "HELPFUL|!PLAYER", look = "buffs", kind = "buff" },
 }
+
+-- A group's filter string with its own kind swapped in (the preview shows your buffs as
+-- debuffs).
+local function GroupFilter(group, kind)
+	return kind .. (group.mine and "|PLAYER" or "|!PLAYER")
+end
 
 local function MakeBox(plate, name, groups)
 	local box = CreateFrame("AuraContainer", name, plate, "CustomAuraContainerTemplate")
@@ -1581,16 +1606,16 @@ local function MakeBox(plate, name, groups)
 		local spec = AuraSpec(opt, kind)
 		-- A start (ConfigureBoxes sets the real one) in case the first update is in combat.
 		local max = kind == "buff" and (opt.maxBuffs or 8) or (opt.maxDebuffs or 16)
-		if group.newLine then max = 0 end
+		if group.shared then max = 0 end
 		box:AddAuraGroup(group.key, group.filter, {
 			maxFrameCount = math.min(MAX_AURAS, max),
 			sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Default or 0,
 			sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0,
 			candidateFilters = group.candidates,
 			initializeFrame = function(button)
-				DressAuraButton(button, look, AuraSpec(Opt(), kind).size)
+				DressAuraButton(button, look, GroupSize(AuraSpec(Opt(), kind), group))
 			end,
-			layout = GroupLayout(spec, group.newLine),
+			layout = GroupLayout(spec, group.newLine, GroupSize(spec, group)),
 		})
 	end
 	box:SetUnit(UNIT)
@@ -1644,7 +1669,7 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 		tostring(opt.debuffs), tostring(opt.buffs), tostring(same), tostring(preview),
 		tostring(opt.purgeGlow ~= false and PurgeMode() or false),
 		opt.maxDebuffs or 16, opt.maxBuffs or 8,
-		d.pos, d.align, d.grow, d.size, d.cols, d.gap, b.pos, b.align, b.grow, b.size, b.cols, b.gap,
+		d.pos, d.align, d.grow, d.size, d.mine, d.cols, d.gap, b.pos, b.align, b.grow, b.size, b.mine, b.cols, b.gap,
 	}, ":")
 	if plate.boxKey == key or InCombatLockdown() then return end
 	plate.boxKey = key
@@ -1656,23 +1681,26 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 		box:SetAuraGroupEnabled(group.key, enabled)
 		box:SetAuraGroupMaxFrameCount(group.key, enabled and max or 0)
 		box:SetAuraGroupFilterString(group.key, filter)
-		box:SetAuraGroupLayout(group.key, GroupLayout(spec, group.newLine))
+		local size = GroupSize(spec, group)
+		box:SetAuraGroupLayout(group.key, GroupLayout(spec, group.newLine, size))
 		box.sanctuarySizes = box.sanctuarySizes or {}
 		local purge = (opt.purgeGlow ~= false and not preview and PurgeMode()) and 1 or 0
-		ns.ResizeAuraButtons(box, group.key, spec.size, function(button)
-			SizeAuraButton(button, spec.size)
+		ns.ResizeAuraButtons(box, group.key, size, function(button)
+			SizeAuraButton(button, size)
 			if button.sanctuaryDispelGlow then button.sanctuaryDispelGlow:SetAlpha(purge) end
 		end, box.sanctuarySizes)
 	end
 	local db = plate.debuffBox
 	for _, group in ipairs(DEBUFF_GROUPS) do
-		if group.key == "buffs" then
-			Set(db, group, same, maxB, "HELPFUL", b)
+		if group.kind == "buff" then
+			Set(db, group, same, maxB, GroupFilter(group, "HELPFUL"), b)
 		else
-			Set(db, group, opt.debuffs and true or false, maxD, preview and "HELPFUL" or "HARMFUL", d)
+			Set(db, group, opt.debuffs and true or false, maxD, GroupFilter(group, preview and "HELPFUL" or "HARMFUL"), d)
 		end
 	end
-	Set(plate.buffBox, BUFF_GROUPS[1], (opt.buffs and not same) and true or false, maxB, "HELPFUL", b)
+	for _, group in ipairs(BUFF_GROUPS) do
+		Set(plate.buffBox, group, (opt.buffs and not same) and true or false, maxB, GroupFilter(group, "HELPFUL"), b)
+	end
 	-- The debuffs' flow sets the shared line's width when buffs join them.
 	FlowBox(db, d, d.cols)
 	FlowBox(plate.buffBox, b, b.cols)
