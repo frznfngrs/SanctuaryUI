@@ -577,6 +577,9 @@ ns.LEVEL = {
 -- lifts to sit on top of them. Enabled docked bars in bar order, at most DOCK_MAX.
 ns.DOCK_MAX = 3
 ns.TIER_H = 93 -- sheet px of one docked row
+-- The rail's strip (frame.png rows, its metal borders included): copied over itself for the
+-- reputation rail, which lifts the band's crest by its height.
+ns.REP_STRIP_TOP, ns.REP_STRIP_H = 91, 15
 function ns.DockedRows()
 	local list = {}
 	local ids = ns.ActionBar and ns.ActionBar.ROW_IDS
@@ -645,12 +648,22 @@ function ns.Metrics()
 	end
 	local rail = box(336, 96, 1259, 104)
 	rail.y = rail.y + lift
+	-- The reputation rail (Experience.lua): a copy of the rail's strip over it, with the band's
+	-- crest (ornaments, centre skull) lifted by its height.
+	local strip = ns.Experience and ns.Experience.strip and ns.REP_STRIP_H or 0
+	local repRail = box(336, 96 - strip, 1259, 104 - strip)
+	repRail.y = repRail.y + lift
 	-- Your level, in a medallion resting on the centre skull.
-	local plaque = box(761, 28, 803, 70)
+	local plaque = box(761, 28 - strip, 803, 70 - strip)
 	plaque.y = plaque.y + lift
 	return {
 		tiers = tiers,
-		lift = lift,
+		-- lift: how far the console's top rose (docked rows and the reputation strip);
+		-- dockLift: the docked rows alone.
+		lift = lift + strip * scale,
+		dockLift = lift,
+		strip = strip,
+		repRail = repRail,
 		dock = dock,
 		width = width,
 		height = height,

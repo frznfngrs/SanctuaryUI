@@ -87,6 +87,7 @@ ns.DEFAULTS = {
 		railTextX = 0, -- nudges, in pixels from the rail's centre
 		railTextY = 0,
 		levelPlaque = true, -- your level on a D3 plaque over the console's centre skull
+		repBar = false, -- a second rail over the XP rail for the watched faction, below max level
 		castRail = true, -- your casts run on the rail; Blizzard's cast bar is off (CastRail.lua)
 		castMedallion = true, -- the level medallion wears the spell's icon while you cast
 		castTextSize = 13, -- the spell name and time over the rail
