@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.49.0", date = "12 December 2026",
+		notes = {
+			{ "Your auras, sized apart",
+				"Your own debuffs and buffs can have a size of their own on the target and focus frames. Enemy nameplates now show everyone else's debuffs too, smaller than yours, and friendly plates can show your heals over time and shields. Nameplate settings are on the new Auras tab.",
+				"Options", function() ns.Options.Open("target") end },
+			{ "Yours really are yours",
+				"\"Your debuffs\" on nameplates and the target frame counted every player's. They now count only yours." },
+		},
+	},
+	{
 		version = "0.48.1", date = "12 December 2026",
 		notes = {
 			{ "Room for the reputation bar",
