@@ -15,6 +15,16 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.50.0", date = "12 December 2026",
+		notes = {
+			{ "Move one frame at a time",
+				"Most frames have a Move box on their options page: tick it to drag just that frame, without unlocking everything. Right-click its mover or untick the box when you're done." },
+			{ "Raid groups on their own",
+				"Raid frame blocks (each group, role or class) can be moved one by one; the rest stay in line. Raid > Position > Move blocks one by one.",
+				"Options", function() ns.Options.Open("raid") end },
+		},
+	},
+	{
 		version = "0.49.0", date = "12 December 2026",
 		notes = {
 			{ "Your auras, sized apart",
