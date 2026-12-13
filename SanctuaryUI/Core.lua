@@ -6,12 +6,44 @@ BINDING_HEADER_SANCTUARYUI = "SanctuaryUI"
 BINDING_NAME_SANCTUARYUIHEARTH = "Hearthstone"
 
 function ns.SetLocked(locked)
+	ns.moveOnly = nil
 	ns.DB().locked = locked
 	ns.Refresh()
 	ns.Print(locked and "frames locked" or "frames unlocked: drag the console or a bar's mover")
 	local registry = LibStub("AceConfigRegistry-3.0", true)
 	if registry then
 		registry:NotifyChange("SanctuaryUI")
+	end
+end
+
+-- Moving one frame alone (a Move box on its options page): that frame's movers, and its
+-- stand-ins where it has them, show as if frames were unlocked; nothing else does. ns.moveOnly
+-- names its mover group ("raid", "party", "meter", "bar3"...), nil when nothing is moving.
+-- Locking or unlocking everything ends it; so does right-clicking one of its movers.
+function ns.IsUnlocked(group)
+	return not ns.DB().locked or (group ~= nil and ns.moveOnly == group)
+end
+
+-- Same, and out of combat: when a group's movers may show.
+function ns.Unlocked(group)
+	return ns.IsUnlocked(group) and not InCombatLockdown()
+end
+
+function ns.SetMoveOnly(group)
+	ns.moveOnly = group
+	ns.Refresh()
+	if ns.ActionBar and ns.ActionBar.UpdateMovers then ns.ActionBar.UpdateMovers() end
+	if group then ns.Print("moving one frame: drag its mover, then right-click it (or untick Move) when done") end
+	local registry = LibStub("AceConfigRegistry-3.0", true)
+	if registry then registry:NotifyChange("SanctuaryUI") end
+end
+
+-- A mover's right-click: ends moving one frame, else locks everything.
+function ns.MoverRightClick()
+	if ns.moveOnly and ns.DB().locked then
+		ns.SetMoveOnly(nil)
+	else
+		ns.SetLocked(true)
 	end
 end
 

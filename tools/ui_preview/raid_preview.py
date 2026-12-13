@@ -83,6 +83,9 @@ ns.Or = function(v, d) if v == nil then return d end return v end
 ns.LogError = function(_, m) print("LOGERR " .. m) ERRORS[#ERRORS + 1] = m end
 ns.MovedPoint = function() return 400, 600 end
 ns.MakeMover = function(anchor) return CreateFrame("Frame", nil, anchor) end
+-- As Core.lua.
+ns.IsUnlocked = function(group) return not ns.DB().locked or (group ~= nil and ns.moveOnly == group) end
+ns.Unlocked = function(group) return ns.IsUnlocked(group) and not InCombatLockdown() end
 ns.IncomingHeals = function() return 0, 0, false end
 ns.SpellIDs = { Resolve = function(text)
 	if text == "Renew" then return { [139] = true, [6074] = true }, 0, 0 end
@@ -156,6 +159,8 @@ shot("forged-one-block-big", 'o.style = "forged" o.groupBy = "none" o.allOrder =
 shot("cells-size-40", 'o.style = "cells" o.groupBy = "group" o.grow = "down" o.perLine = 5 o.size = {} o.healthText = "missing" SanctuaryUI.Raid.editSize = 40')
 shot("forged-size-5", 'o.style = "forged" SanctuaryUI.Raid.editSize = 5')
 lua.execute("SanctuaryUI.Raid.editSize = nil")
+shot("forged-split", 'o.style = "forged" o.groupBy = "group" o.split = true o.blocks = { Group3 = { moved = true } }')
+lua.execute("local o = SanctuaryUI.DB().raid o.split = false o.blocks = {}")
 
 # The secure header path: a mock header makes buttons through CallMethod, the roster comes in
 # as unit attributes.
@@ -255,6 +260,51 @@ INRAID = false
 o.style = "forged"
 ''')
 print("sizes ok")
+
+# Blocks moved one by one, and moving the raid frames alone.
+lua.execute(r'''
+local ns, R = SanctuaryUI, SanctuaryUI.Raid
+local o = ns.DB().raid
+o.enabled = true o.style = "forged" o.groupBy = "group" o.grow = "down" o.size = {} o.groups = {}
+o.split = true o.blocks = {}
+INRAID = false
+R.preview = false
+R.Layout()
+assert(#R.blockKeys == 8, "a block anchor per group: " .. #R.blockKeys)
+local g1, g2 = R.blockAnchors.Group1, R.blockAnchors.Group2
+assert(R.headers.Group1:GetParent() == g1, "header rides its block anchor")
+assert(g1.points[1][2] == R.anchor, "first block starts the line")
+assert(g2.points[1][2] == g1 and g2.points[1][3] == "TOPRIGHT", "next block follows in line")
+-- Moving group 1 takes it out of the line; group 2 starts it.
+o.blocks.Group1 = { moved = true, mx = 300, my = 300 }
+R.Layout()
+assert(g1.points[1][2] == UIParent, "moved block placed on its own")
+assert(g2.points[1][2] == R.anchor, "the line closes up")
+-- Movers: hidden while locked, shown when only the raid frames move (ActionBar passes
+-- ns.Unlocked("raid") in).
+PROFILE.locked = true
+R.UpdateMovers(ns.Unlocked("raid"))
+assert(not g1.mover.shown and not R.mover.shown, "locked: no movers")
+ns.moveOnly = "party"
+R.UpdateMovers(ns.Unlocked("raid"))
+assert(not g1.mover.shown and not R.Previewing(), "another frame moving: none here")
+ns.moveOnly = "raid"
+R.UpdateMovers(ns.Unlocked("raid"))
+assert(g1.mover.shown and g2.mover.shown, "raid-only move shows the block movers")
+assert(not R.mover.shown, "the whole-raid mover steps aside for blocks")
+assert(R.Previewing(), "stand-ins while moving")
+R.UpdateMovers(false)
+assert(not g1.mover.shown, "combat hides them")
+ns.moveOnly = nil
+-- Off again: headers back on the raid anchor.
+o.split = false
+R.Layout()
+assert(R.headers.Group1:GetParent() == R.anchor, "back on the raid anchor")
+R.UpdateMovers(true)
+assert(not g1.mover.shown and R.mover.shown, "not split: the whole-raid mover, no block movers")
+o.blocks = {}
+''')
+print("blocks ok")
 errs, printed = lua.eval("ERRORS"), lua.eval("PRINTED")
 errs = [errs[i] for i in range(1, len(errs) + 1)]
 print("errors:", len(errs), errs[:5])

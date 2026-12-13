@@ -448,6 +448,8 @@ ns.DEFAULTS = {
 			subScale = 0.8, -- pets and tank targets against the members
 			tanks = { enabled = true, targets = true, place = { moved = false, mx = 0, my = 0 } },
 			pets = { enabled = false, place = { moved = false, mx = 0, my = 0 } },
+			split = false, -- each block (group, role, class) on its own mover
+			blocks = {}, -- [block key, e.g. Group3] = { moved, mx, my }
 			-- sizes[5|10|15|20|25|40] = a raid size's own copy of these settings (Options > Raid > Settings for)
 			moved = false,
 			mx = 0,

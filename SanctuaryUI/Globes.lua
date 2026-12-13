@@ -795,7 +795,7 @@ function ns.Globes.UpdatePet()
 	local opt = db.petGlobe
 	local hasPet = UnitExists("pet")
 	if Secret(hasPet) then hasPet = true end
-	local show = opt.enabled and (hasPet or not db.locked) and true or false
+	local show = opt.enabled and (hasPet or ns.IsUnlocked("petGlobe")) and true or false
 	globe:SetShown(show)
 	if not show then return end
 	local health, maxHealth, dead = 800, 1000, false

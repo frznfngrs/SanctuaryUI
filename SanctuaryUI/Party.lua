@@ -81,7 +81,7 @@ local PREVIEW_TARGETS = {
 }
 
 function P.Previewing()
-	return (P.preview or not ns.DB().locked) and true or false
+	return (P.preview or ns.IsUnlocked("party")) and true or false
 end
 
 -- The stand-in's data when this button is previewing (its unit isn't there), else nil.

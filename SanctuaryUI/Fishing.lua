@@ -899,7 +899,7 @@ function F.Place()
 	else
 		holder:SetPoint("BOTTOM", UIParent, "BOTTOM", -320, 250)
 	end
-	if holder.mover then holder.mover:SetShown(not ns.DB().locked) end
+	if holder.mover then holder.mover:SetShown(ns.IsUnlocked("fishing")) end
 end
 
 function F.SetPreview(on)

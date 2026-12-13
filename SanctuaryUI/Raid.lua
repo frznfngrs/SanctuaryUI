@@ -1551,6 +1551,113 @@ local function Sort(h)
 	h:SetAttribute("sortMethod", Opt().sortBy == "name" and "NAME" or "INDEX")
 end
 
+---------------------------------------------------------------------------
+-- Blocks moved one by one (Options > Raid > Position > Move blocks one by one): each block
+-- sits on an anchor of its own with its own mover. Blocks not moved yet keep the line from
+-- the raid's anchor, closing up round the ones that were.
+
+R.blockAnchors = {}
+R.blockKeys = {}
+R.blockUsed = {}
+
+function R.Split()
+	return Opt().split and true or false
+end
+
+local function BlockPlace(key)
+	local opt = Opt()
+	opt.blocks = opt.blocks or {}
+	opt.blocks[key] = opt.blocks[key] or { moved = false, mx = 0, my = 0 }
+	return opt.blocks[key]
+end
+
+
+local function BlockAnchor(key, label)
+	local a = R.blockAnchors[key]
+	if a then return a end
+	a = CreateFrame("Frame", "SanctuaryUIRaidBlock" .. key, UIParent, "SecureHandlerStateTemplate")
+	a:SetFrameStrata("LOW")
+	a:SetSize(40, 20)
+	a:Hide()
+	a.key = key
+	a.mover = ns.MakeMover(a, "Raid: " .. (label or key), function() return BlockPlace(key) end,
+		"Moves this block alone. Reset them all in /sanctuary > Raid > Position.", UIParent)
+	-- Its stand-ins, outside the anchor (which only shows in a raid).
+	a.pv = CreateFrame("Frame", nil, R.previewRoot)
+	a.pv:SetPoint("TOPLEFT", a, "TOPLEFT")
+	a.pv:SetSize(10, 10)
+	R.blockAnchors[key] = a
+	return a
+end
+
+local function PlaceAnchor(anchor, opt, default)
+	anchor:ClearAllPoints()
+	if opt and opt.moved then
+		anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT", ns.MovedPoint(anchor, opt))
+	else
+		default(anchor)
+	end
+end
+
+local function PlaceBlocks()
+	local opt = Opt()
+	local across = opt.grow == "across"
+	local gap = opt.blockGap or 10
+	local prev
+	for _, key in ipairs(R.blockKeys) do
+		local a = BlockAnchor(key)
+		a:SetScale(opt.scale or 1)
+		local place = BlockPlace(key)
+		if place.moved then
+			PlaceAnchor(a, place)
+		else
+			a:ClearAllPoints()
+			if not prev then
+				a:SetPoint("TOPLEFT", R.anchor, "TOPLEFT")
+			elseif across then
+				a:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -gap)
+			else
+				a:SetPoint("TOPLEFT", prev, "TOPRIGHT", gap, 0)
+			end
+			prev = a
+		end
+	end
+end
+
+-- In a raid each block's anchor takes its header's size (out of combat), so the blocks after
+-- it in the line and its mover fit what's really there.
+function R.FitBlocks()
+	if InCombatLockdown() or not IsInRaid() or not R.Split() then return end
+	local labelH = Opt().headers ~= false and LABEL_H or 0
+	for _, key in ipairs(R.blockKeys) do
+		local h, a = R.headers[key], R.blockAnchors[key]
+		if h and a then
+			local w, hh = h:GetSize()
+			a:SetSize(math.max(1, w or 1), math.max(1, (hh or 0) + labelH))
+		end
+	end
+	PlaceBlocks()
+end
+
+function R.ResetBlockPositions()
+	R.Edit().blocks = {}
+	ns.Refresh()
+end
+
+-- unlocked: everything unlocked, or the raid frames moving alone (Options > Raid > Position).
+function R.UpdateMovers(unlocked)
+	if not R.mover then return end
+	local on = unlocked and R.Enabled() or false
+	local split = R.Split()
+	local opt = Opt()
+	R.mover:SetShown(on and not split)
+	R.tankMover:SetShown(on and opt.tanks and opt.tanks.enabled and true or false)
+	R.petMover:SetShown(on and opt.pets and opt.pets.enabled and true or false)
+	for key, a in pairs(R.blockAnchors) do
+		a.mover:SetShown(on and split and R.blockUsed[key] or false)
+	end
+end
+
 function R.Layout()
 	if InCombatLockdown() or not R.anchor then return end
 	local opt = Opt()
@@ -1569,8 +1676,11 @@ function R.Layout()
 	-- Main blocks.
 	local wanted = {}
 	local prev
+	local split = R.Split()
+	R.blockKeys, R.blockUsed = {}, {}
 	for _, block in ipairs(enabled and Blocks() or {}) do
 		local h = R.headers[block.key] or NewHeader(block.key, R.anchor, nil, block.spawn)
+		h.isBlock = true
 		wanted[h] = true
 		SizeButtons(h, w, hh)
 		FlowAttrs(h, across, block.role and perLine or (block.key:match("^Group") and 5 or perLine))
@@ -1579,7 +1689,18 @@ function R.Layout()
 		h.label:SetText(block.label:upper())
 		h.wantLabel = labels
 		h:ClearAllPoints()
-		if not prev then
+		if split then
+			local a = BlockAnchor(block.key, block.label)
+			if h:GetParent() ~= a then h:SetParent(a) end
+			h:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -labelH)
+			R.blockKeys[#R.blockKeys + 1] = block.key
+			R.blockUsed[block.key] = true
+		elseif h:GetParent() ~= R.anchor then
+			h:SetParent(R.anchor)
+		end
+		if split then
+			-- placed with its anchor
+		elseif not prev then
 			h:SetPoint("TOPLEFT", R.anchor, "TOPLEFT", 0, -labelH)
 		elseif across then
 			h:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -(gap + labelH))
@@ -1592,7 +1713,7 @@ function R.Layout()
 		prev = h
 	end
 	for _, h in pairs(R.headers) do
-		if not wanted[h] and h:GetParent() == R.anchor then Off(h) end
+		if not wanted[h] and h.isBlock then Off(h) end
 	end
 
 	-- Tanks and their targets.
@@ -1669,19 +1790,12 @@ function R.Layout()
 	R.Visibility()
 	R.PreviewLayout()
 	R.Place()
+	R.FitBlocks()
+	if ns.ActionBar and ns.ActionBar.UpdateMovers then ns.ActionBar.UpdateMovers() end
 end
 
 ---------------------------------------------------------------------------
 -- Where the blocks go, and when they show.
-
-local function PlaceAnchor(anchor, opt, default)
-	anchor:ClearAllPoints()
-	if opt and opt.moved then
-		anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT", ns.MovedPoint(anchor, opt))
-	else
-		default(anchor)
-	end
-end
 
 function R.Place()
 	if InCombatLockdown() or not R.anchor then return end
@@ -1689,12 +1803,21 @@ function R.Place()
 	PlaceAnchor(R.anchor, opt, function(a) a:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -150) end)
 	PlaceAnchor(R.tankAnchor, opt.tanks and opt.tanks.place, function(a) a:SetPoint("TOPLEFT", R.anchor, "TOPRIGHT", 24, 0) end)
 	PlaceAnchor(R.petAnchor, opt.pets and opt.pets.place, function(a) a:SetPoint("TOPLEFT", R.anchor, "BOTTOMLEFT", 0, -16) end)
+	PlaceBlocks()
 end
 
 local DRIVER = "[group:raid] show; hide"
 
 function R.Visibility()
 	if InCombatLockdown() or not R.anchor then return end
+	for _, a in pairs(R.blockAnchors) do
+		if R.Enabled() and R.blockUsed[a.key] then
+			RegisterStateDriver(a, "visibility", DRIVER)
+		else
+			UnregisterStateDriver(a, "visibility")
+			a:Hide()
+		end
+	end
 	for _, a in ipairs({ R.anchor, R.tankAnchor, R.petAnchor }) do
 		if R.Enabled() then
 			RegisterStateDriver(a, "visibility", DRIVER)
@@ -1709,7 +1832,7 @@ end
 -- Preview: stand-in frames laid out the way the headers would, outside a raid.
 
 function R.Previewing()
-	return R.Enabled() and (R.preview or not ns.DB().locked) and not IsInRaid() and true or false
+	return R.Enabled() and (R.preview or ns.IsUnlocked("raid")) and not IsInRaid() and true or false
 end
 
 local function PreviewButton(i, parent)
@@ -1759,7 +1882,7 @@ local function PreviewBlocks()
 			if shown[g] then
 				local list = {}
 				for _, m in ipairs(members) do if m.group == g then list[#list + 1] = m end end
-				if #list > 0 then blocks[#blocks + 1] = { "GROUP " .. g, list, 5 } end
+				if #list > 0 then blocks[#blocks + 1] = { "GROUP " .. g, list, 5, key = "Group" .. g } end
 			end
 		end
 	elseif by == "role" then
@@ -1767,7 +1890,7 @@ local function PreviewBlocks()
 			if role ~= "NONE" or opt.noRoleBlock ~= false then
 				local list = {}
 				for _, m in ipairs(members) do if m.role == role then list[#list + 1] = m end end
-				if #list > 0 then blocks[#blocks + 1] = { ROLE_LABELS[role]:upper(), list } end
+				if #list > 0 then blocks[#blocks + 1] = { ROLE_LABELS[role]:upper(), list, key = "Role" .. role } end
 			end
 		end
 	elseif by == "class" then
@@ -1775,7 +1898,7 @@ local function PreviewBlocks()
 			local list = {}
 			for _, m in ipairs(members) do if m.class == class then list[#list + 1] = m end end
 			local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
-			if #list > 0 then blocks[#blocks + 1] = { name:upper(), list } end
+			if #list > 0 then blocks[#blocks + 1] = { name:upper(), list, key = "Class" .. class } end
 		end
 	else
 		local order = opt.allOrder
@@ -1791,7 +1914,7 @@ local function PreviewBlocks()
 				return a.name < b.name
 			end)
 		end
-		blocks[#blocks + 1] = { "RAID", members }
+		blocks[#blocks + 1] = { "RAID", members, key = "All" }
 	end
 	return blocks
 end
@@ -1921,9 +2044,20 @@ function R.PreviewLayout()
 		local labels = opt.headers ~= false
 		local x, y, maxW, maxH = 0, 0, 0, 0
 		local index = 0
+		local split = R.Split()
+		local sized = {}
 		for _, block in ipairs(PreviewBlocks()) do
 			index = index + 1
-			local bw, bh = FlowPreview(block[2], R.previewMain, { x, -y }, w, h, across, block[3] or perLine, block[1], labels, index)
+			local a = split and block.key and R.blockAnchors[block.key]
+			local bw, bh
+			if a then
+				bw, bh = FlowPreview(block[2], a.pv, { 0, 0 }, w, h, across, block[3] or perLine, block[1], labels, index)
+				a.pv:SetSize(math.max(1, bw), math.max(1, bh))
+				if not InCombatLockdown() and not IsInRaid() then a:SetSize(math.max(1, bw), math.max(1, bh)) end
+				sized[block.key] = true
+			else
+				bw, bh = FlowPreview(block[2], R.previewMain, { x, -y }, w, h, across, block[3] or perLine, block[1], labels, index)
+			end
 			if across then
 				y = y + bh + gap
 				maxW = math.max(maxW, bw)
@@ -1933,6 +2067,11 @@ function R.PreviewLayout()
 				maxW = x - gap
 				maxH = math.max(maxH, bh)
 			end
+		end
+		-- Blocks with no stand-ins fold away in the line.
+		for _, key in ipairs(split and R.blockKeys or {}) do
+			local a = R.blockAnchors[key]
+			if a and not sized[key] and not InCombatLockdown() and not IsInRaid() then a:SetSize(0.1, 0.1) end
 		end
 		R.previewMain:SetSize(math.max(40, maxW), math.max(20, maxH))
 		if not InCombatLockdown() then R.anchor:SetSize(math.max(40, maxW), math.max(20, maxH)) end
@@ -2064,6 +2203,8 @@ local function OnEvent(_, event, unit)
 	elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
 		R.SizeChanged()
 		if not InCombatLockdown() then R.PreviewLayout() end
+		-- The headers resize on the same event; fit the moved blocks' anchors after them.
+		if C_Timer and R.Split() then C_Timer.After(0.2, R.FitBlocks) end
 		ForShown(R.UpdateButton)
 	end
 end
