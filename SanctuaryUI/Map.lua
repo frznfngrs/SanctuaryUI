@@ -927,7 +927,7 @@ function Map.Layout()
 	zone:SetText("")
 	time:SetText("")
 	Map.UpdateText()
-	Map.UpdateMovers(not ns.DB().locked and not InCombatLockdown())
+	Map.UpdateMovers(ns.Unlocked("map"))
 end
 
 -- The game has two sets of zoom levels: the open world's, and a tighter one for buildings and

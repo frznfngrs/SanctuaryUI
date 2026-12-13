@@ -1445,7 +1445,7 @@ end
 -- toggle again, or a fight ends it.
 function C.SetMoving(on)
 	C.moving = on and not InCombatLockdown() or nil
-	C.UpdateMovers(not ns.DB().locked and not InCombatLockdown())
+	C.UpdateMovers(ns.Unlocked("combatText"))
 end
 
 function C.ResetPosition(which)

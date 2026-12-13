@@ -95,7 +95,7 @@ local function Active(s, now)
 end
 
 local function Unlocked()
-	return not ns.DB().locked and not InCombatLockdown()
+	return ns.Unlocked("swing")
 end
 
 local function Previewing()

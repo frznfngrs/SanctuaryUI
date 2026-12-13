@@ -197,12 +197,23 @@ local function Gap(order)
 	return { type = "group", order = order, name = " ", disabled = true, args = {} }
 end
 
-local UNLOCK = "Unlock frames on the General page, then drag its mover to place it anywhere, or hover it and nudge it with the arrow keys."
+local UNLOCK = "Tick Move to move just this, or unlock every frame on the General page; then drag its mover anywhere, or hover it and nudge it with the arrow keys."
+
+-- Moving one frame alone (Core.lua ns.SetMoveOnly): group is its mover group.
+local function MoveToggle(order, group, desc)
+	return Width({
+		type = "toggle", order = order, name = "Move",
+		desc = desc or "Shows this frame's mover (and stand-ins where it has them) without unlocking the rest of the interface. Right-click the mover, or untick this, when done.",
+		get = function() return ns.moveOnly == group end,
+		set = function(_, value) ns.SetMoveOnly(value and group or nil) end,
+	}, THIRD)
+end
 
 -- Every movable frame's Position card: where it sits now and how to put it back.
-local function PositionCard(order, note, reset, notMoved)
+local function PositionCard(order, note, reset, notMoved, group)
 	return Card(order, "Position", {
 		note = Note(1, note),
+		move = group and MoveToggle(1.5, group) or nil,
 		reset = { type = "execute", order = 2, name = "Reset position", func = reset, disabled = notMoved },
 	})
 end
@@ -867,7 +878,7 @@ local function TrinketArgs()
 		}),
 		auto1 = AutoSwapCard(7, 1),
 		auto2 = AutoSwapCard(8, 2),
-		place = PositionCard(9, "Right of the console by default. " .. UNLOCK, function() ns.Trinket.ResetPosition() end, function() return not DB().trinkets.moved end),
+		place = PositionCard(9, "Right of the console by default. " .. UNLOCK, function() ns.Trinket.ResetPosition() end, function() return not DB().trinkets.moved end, "trinket"),
 	}
 end
 
@@ -953,7 +964,7 @@ local function FishingToolsArgs()
 			fadeAlpha = Range(2, "Faded to", nil, "fishing", "fadeAlpha", 0, 0.9, 0.05, true),
 			splash = Toggle(3, "Louder splash", "While you fish: sound effects at full, music and ambience at a quarter, so you hear the bobber. Put back after. This changes Blizzard's sound settings while you play, which can upset Blizzard's own frames: if you see errors from Blizzard's UI after fishing, turn it off and /reload.", "fishing", "splash"),
 		}),
-		place = Tab(5, "Position", { place = PositionCard(1, "The panel sits left of the console by default. " .. UNLOCK, function() F().ResetPosition() end, function() return not DB().fishing.panelPos.moved end) }),
+		place = Tab(5, "Position", { place = PositionCard(1, "The panel sits left of the console by default. " .. UNLOCK, function() F().ResetPosition() end, function() return not DB().fishing.panelPos.moved end, "fishing") }),
 	}
 end
 
@@ -1302,6 +1313,7 @@ local function CombatTextArea(order, area, title, note, places, placeOrder, posK
 		height = Range(5, "Travel", "How far text moves.", path, "height", 0, 300, 5),
 		duration = Range(6, "Time on screen", "Seconds.", path, "duration", 0.5, 4, 0.1),
 		size = Range(7, "Size", nil, path, "size", 0.5, 2, 0.05, true),
+		move = MoveToggle(7.5, "combatText", "Shows the combat text spots' movers without unlocking the rest of the interface. Right-click a mover, or untick this, when done."),
 		reset = { type = "execute", order = 8, name = "Reset spot", func = function() ns.CombatText.ResetPosition(posKey) end,
 			disabled = function() return not DB().combatText[posKey].moved end },
 	}
@@ -1422,7 +1434,7 @@ local function ThreatArgs()
 				font = Select(1, "Text font", "Names and percentages. Body font follows Options > Fonts.", "threat", "font", TEXT_FONTS, TEXT_FONT_ORDER),
 				titleFont = Select(2, "Title font", "The title strip and the warnings.", "threat", "titleFont", TEXT_FONTS, TEXT_FONT_ORDER),
 			}),
-			place = PositionCard(4, "On the right edge of the screen, above the damage meter, by default. " .. UNLOCK, function() ns.Threat.ResetPosition() end, function() return not DB().threat.moved end),
+			place = PositionCard(4, "On the right edge of the screen, above the damage meter, by default. " .. UNLOCK, function() ns.Threat.ResetPosition() end, function() return not DB().threat.moved end, "threat"),
 		}),
 		showsTab = Tab(5, "Shows", {
 			shows = Card(1, "Shows", {
@@ -1458,7 +1470,7 @@ local function ThreatArgs()
 				warnSound = Toggle(8, "Sound", "The raid warning sound with each one.", "threat", "warnSound"),
 				warnScale = Range(9, "Size", nil, "threat", "warnScale", 0.5, 2.5, 0.05, true),
 			}),
-			place = PositionCard(2, "Above the middle of the screen by default. " .. UNLOCK, function() ns.Threat.ResetWarnPosition() end, function() return not DB().threat.warnPos.moved end),
+			place = PositionCard(2, "Above the middle of the screen by default. " .. UNLOCK, function() ns.Threat.ResetWarnPosition() end, function() return not DB().threat.warnPos.moved end, "threat"),
 		}),
 	}
 end
@@ -1654,7 +1666,14 @@ local function RaidArgs()
 			}, { disabled = Off }),
 		}),
 		position = Tab(8, "Position", {
-			place = PositionCard(1, "Top left by default; the tank block to its right, pets under it. Stand-ins show while frames are unlocked. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Raid.ResetPosition() end, function() return not R().moved end),
+			move = Card(2, "Blocks", {
+				split = Width(Toggle(2, "Move blocks one by one", "Each block (a group, a role, a class) gets a mover of its own. Blocks you haven't moved stay in line, closing up round the ones you have.", "@raid", "split"), HALF),
+				resetBlocks = { type = "execute", order = 3, name = "Reset blocks",
+					desc = "Puts every block back in line.",
+					func = function() ns.Raid.ResetBlockPositions() end,
+					disabled = function() return not R().split or not next(R().blocks or {}) end },
+			}, { disabled = Off }),
+			place = PositionCard(1, "Top left by default; the tank block to its right, pets under it. Stand-ins show while they move. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Raid.ResetPosition() end, function() return not R().moved end, "raid"),
 		}),
 	}
 end
@@ -1853,10 +1872,11 @@ local function CastArgs()
 			castTextSize = Range(4, "Text size", "The spell name and time over the rail.", nil, "castTextSize", 8, 22, 1),
 		}, { hidden = function() return DB().castWhere == "bar" end }),
 		barCast = Card(4, "On its own bar", {
-			style = Width(Select(1, "Look", "Paragon: D3's Paragon bar, the spell's icon sweeping in its spiked ring. Demon: D3's boss bar with the ram skull beneath it. Both fill with D3's lava. Unlock frames to move it.", "castBar", "style", { paragon = "Paragon", demon = "Demon (ram skull)" }), HALF),
+			style = Width(Select(1, "Look", "Paragon: D3's Paragon bar, the spell's icon sweeping in its spiked ring. Demon: D3's boss bar with the ram skull beneath it. Both fill with D3's lava. Tick Move (or unlock frames) to move it.", "castBar", "style", { paragon = "Paragon", demon = "Demon (ram skull)" }), HALF),
 			width = Range(2, "Width", nil, "castBar", "width", 180, 600, 1),
 			scale = Range(3, "Scale", nil, "castBar", "scale", 0.5, 2, 0.05, true),
 			textSize = Range(4, "Text size", nil, "castBar", "textSize", 8, 22, 1),
+			move = MoveToggle(4.5, "castRail"),
 			reset = { type = "execute", order = 5, name = "Reset position", func = function() ns.CastRail.ResetBar() end, disabled = function() return not DB().castBar.moved end },
 		}, { hidden = function() return (DB().castWhere or "rail") == "rail" end }),
 	}
@@ -1913,7 +1933,7 @@ local function SwingArgs()
 				set = function(_, value) DB().swing.resets = value Changed() end,
 			}, 1),
 		}),
-		place = PositionCard(6, "Under your character by default. " .. UNLOCK, function() ns.Swing.ResetPosition() end, function() return not DB().swing.moved end),
+		place = PositionCard(6, "Under your character by default. " .. UNLOCK, function() ns.Swing.ResetPosition() end, function() return not DB().swing.moved end, "swing"),
 	}
 end
 
@@ -1936,7 +1956,7 @@ local function AlertArgs()
 			stanceHint = Toggle(4, "Stance to switch to", "Out of the stance a skill needs, that stance sits in a small socket on the alert's corner.", "alerts", "stanceHint"),
 			quietOnBar = Toggle(5, "Quiet when a bar shows it", "A skill on a bar you can see already lights up there (Buttons > Proc highlight) when the game calls it usable. Then its alert stays away.", "alerts", "quietOnBar"),
 		}),
-		place = PositionCard(5, "The alert sockets sit over your character's head by default. " .. UNLOCK, function() ns.Alerts.ResetPosition() end, function() return not DB().alerts.moved end),
+		place = PositionCard(5, "The alert sockets sit over your character's head by default. " .. UNLOCK, function() ns.Alerts.ResetPosition() end, function() return not DB().alerts.moved end, "alerts"),
 	}
 end
 
@@ -2030,7 +2050,7 @@ local function MapArgs()
 				indoors = Width(Select(5, "Inside a building", nil, "map.zoom", "indoors", ZOOMS, ZOOM_ORDER), THIRD),
 				city = Width(Select(6, "In a city", "Cities built as interiors: Ironforge, Stormwind's districts.", "map.zoom", "city", ZOOMS, ZOOM_ORDER), THIRD),
 			}, { disabled = function() return off() end }),
-			place = PositionCard(3, "Top right by default. " .. UNLOCK, function() ns.Map.ResetPosition() end, function() return not DB().map.moved end),
+			place = PositionCard(3, "Top right by default. " .. UNLOCK, function() ns.Map.ResetPosition() end, function() return not DB().map.moved end, "map"),
 		}),
 		buttons = Tab(4, "Buttons", {
 			intro = Note(1, "Mail, tracking, the calendar and the drawer of addon buttons, or other addons' buttons round the map."),
@@ -2191,7 +2211,7 @@ local function AllyRingArgs()
 		}, { disabled = off }),
 		place = Tab(7, "Position", {
 			place = PositionCard(1, "On the middle of the screen by default. While frames are unlocked the ring shows, with stand-ins if you have no group, and a handle at its middle to drag. " .. UNLOCK,
-				function() ns.AllyRing.ResetPosition() end, function() local o = DB().allyRing return not o.moved and o.offsetY == 0 end),
+				function() ns.AllyRing.ResetPosition() end, function() local o = DB().allyRing return not o.moved and o.offsetY == 0 end, "allyRing"),
 		}),
 	}
 end
@@ -2279,7 +2299,7 @@ local function MeterArgs()
 				titleFont = Select(3.8, "Title font", "The title strip: what is shown and the fight's clock.", "meter", "titleFont", TEXT_FONTS, TEXT_FONT_ORDER),
 				textScale = Range(3.4, "Text size", "The text on the rails, on top of what the rail height gives it.", "meter", "textScale", 0.6, 1.6, 0.05, true),
 			}),
-			place = PositionCard(4, "On the right edge of the screen by default. " .. UNLOCK, function() ns.Meter.ResetPosition() end, function() return not DB().meter.moved end),
+			place = PositionCard(4, "On the right edge of the screen by default. " .. UNLOCK, function() ns.Meter.ResetPosition() end, function() return not DB().meter.moved end, "meter"),
 		}),
 		showsTab = Tab(5, "Shows", {
 			shows = Card(1, "Shows", {
@@ -2668,7 +2688,7 @@ local function RowGroup(n, order)
 					return "Moved: this bar keeps its own position."
 				end
 				return "Stacked above the console. " .. UNLOCK
-			end, function() ns.ActionBar.ResetRowPosition(n) end, function() return not opt().moved or opt().docked end),
+			end, function() ns.ActionBar.ResetRowPosition(n) end, function() return not opt().moved or opt().docked end, "bar" .. n),
 		},
 	}
 end
@@ -2872,7 +2892,7 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 				edgeGlow = Third(Toggle(2, "Edge glow", "An ember burning at the health bar's leading edge.", K, "edgeGlow")),
 				textGlow = Third(Toggle(3, "Soft glow behind text", "A soft dark glow around the name and numbers on the bars, so they stay easy to read on red, green or amber.", K, "textGlow")),
 			}),
-			place = PositionCard(4, placeNote .. " " .. UNLOCK, function() M.ResetPosition() end, function() return not DB()[K].moved end),
+			place = PositionCard(4, placeNote .. " " .. UNLOCK, function() M.ResetPosition() end, function() return not DB()[K].moved end, K),
 		}),
 		tot = Tab(2, TOT, {
 			card = Card(1, TOT, {
@@ -3548,7 +3568,7 @@ local function AlarmArgs()
 			calendar = Toggle(1, "Show on the calendar", "Meetings and alarms appear on the game's calendar (the calendar button under the minimap opens it): small rows on each day, in its tooltip, and a panel when you click one.", "alarm", "calendar"),
 			about = Note(2, "Blue rows are Outlook meetings, orange ones alarms, grey ones won't ring. Click one to silence or remove it; the + on a day sets an alarm for that day. They're only drawn on your screen: nothing is added to the game's own calendar or sent anywhere."),
 		}, { disabled = off }),
-		place = PositionCard(4, "At the top of the screen by default. " .. UNLOCK, function() AL.ResetPosition() end, function() return not DB().alarm.moved end),
+		place = PositionCard(4, "At the top of the screen by default. " .. UNLOCK, function() AL.ResetPosition() end, function() return not DB().alarm.moved end, "alarm"),
 	}
 end
 
@@ -3845,6 +3865,7 @@ local function Build()
 						return option
 					end)(),
 					note = Note(3, UNLOCK),
+					move = MoveToggle(3.5, "petGlobe"),
 					reset = { type = "execute", order = 4, name = "Reset position", func = function() ns.Globes.ResetPetPosition() end, disabled = function() return not DB().petGlobe.moved end },
 				}),
 			}),
@@ -3961,7 +3982,7 @@ local function Build()
 					alpha = Range(1, "Opacity", nil, "stance", "alpha", 0, 1, 0.05, true),
 					mouseover = Toggle(2, "Show on mouseover only", nil, "stance", "mouseover"),
 				}),
-				place = PositionCard(5, "Above the health globe by default. " .. UNLOCK, function() ns.Stance.ResetPosition() end, function() return not DB().stance.moved end),
+				place = PositionCard(5, "Above the health globe by default. " .. UNLOCK, function() ns.Stance.ResetPosition() end, function() return not DB().stance.moved end, "stance"),
 				pet = Card(6, "Pet bar", {
 					pets = Toggle(1, "Show the pet bar", "Pet actions above the bars when you have a pet.", nil, "pets"),
 				}),
@@ -3979,7 +4000,7 @@ local function Build()
 				size = Card(3, "Size", {
 					size = Range(1, "Button size", nil, "leaveButton", "size", 24, 96, 1),
 				}),
-				place = PositionCard(4, "Above the bars, right of centre, by default. " .. UNLOCK, function() ns.ExitButton.ResetPosition() end, function() return not DB().leaveButton.moved end),
+				place = PositionCard(4, "Above the bars, right of centre, by default. " .. UNLOCK, function() ns.ExitButton.ResetPosition() end, function() return not DB().leaveButton.moved end, "leave"),
 			}),
 			totems = Page(25, "Totem bar", {
 				intro = Note(1, "One socket per element, shown once you know a totem. A totem that is down lights its socket, and a round sweep runs out its time."),
@@ -4046,7 +4067,7 @@ local function Build()
 					alpha = Range(1, "Opacity", nil, "totems", "alpha", 0, 1, 0.05, true),
 					mouseover = Toggle(2, "Show on mouseover only", nil, "totems", "mouseover"),
 				}),
-				place = PositionCard(8, "Free row: above the resource globe by default. " .. UNLOCK, function() ns.Totem.ResetPosition() end, function() return not DB().totems.moved end),
+				place = PositionCard(8, "Free row: above the resource globe by default. " .. UNLOCK, function() ns.Totem.ResetPosition() end, function() return not DB().totems.moved end, "totem"),
 			}),
 			keybinding = Page(26, "Keybinds", {}),
 			pie = Page(27, "Pie menus", PieArgs()),
@@ -4071,7 +4092,7 @@ local function Build()
 					pet = Third(Toggle(2, "Pet portrait", nil, "portraits", "pet")),
 					scale = Range(3, "Scale", "100% is D3's own size.", "portraits", "scale", 0.6, 2.5, 0.05, true),
 				}),
-				place = PositionCard(5, "Top left by default. " .. UNLOCK, function() ns.Portraits.ResetPosition() end, function() return not DB().portraits.moved end),
+				place = PositionCard(5, "Top left by default. " .. UNLOCK, function() ns.Portraits.ResetPosition() end, function() return not DB().portraits.moved end, "portraits"),
 			}),
 			plates = Page(33.5, "Nameplates", PlatesArgs(), "tab"),
 			party = Page(33, "Party", {
@@ -4182,7 +4203,7 @@ local function Build()
 					}, { hidden = function() return DB().party.targetPos ~= "free" end }),
 				}),
 				position = Tab(7, "Position", {
-					place = PositionCard(1, "Under your portrait by default. Stand-ins show while frames are unlocked. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Party.ResetPosition() end, function() return not DB().party.moved end),
+					place = PositionCard(1, "Under your portrait by default. Stand-ins show while frames are unlocked. " .. UNLOCK .. " Changes wait for the end of combat.", function() ns.Party.ResetPosition() end, function() return not DB().party.moved end, "party"),
 				}),
 			}, "tab"),
 			raid = Page(33.2, "Raid", RaidArgs(), "tab"),
@@ -4198,6 +4219,7 @@ local function Build()
 				}),
 				debuffPlace = Card(5, "Debuff position", {
 					note = Note(1, "Where Edit Mode puts the Debuff Frame by default. " .. UNLOCK .. " Once moved here, your debuffs stay where you dropped them whatever Edit Mode's layout says; dragging the Debuff Frame in Edit Mode, or Reset position, gives it back to Edit Mode. Moves wait for the end of combat."),
+					move = MoveToggle(1.5, "auras"),
 					reset = { type = "execute", order = 2, name = "Reset position", func = function() ns.Auras.ResetDebuffPosition() end,
 						disabled = function() return not DB().auras.debuffPos.moved end },
 				}),

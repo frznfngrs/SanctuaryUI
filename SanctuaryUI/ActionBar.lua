@@ -1258,7 +1258,7 @@ function ns.MakeMover(anchor, label, opt, hint, parent)
 	mover:RegisterForDrag("LeftButton")
 	mover:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" then
-			ns.SetLocked(true)
+			ns.MoverRightClick()
 		end
 	end)
 	-- Scripts set before the skin and keys hook them.
@@ -1475,7 +1475,7 @@ local function ConsoleMover()
 	mover:SetScript("OnDragStop", ns.Snap.StopDrag)
 	mover:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" then
-			ns.SetLocked(true)
+			ns.MoverRightClick()
 		end
 	end)
 	mover:SetScript("OnEnter", function(self)
@@ -1496,7 +1496,11 @@ end
 function ns.ActionBar.UpdateMovers(hide)
 	if not ns.ActionBar.rows then return end
 	local unlocked = not hide and not ns.DB().locked and not InCombatLockdown()
-	if not unlocked then ns.Snap.StopDrag() end
+	-- One group's movers: everything unlocked, or that group alone moving (ns.SetMoveOnly).
+	local function U(group)
+		return not hide and ns.Unlocked(group)
+	end
+	if not unlocked and not U(ns.moveOnly) then ns.Snap.StopDrag() end
 	UnlockPanel():SetShown(unlocked)
 	ns.UnlockPanel.Sync()
 	ns.Snap.UpdateGrid(hide)
@@ -1511,67 +1515,43 @@ function ns.ActionBar.UpdateMovers(hide)
 		mover:SetShown(unlocked)
 	end
 	if ns.TargetPlate and ns.TargetPlate.mover then
-		ns.TargetPlate.mover:SetShown(unlocked and ns.DB().target.enabled)
+		ns.TargetPlate.mover:SetShown(U("target") and ns.DB().target.enabled)
 	end
 	if ns.FocusPlate and ns.FocusPlate.mover then
-		ns.FocusPlate.mover:SetShown(unlocked and ns.DB().focus.enabled)
+		ns.FocusPlate.mover:SetShown(U("focus") and ns.DB().focus.enabled)
 	end
 	if ns.Portraits and ns.Portraits.mover then
-		ns.Portraits.mover:SetShown(unlocked and ns.DB().portraits.enabled)
+		ns.Portraits.mover:SetShown(U("portraits") and ns.DB().portraits.enabled)
 	end
 	if ns.Party and ns.Party.mover then
-		ns.Party.mover:SetShown(unlocked and ns.Party.Style() and true or false)
-		if ns.Party.targetMover then ns.Party.targetMover:SetShown(unlocked and ns.Party.TargetsFree() and true or false) end
-		if ns.Party.petMover then ns.Party.petMover:SetShown(unlocked and ns.Party.PetsFree() and true or false) end
+		local party = U("party")
+		ns.Party.mover:SetShown(party and ns.Party.Style() and true or false)
+		if ns.Party.targetMover then ns.Party.targetMover:SetShown(party and ns.Party.TargetsFree() and true or false) end
+		if ns.Party.petMover then ns.Party.petMover:SetShown(party and ns.Party.PetsFree() and true or false) end
 	end
 	if ns.Auras and ns.Auras.mover then
-		ns.Auras.mover:SetShown(unlocked and ns.DB().auras.enabled)
+		ns.Auras.mover:SetShown(U("auras") and ns.DB().auras.enabled)
 	end
 	if ns.Stance and ns.Stance.mover then
-		ns.Stance.mover:SetShown(unlocked and ns.Stance.HasForms())
+		ns.Stance.mover:SetShown(U("stance") and ns.Stance.HasForms())
 	end
 	if ns.Globes and ns.Globes.petMover then
-		ns.Globes.petMover:SetShown(unlocked and ns.DB().petGlobe.enabled)
+		ns.Globes.petMover:SetShown(U("petGlobe") and ns.DB().petGlobe.enabled)
 	end
 	if ns.LeaveMover then
-		ns.LeaveMover:SetShown(unlocked)
+		ns.LeaveMover:SetShown(U("leave"))
 	end
-	if ns.Totem and ns.Totem.UpdateMovers then
-		ns.Totem.UpdateMovers(unlocked)
-	end
-	if ns.Trinket and ns.Trinket.UpdateMovers then
-		ns.Trinket.UpdateMovers(unlocked)
-	end
-	if ns.Swing and ns.Swing.UpdateMovers then
-		ns.Swing.UpdateMovers(unlocked)
-	end
-	if ns.Alerts and ns.Alerts.UpdateMovers then
-		ns.Alerts.UpdateMovers(unlocked)
-	end
-	if ns.CastRail and ns.CastRail.UpdateMovers then
-		ns.CastRail.UpdateMovers(unlocked)
-	end
-	if ns.Meter and ns.Meter.UpdateMovers then
-		ns.Meter.UpdateMovers(unlocked)
-	end
-	if ns.Threat and ns.Threat.UpdateMovers then
-		ns.Threat.UpdateMovers(unlocked)
-	end
-	if ns.CombatText and ns.CombatText.UpdateMovers then
-		ns.CombatText.UpdateMovers(unlocked)
-	end
-	if ns.Alarm and ns.Alarm.UpdateMovers then
-		ns.Alarm.UpdateMovers(unlocked)
-	end
-	if ns.Map and ns.Map.UpdateMovers then
-		ns.Map.UpdateMovers(unlocked)
-	end
-	if ns.AllyRing and ns.AllyRing.UpdateMovers then
-		ns.AllyRing.UpdateMovers(unlocked)
+	-- Modules that show their own movers (and stand-ins) from one flag.
+	for _, m in ipairs({
+		{ ns.Totem, "totem" }, { ns.Trinket, "trinket" }, { ns.Swing, "swing" }, { ns.Alerts, "alerts" },
+		{ ns.CastRail, "castRail" }, { ns.Meter, "meter" }, { ns.Threat, "threat" }, { ns.CombatText, "combatText" },
+		{ ns.Alarm, "alarm" }, { ns.Map, "map" }, { ns.AllyRing, "allyRing" }, { ns.Raid, "raid" },
+	}) do
+		if m[1] and m[1].UpdateMovers then m[1].UpdateMovers(U(m[2]), hide) end
 	end
 	for _, n in ipairs(ROW_IDS) do
 		local row = ns.ActionBar.rows[n]
-		row.mover:SetShown(unlocked and ns.DB().rows[n].enabled and not DockIndex(n))
+		row.mover:SetShown(U("bar" .. n) and ns.DB().rows[n].enabled and not DockIndex(n))
 	end
 end
 

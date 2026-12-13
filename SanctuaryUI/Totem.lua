@@ -865,7 +865,7 @@ local function RingMover(bar)
 	mover:SetScript("OnMouseUp", function(self, button)
 		StopSlide(self)
 		if button == "RightButton" then
-			ns.SetLocked(true)
+			ns.MoverRightClick()
 		end
 	end)
 	mover:SetScript("OnEnter", function(self)

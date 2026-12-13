@@ -164,7 +164,7 @@ local preview = { rank = 1, clock = 0, health = 1 }
 -- The stand-in shows when asked for in options, and while frames are unlocked, so the plate
 -- can be seen and placed with no target (as the party frames do).
 local function Showcase()
-	return (M.preview or not ns.DB().locked) and true or false
+	return (M.preview or ns.IsUnlocked(M == ns.FocusPlate and "focus" or "target")) and true or false
 end
 
 local function Previewing()
