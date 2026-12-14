@@ -14,8 +14,8 @@ an update follows. The weekly routine reads and updates this file.
 | wow-professions: camping | https://www.wow-professions.com/forever/camping-guide | Fish Bowl, Fishing Rack, Fishing Hut | 2026-11 |
 | Warcraft Tavern: fishing | https://www.warcrafttavern.com/forever/guides/fishing/ | equipment, lures, food, talents, tournament | 2026-11 |
 | Warcraft Tavern: camping objects | https://www.warcrafttavern.com/forever/guides/camping-objects-buffs/ | camp objects, blueprints | 2026-11 |
-| warcraft.wiki.gg: Forever fishing techniques | https://warcraft.wiki.gg/wiki/Forever_fishing_techniques | poles, lures, food, camps, skill ranks | 2026-11-02 |
-| warcraft.wiki.gg: Extravagant Extravaganza Coin | https://warcraft.wiki.gg/wiki/Extravagant_Extravaganza_Coin | Jang's coin prizes | 2026-11-03 |
+| warcraft.wiki.gg: Forever fishing techniques | https://warcraft.wiki.gg/wiki/Forever_fishing_techniques | poles, lures, food, camps, skill ranks | 2026-11-21 |
+| warcraft.wiki.gg: Extravagant Extravaganza Coin | https://warcraft.wiki.gg/wiki/Extravagant_Extravaganza_Coin | Jang's coin prizes | 2026-11-14 |
 | method.gg | https://www.method.gg/wow-forever/fishing-in-wow-forever-leveling-guide-fishing-items-trainers | zone thresholds, fish per zone, poles | 2026-11-03 |
 | wow.gg | https://wow.gg/professions/forever/fishing | zone thresholds, camps, talents, trainers | 2026-11-08 |
 | Wowhead (Forever) | https://www.wowhead.com/forever/guide/professions/fishing/overview-leveling | guide (body is JavaScript-rendered) | 2026-11-10 |
@@ -28,10 +28,11 @@ the saved variables, and AtlasLoot's Forever fishing/cooking tables in the game'
 ## Open questions
 
 - The Riverglades' skill band.
-- Where the Fishing Hut blueprint (273119) drops.
 - How the Chef's Knife's Unique Fish work.
-- The Ravaged Fishing Pole's (285094) source; the Darkwood Fishing Pole (6366, listed by AtlasLoot for Forever).
+- The Darkwood Fishing Pole (6366, listed by AtlasLoot for Forever).
 - Item IDs of Jang's other prizes (Master Angler's Fishing Hat, Empty Fish Bucket, Bitter Baitling).
+- The wiki says Expert needs Fishing 150; the book says 125 (other sources). Which is right?
+- The wow-professions and Warcraft Tavern pages show no update date (2026-12-14); only wiki.gg, wow.gg and method.gg (written date) do. Wowhead was unreachable that day.
 - Briny Seafood Stew (Cooking 200) and Clam Linguine (Cooking 275): new Forever recipes; where they're learned.
 
 ## How an update works
