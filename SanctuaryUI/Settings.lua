@@ -599,6 +599,8 @@ ns.DEFAULTS = {
 			},
 			cvarBackup = {}, -- Blizzard CVars the setup changed, to put back
 			setupAsked = false,
+			pausedAsked = false, -- asked to switch the combat log back to Sanctuary (reset once it is)
+			pauseTold = false, -- told in chat that a click on another combat log filter paused your hits
 			updateAsked = false, -- the filter update (version 2: killing blows) was offered
 		},
 		-- threat rails, warnings and loose enemies (Threat.lua)

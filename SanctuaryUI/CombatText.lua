@@ -246,6 +246,7 @@ local function Uninstall()
 end
 
 local pendingChange
+local SETUP_TEXT = "Combat text: to show your own hits, SanctuaryUI reads a combat log filter of its own (your combat log tab will list only your own actions) and turns off Blizzard's damage numbers over enemies.\n\nBlizzard only takes these at a reload. Reload now?"
 
 -- (Only a new key in StaticPopupDialogs: reassigning the global itself would taint it.)
 StaticPopupDialogs.SANCTUARYUI_COMBATTEXT_RELOAD = {
@@ -283,7 +284,7 @@ function C.AskSetup(change, message)
 	pendingChange = change
 	local text = message
 	if not text and change == "install" then
-		text = "Combat text: to show your own hits, SanctuaryUI reads a combat log filter of its own (your combat log tab will list only your own actions) and turns off Blizzard's damage numbers over enemies.\n\nBlizzard only takes these at a reload. Reload now?"
+		text = SETUP_TEXT
 	elseif not text then
 		text = "Combat text: put your old combat log filter and Blizzard's damage numbers back?\n\nThat needs a reload."
 	end
@@ -876,7 +877,13 @@ local function CastIcon()
 end
 
 -- Your hit on a unit (or a mob in the preview at x, y).
+-- Each fight's tally, written to the log when it ends: which link of the chain went quiet
+-- (no combat log lines at all, lines of other colours, no hits on the mob, or nothing shown).
+local fight = {}
+local function Count(key) fight[key] = (fight[key] or 0) + 1 end
+
 local function ShowHit(kind, unit, amount, crit, school, x, y, icon)
+	Count("shown")
 	Trace("show %s%s on %s", kind, crit and " crit" or "", tostring(unit))
 	local ev = crit and "crit" or kind
 	local px, py, plate, key = HitOrigin(unit, crit, x, y)
@@ -946,10 +953,13 @@ local function Decode(r, g, b)
 end
 
 local function OnMessage(_, r, g, b, order)
+	Count("messages")
 	if not OutgoingOn() then return end
 	-- Applying a filter refills the tab with old lines (order Oldest): not new hits.
 	if not Plain(order) or not (Enum and Enum.CombatLogMessageOrder) or order ~= Enum.CombatLogMessageOrder.Newest then return end
 	local event = Decode(r, g, b)
+	Count(event and "lines" or "otherColour")
+	if not event and not fight.sample then fight.sample = ("%s %s %s"):format(V(r), V(g), V(b)) end
 	Trace("line %s (colour %s %s %s)", tostring(event), V(r), V(g), V(b))
 	if not event then return end
 	if DELAYED[event] then NoteTargetSpot() end
@@ -993,6 +1003,7 @@ local function OnUnitCombat(unit, word, flag, amount, school)
 	local hostile = not friend and unit ~= "pet" and not unit:match("^party") and not unit:match("^raid")
 	Trace("UNIT_COMBAT %s %s flag %s amount %s school %s, %s", unit, word, V(flag), Plain(amount) and "plain" or V(amount), V(school), hostile and "foe" or "friend")
 	if not hostile and word ~= "HEAL" then return end
+	if hostile and word == "WOUND" then Count("wounds") end
 	if unit == "target" then NoteTargetSpot() end
 	units[#units + 1] = {
 		unit = unit, word = word, amount = amount, hostile = hostile,
@@ -1460,9 +1471,20 @@ function C.ApplySettings()
 	end
 end
 
+-- The name of the filter the combat log tab has picked.
+function C.PickedFilterName()
+	local saved = SavedFilters()
+	local filter = saved and saved.filters[saved.currentFilter]
+	return type(filter) == "table" and tostring(filter.name or "?") or "?"
+end
+
 -- Outgoing needs the filter current; re-checked at load and when the combat log changes filter.
 local function CheckSetup()
 	C.setUp = C.FilterState() == "current"
+	if C.setUp then
+		Opt().pausedAsked = false
+		Opt().pauseTold = false
+	end
 end
 
 local function KeepFiltered()
@@ -1472,6 +1494,8 @@ local function KeepFiltered()
 end
 
 -- Once per character: offer the setup when "Your hits" is on but not set up.
+local NOT_NOW = "\n\n(Not now: you won't be asked again. Options > Combat text has a Set up button.)"
+
 local function OfferSetup()
 	local opt = Opt()
 	if not (opt.enabled and opt.outgoing) or C.Ready() or C.FilterState() == "unavailable" then return end
@@ -1480,25 +1504,25 @@ local function OfferSetup()
 		ns.Print(("combat text: %s is on and picks its own combat log filter, so your hits can't be shown. Turn one of them off."):format(rival))
 		return
 	end
+	-- Each question is asked once. "Not now" is an answer: no reminders after it, and
+	-- Options > Combat text keeps showing the state with its Set up button.
 	if C.FilterState() == "current" and C.FilterOutdated() then
-		if opt.updateAsked then
-			ns.Print("combat text: an update to the Sanctuary combat log filter (it marks your killing blows) is waiting: /sanctuary combattext setup.")
-			return
-		end
+		if opt.updateAsked then return end
 		opt.updateAsked = true
-		C.AskSetup("install", "Combat text: the Sanctuary combat log filter has an update. It now also marks your killing blows, which the game sends no number for.\n\nBlizzard only takes it at a reload. Reload now?")
+		C.AskSetup("install", "Combat text: the Sanctuary combat log filter has an update. It now also marks your killing blows, which the game sends no number for.\n\nBlizzard only takes it at a reload. Reload now?" .. NOT_NOW)
 		return
 	end
 	if C.FilterState() == "installed" then
-		ns.Print("combat text: your combat log tab has another filter picked, so your hits aren't shown. Click Sanctuary on its buttons, or /sanctuary combattext setup.")
+		-- Someone clicked another filter's button on the combat log tab (Blizzard only changes it
+		-- on a click). Asked again only after Sanctuary was picked once more.
+		if opt.pausedAsked then return end
+		opt.pausedAsked = true
+		C.AskSetup("install", ("Combat text: your own hits aren't showing because the combat log tab has \"%s\" picked instead of Sanctuary (one of its buttons was clicked).\n\nSwitch back to Sanctuary? It needs a reload."):format(C.PickedFilterName()) .. NOT_NOW)
 		return
 	end
-	if opt.setupAsked then
-		ns.Print("combat text: your hits need a one-time setup with a reload: /sanctuary combattext setup (or Options > Combat text).")
-		return
-	end
+	if opt.setupAsked then return end
 	opt.setupAsked = true
-	C.AskSetup("install")
+	C.AskSetup("install", SETUP_TEXT .. NOT_NOW)
 end
 
 function C.Init()
@@ -1541,11 +1565,24 @@ function C.Init()
 				OnCombatText(a1)
 			elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 				if Plain(a3) then lastCast = { id = a3, at = GetTime() } end
+				if InCombatLockdown() then Count("casts") end
 			elseif event == "PLAYER_REGEN_DISABLED" then
+				wipe(fight)
 				if C.moving then C.SetMoving(false) end
 				if Opt().enabled then ShowNotice("combat", "+" .. (COMBAT or "Combat")) end
 			elseif event == "PLAYER_REGEN_ENABLED" then
+				local opt = Opt()
+				ns.Log("combat text fight: %d casts, %d log messages (%d yours, %d other colours%s), %d hits on foes, %d numbers shown; on %s, your hits %s, filter %s, filtered events %s, combat log tab %s",
+					fight.casts or 0, fight.messages or 0, fight.lines or 0, fight.otherColour or 0,
+					fight.sample and (", first " .. fight.sample) or "", fight.wounds or 0, fight.shown or 0,
+					tostring(opt.enabled), tostring(opt.outgoing), C.FilterState(),
+					V(Ask(C_CombatLog and C_CombatLog.AreFilteredEventsEnabled)), V(Ask(COMBATLOG and COMBATLOG.IsShown, COMBATLOG)))
 				if Opt().enabled then ShowNotice("combat", "-" .. (COMBAT or "Combat")) end
+				-- Your hits landed but the combat log sent none of your lines: say so once a session.
+				if OutgoingOn() and not C.silentTold and (fight.lines or 0) == 0 and (fight.casts or 0) >= 2 and (fight.wounds or 0) >= 3 then
+					C.silentTold = true
+					ns.Print("combat text: the combat log stopped sending your hits this fight. Try clicking Sanctuary on the combat log tab's buttons (or /reload).")
+				end
 			elseif event == "PLAYER_XP_UPDATE" then
 				if a1 == "player" and Opt().enabled then OnXP() end
 			elseif event == "PLAYER_MONEY" then
@@ -1576,7 +1613,20 @@ function C.Init()
 	C_Timer.NewTicker(1, function()
 		local was = C.setUp
 		CheckSetup()
-		if was ~= C.setUp then ns.Log("combat text: your hits %s", C.setUp and "on (filter picked)" or "off (another filter picked)") end
+		if was ~= C.setUp then
+			ns.Log("combat text: your hits %s (combat log filter %s)", C.setUp and "on" or "off", C.PickedFilterName())
+			-- A click on another of the combat log tab's filter buttons pauses your hits: say so
+			-- at once, since clicking Sanctuary there brings them straight back (no reload).
+			-- Told once; again only after Sanctuary was picked once more.
+			if was and Opt().enabled and Opt().outgoing and not Opt().pauseTold then
+				Opt().pauseTold = true
+				C.paused = true
+				ns.Print(("combat text: your hits are paused, the combat log tab switched to \"%s\". Click its Sanctuary button to bring them back."):format(C.PickedFilterName()))
+			elseif C.setUp and C.paused then
+				C.paused = nil
+				if Opt().enabled and Opt().outgoing then ns.Print("combat text: your hits are back.") end
+			end
+		end
 		KeepFiltered()
 	end)
 	CheckSetup()
