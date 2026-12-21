@@ -150,7 +150,7 @@ D.ZONES = {
 	{ "Moonglade", 300, false, nil, "Lake Elune'ara, sacred to the Cenarion Circle. They allow fishing. They'd prefer you didn't make a face about the fish.", hub = { N = "Nighthaven" } },
 	{ "Jaguero Isle", 300, true, nil, nil },
 	{ "Maraudon", 300, false, nil, nil },
-	{ "Sunken Temple", 300, false, nil, nil },
+	{ "Sunken Temple", 300, false, nil, "Jammal'an the Prophet, deep in the Atal'Hakkar temple, drops Blueprint: Fishing Hut." },
 	{ "Winterspring", 425, false, nil, "Whitescale Salmon. Lure up: 300 skill alone won't do.", hub = { N = "Everlook" } },
 	{ "Silithus", 425, true, nil, "Coast, and patches of Elemental Water: a little of Neptulon, the Lord of the Tides, leaking into the world.", hub = { N = "Cenarion Hold" } },
 	{ "Eastern Plaguelands", 425, false, nil, nil, hub = { N = "Light's Hope Chapel" } },
@@ -268,7 +268,7 @@ D.POLES = {
 	{ "Fishing Pole", 6256, 0, 1, "Fishing and trade supply vendors, for copper." },
 	{ "Blump Family Fishing Pole", 12225, 3, 1, "\"The Family and the Fishing Pole\", Gubber Blump in Auberdine, Darkshore.", side = "A" },
 	{ "Strong Fishing Pole", 6365, 5, 10, "Vendors." },
-	{ "Ravaged Fishing Pole", 285094, 15, 50, "New in Forever. Where it comes from isn't known yet." },
+	{ "Ravaged Fishing Pole", 285094, 15, 50, "New in Forever. Lord Angler, a rare in Dustwallow Marsh, drops it." },
 	{ "Big Iron Fishing Pole", 6367, 20, 100, "About 1% from Shellfish Traps in the sea off south-west Desolace. Tradeable." },
 	{ "Nat Pagle's Extreme Angler FC-5000", 19022, 25, 100, "\"Snapjaws, Mon!\" from Katoom the Angler, Revantusk Village, the Hinterlands.", side = "H" },
 	{ "Arcanite Fishing Pole", 19970, 35, 300, "Win the Stranglethorn Fishing Extravaganza." },
@@ -318,7 +318,7 @@ D.TALENTS = {
 D.CAMP = {
 	{ "Fish Bowl", 279967, 20, "1 Raw Brilliant Smallfish, 1 Empty Vial", "+8% to all stats for everyone sitting near (not with Blessing of Kings).", "Taught by every fishing trainer, or the quest Camping 101: Fishing in the starting zones." },
 	{ "Fishing Rack", 279965, 140, "2 Simple Wood, 1 Crystal Vial, 2 Raw Mithril Head Trout", "Uncommon fish for an hour, and lures. Includes the Fish Bowl's buff.", "Blueprint: Fishing Rack (273141) from Gelihast, Blackfathom Deeps." },
-	{ "Fishing Hut", 279966, 300, "5 Simple Wood, 2 Bolt of Runecloth, 1 Seasonal Fish Steaks", "Rare fish for an hour, and lures. Includes the Fish Bowl's buff.", "Blueprint: Fishing Hut (273119). Where it drops isn't known yet." },
+	{ "Fishing Hut", 279966, 300, "5 Simple Wood, 2 Bolt of Runecloth, 1 Seasonal Fish Steaks", "Rare fish for an hour, and lures. Includes the Fish Bowl's buff.", "Blueprint: Fishing Hut (273119) from Jammal'an the Prophet, Sunken Temple." },
 }
 
 D.CAMP_RULES = {
@@ -388,7 +388,6 @@ D.TALL_TALES = {
 	{ "The Riverglades band", "One guide puts the Riverglades at skill 135-205. It also called Old Man Heming a Horde trainer, so." },
 	{ "\"Secret\" Bait and the Wide-Brimmed Fishing Hat", "Listed in a database as +25 for 10 minutes. Where they come from: a secret, apparently." },
 	{ "Angler's Mantle, Primitive Fishing Pole", "Seen in item lists (a cosmetic mantle, a polearm you can fish with?). No source yet." },
-	{ "Luremaster rank 2", "One source says the 50% rank is unconfirmed. The talent page shows two ranks." },
 }
 
 ---------------------------------------------------------------------------
