@@ -9,8 +9,8 @@ and updates this file.
 
 | Source | Where | Covers | Last built from |
 |---|---|---|---|
-| WhatsTraining (fusionpit) | https://github.com/fusionpit/WhatsTraining, `Classes/Camelot/<Class>.lua` (Camelot is the Forever ruleset) | every trainable spell ID per class, all ranks, Forever-only IDs (Victory Rush 402927, Slam 1240193) | 11.4.11 (2026-11-29) |
-| ElvUI (tukui-org) | https://github.com/tukui-org/ElvUI, `ElvUI/Game/Forever/Filters/Filters.lua` | Forever aura filters: buffs, HoTs and shields per class (a cross-check for buff IDs) | main, 2026-11-28 |
+| WhatsTraining (fusionpit) | https://github.com/fusionpit/WhatsTraining, `Classes/Camelot/<Class>.lua` (Camelot is the Forever ruleset) | every trainable spell ID per class, all ranks, Forever-only IDs (Victory Rush 402927, Slam 1240193) | 12.1.1 (2026-12-20) |
+| ElvUI (tukui-org) | https://github.com/tukui-org/ElvUI, `ElvUI/Game/Forever/Filters/Filters.lua` | Forever aura filters: buffs, HoTs and shields per class (a cross-check for buff IDs) | main, 2026-12-16 |
 
 The curated suggestions (the `CURATED` table in build_alert_spells.py) are written by hand: the
 moments worth an alert per class, with a debuff's usual length (top rank). Public lists say what
