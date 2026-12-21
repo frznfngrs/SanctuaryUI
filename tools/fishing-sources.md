@@ -22,6 +22,8 @@ an update follows. The weekly routine reads and updates this file.
 
 Blocked to automated reading (HTTP 403): Icy Veins, Metaforge, Mobalytics, wowvendor.
 
+No date shown on the page (checked 2026-12-21): the wow-professions pages, both Warcraft Tavern pages, and method.gg (byline 2026-11-03 only). Wowhead's host was not reachable from the cloud session on 2026-12-21.
+
 Local, checked by `tools/fishing_audit.py` (not available to the cloud routine): the journal's field notes in
 the saved variables, and AtlasLoot's Forever fishing/cooking tables in the game's AddOns folder.
 
@@ -30,9 +32,8 @@ the saved variables, and AtlasLoot's Forever fishing/cooking tables in the game'
 - The Riverglades' skill band.
 - How the Chef's Knife's Unique Fish work.
 - The Darkwood Fishing Pole (6366, listed by AtlasLoot for Forever).
+- Whether Journeyman needs Fishing 50 / level 10 and Expert needs Fishing 125 (the book's figures) or the wiki's coarser Expert 150: confirm in game.
 - Item IDs of Jang's other prizes (Master Angler's Fishing Hat, Empty Fish Bucket, Bitter Baitling).
-- The wiki says Expert needs Fishing 150; the book says 125 (other sources). Which is right?
-- The wow-professions and Warcraft Tavern pages show no update date (2026-12-14); only wiki.gg, wow.gg and method.gg (written date) do. Wowhead was unreachable that day.
 - Briny Seafood Stew (Cooking 200) and Clam Linguine (Cooking 275): new Forever recipes; where they're learned.
 
 ## How an update works
