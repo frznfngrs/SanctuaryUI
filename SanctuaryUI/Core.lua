@@ -871,7 +871,7 @@ local function Slash(msg)
 	elseif cmd == "search" or cmd == "find" then
 		if ns.Options and ns.Options.Search then ns.Options.Search(rest) end
 	elseif cmd == "help" then
-		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), forge or alerts [test|probe|state] (the Forge: build skill alerts, WeakAuras-style), combattext [test|setup|undo|trace] (scrolling combat text; setup reads your hits from the combat log, undo puts it back), combatlog probe|restore (can your own hits be read for combat text; restore puts your combat log filter back), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
+		ns.Print("/sanctuary opens options. Commands: search <words> (find a setting), lock, unlock, grid [on|off|<spacing>], snap on|off, scale <n> (bars), globes <n>|match, bar 2-9 on|off, bind, pie [ring] (pie menus; dismiss: stop the mixed-up macros reminder), trinkets, swing (preview the swing timer), cast (preview the cast bar on the rail), plates (preview the nameplates; heals: probe whether enemy healers can be marked), fish [chapter|log|outfit|outfit remember|words] (the angler's journal; log: what the game said while you fished; outfit: fishing gear on or off; anything else searches it), cook [chapter|words] (the Cookbook; anything else searches it), mine [chapter|words] (Rock Bottom, the mining memoir; anything else searches it), minimap, ring (preview the ally ring; totems: each totem's reach against your distance), map (overlay map; probe|peek for what the client allows; totems to probe group casts), test, rail auto|xp|rep, numbers on|combat|hover|off, reset, check, cooldowns, active, auras, watch, meter [analysis|run [test|banner]|glory|awards|test|reset|probe] (damage meter; run: the Run Report), proc (preview the proc highlight), forge or alerts [test|probe|state] (the Forge: build skill alerts, WeakAuras-style), combattext [test|setup|undo|trace] (scrolling combat text; setup reads your hits from the combat log, undo puts it back), combatlog probe|restore (can your own hits be read for combat text; restore puts your combat log filter back), aura (test globe auras), health <percent>|off (preview the health globe), predict (heal, shield and spell cost demo), power [spell|off] (trace the resource globe against your casts), debug on|off, log, report [on|off], request (suggest a feature), updates [on|off] (new version notices over the realm channel)")
 	elseif cmd == "grid" then
 		-- grid: toggle; grid on|off; grid <spacing>. The grid only shows while frames are
 		-- unlocked, so showing it unlocks them.
@@ -1185,6 +1185,10 @@ local function Slash(msg)
 			or "debug trace off. Errors are still recorded. /sanctuary log shows them")
 	elseif cmd == "check" then
 		ns.Check()
+	elseif cmd == "taintscan" then
+		-- Which Blizzard values SanctuaryUI wrote (Edit Mode systems, the quest tracker, globals).
+		local ok, err = pcall(ns.Blizzard.TaintScan, rest:lower() == "all")
+		if not ok then ns.Print("taint scan failed: " .. tostring(err)) end
 	elseif cmd == "updates" or cmd == "update" then
 		-- updates [on|off]: the realm channel copies use to tell each other about new versions.
 		local arg = rest:lower()
@@ -1199,10 +1203,6 @@ local function Slash(msg)
 		elseif ns.Options and ns.Options.Open then
 			ns.Options.Open("pie")
 		end
-	elseif cmd == "plates" or cmd == "nameplates" then
-		if not ns.Plates then
-			ns.Print("the nameplates are new: exit the game and start it again to load them (a /reload can't see new files).")
-		elseif rest:lower() == "soft" then
 	elseif cmd == "targetauras" then
 		-- Which target/focus aura group is showing what (the repeated-buffs bug).
 		local which = rest:lower() == "focus" and ns.FocusPlate or ns.TargetPlate
@@ -1210,7 +1210,19 @@ local function Slash(msg)
 			local ok, err = pcall(which.AuraReport)
 			if not ok then ns.Print("aura report failed: " .. tostring(err)) end
 		end
+	elseif cmd == "plates" or cmd == "nameplates" then
+		if not ns.Plates then
+			ns.Print("the nameplates are new: exit the game and start it again to load them (a /reload can't see new files).")
+		elseif rest:lower() == "soft" then
 			ns.Plates.SoftReport()
+		elseif rest:lower() == "heals" then
+			-- Whether an enemy healer could be marked from casts the client hides (HealProbe.lua).
+			if not ns.HealProbe then
+				ns.Print("the healer mark probe loads after a full restart of the game (a new file).")
+			else
+				local ok, err = pcall(ns.HealProbe.Run)
+				if not ok then ns.Print("healer mark probe failed: " .. tostring(err)) end
+			end
 		else
 			KeepPreview("plates")
 			ns.Plates.SetPreview(not ns.Plates.preview)

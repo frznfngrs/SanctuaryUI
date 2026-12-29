@@ -67,6 +67,7 @@ AlarmCalendar.lua
 Share.lua
 MapProbe.lua
 TotemProbe.lua
+HealProbe.lua
 MapPins.lua
 Map.lua
 MapOverlay.lua

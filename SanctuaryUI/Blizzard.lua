@@ -370,6 +370,7 @@ function ns.Blizzard.Hide()
 		end
 	end
 	ns.Blizzard.CastBar()
+	ns.Blizzard.WatchEdges()
 	WatchHelpTips()
 	ns.Blizzard.CloseOrphanTips()
 	ns.Blizzard.PruneDispatchers()
@@ -703,3 +704,188 @@ function ns.Blizzard.Replaced()
 			table.concat(gaveBack, ", "), #gaveBack == 1 and "bar is" or "bars are"))
 	end
 end
+
+---------------------------------------------------------------------------
+-- /sanctuary taintscan: which Blizzard values SanctuaryUI has written. A Blizzard function that
+-- reads one runs tainted from there on, and the error it hits later names only the victim (an
+-- Edit Mode layout load ending in the quest tracker's Maw buff check, 2026-12-28). This client's
+-- taintLog writes nothing, but issecurevariable(table, key) still says who wrote a field.
+-- Walks Edit Mode's manager, every registered Edit Mode system and the quest tracker a few
+-- levels deep, and every global one level deep. A tainted field is listed and not walked into
+-- (everything under it is ours anyway). Our own marks (sanctuary*) and intended globals are
+-- left out. Read only; refused in combat, as it walks thousands of tables.
+
+local SCAN_SKIP_KEY = { [0] = true } -- a frame's userdata handle
+local SCAN_MAX_LINES, SCAN_MAX_TABLES = 300, 60000
+
+local function OurGlobal(name)
+	return type(name) == "string" and (name:match("^SanctuaryUI") or name:match("^SANCTUARYUI")
+		or name:match("^SLASH_SANCTUARY") or name:match("^BINDING_NAME_.*SANCTUARYUI")
+		or name:match("^BINDING_NAME_CLICK SanctuaryUI") or name:match("^BINDING_HEADER_SANCTUARYUI")
+		or name == "GetMinimapShape" or name == "ClickCastFrames") and true or false
+end
+
+local function KeyText(key)
+	if type(key) == "string" then
+		if key:match("^[%a_][%w_]*$") then return "." .. key end
+		return ("[%q]"):format(key)
+	end
+	if type(key) == "table" then
+		local name = FrameName(key)
+		return "[" .. (name or tostring(key)) .. "]"
+	end
+	return "[" .. tostring(key) .. "]"
+end
+
+function ns.Blizzard.TaintScan(all)
+	if InCombatLockdown() then
+		ns.Print("taint scan: out of combat only.")
+		return
+	end
+	if type(issecurevariable) ~= "function" then
+		ns.Print("taint scan: this client has no issecurevariable.")
+		return
+	end
+	local found, seen, tables, capped = {}, {}, 0, false
+	-- Only ours unless asked for every addon's: the rest is other addons' own business and,
+	-- in a full UI, crowds ours out of the list.
+	local function Note(path, by)
+		if not all and by ~= "SanctuaryUI" and by ~= "?" then return end
+		if #found >= SCAN_MAX_LINES then capped = true return end
+		found[#found + 1] = ("%s  (by %s)"):format(path, tostring(by))
+	end
+	local function Walk(tbl, path, depth)
+		if seen[tbl] or tables >= SCAN_MAX_TABLES then return end
+		seen[tbl] = true
+		tables = tables + 1
+		-- A frame some addon made (its handle written outside Blizzard's code): all of its fields
+		-- are that addon's, so it says nothing about Blizzard's state.
+		if rawget(tbl, 0) ~= nil then
+			local okH, secureHandle = pcall(issecurevariable, tbl, 0)
+			if okH and not secureHandle then return end
+		end
+		if type(tbl.IsForbidden) == "function" then
+			local ok, forbidden = pcall(tbl.IsForbidden, tbl)
+			if not ok or forbidden then return end
+		end
+		local ok, err = pcall(function()
+			for key, value in pairs(tbl) do
+				if not SCAN_SKIP_KEY[key] and not (type(key) == "string" and key:match("^sanctuary")) then
+					local okS, secure, by = pcall(issecurevariable, tbl, key)
+					if okS and not secure then
+						Note(path .. KeyText(key), by)
+					elseif okS and type(value) == "table" and depth > 0 then
+						Walk(value, path .. KeyText(key), depth - 1)
+					end
+				end
+			end
+		end)
+		if not ok then Note(path .. " (walk failed: " .. tostring(err) .. ")", "?") end
+	end
+
+	-- The systems first, at full depth: walked first through the manager they would be marked
+	-- seen two levels too shallow.
+	local manager = _G.EditModeManagerFrame
+	if manager then
+		local systems = rawget(manager, "registeredSystemFrames")
+		if type(systems) == "table" then
+			for i, frame in ipairs(systems) do
+				if type(frame) == "table" then
+					Walk(frame, FrameName(frame) or ("system" .. i), 3)
+				end
+			end
+		end
+		Walk(manager, "EditModeManagerFrame", 2)
+	end
+	for _, name in ipairs({ "ObjectiveTrackerFrame", "ObjectiveTrackerManager", "ScenarioObjectiveTracker",
+		"EditModeMagnetismManager", "EditModeSettingDisplayInfoManager", "UIParentBottomManagedFrameContainer",
+		"UIParentRightManagedFrameContainer", "ActionBarButtonEventsFrame", "ActionBarActionEventsFrame",
+		-- What Blizzard's PLAYER_ENTERING_WORLD handler goes through before it rewrites the edges
+		-- (CloseAllWindows, StaticPopup_Hide, UpdateMicroButtons), seen tainted on 2026-12-28.
+		"UIPanelWindows", "UISpecialFrames", "FramePositionDelegate", "HelpTip", "ContainerFrameSettingsManager",
+		"ContainerFrameCombinedBags", "ContainerFrame1", "ContainerFrame2", "ContainerFrame3", "ContainerFrame4",
+		"ContainerFrame5", "ContainerFrame6", "BankFrame", "StaticPopup1", "StaticPopup2", "StaticPopup3",
+		"StaticPopup4", "GameMenuFrame", "MicroMenu", "MicroMenuContainer", "CharacterMicroButton",
+		"MainMenuMicroButton", "StoreMicroButton", "QuestLogMicroButton", "GuildMicroButton", "LFDMicroButton",
+		"CollectionsMicroButton", "PlayerSpellsMicroButton", "ProfessionMicroButton", "EJMicroButton" }) do
+		local t = _G[name]
+		if type(t) == "table" then Walk(t, name, 3) end
+	end
+	-- Globals: the name itself, then one level into each Blizzard table (mixins, managers).
+	for name, value in pairs(_G) do
+		if type(name) == "string" and not OurGlobal(name) then
+			local okS, secure, by = pcall(issecurevariable, name)
+			if okS and not secure then
+				Note("_G" .. KeyText(name), by)
+			elseif okS and type(value) == "table" and not seen[value] then
+				Walk(value, name, 1)
+			end
+		end
+	end
+
+	ns.forceLog = true
+	ns.Log("taint scan: %d tainted value(s), %d tables walked%s", #found, tables, capped and " (list capped)" or "")
+	for _, line in ipairs(found) do ns.Log("  taint: %s", line) end
+	ns.forceLog = nil
+	ns.Print(("taint scan: %d tainted Blizzard value(s) in %d tables%s. %s"):format(#found, tables,
+		capped and " (first " .. SCAN_MAX_LINES .. " kept)" or "",
+		#found > 0 and "Written to the log: /sanctuary log to copy it." or "Nothing found."))
+	for i = 1, math.min(8, #found) do ns.Print("  " .. found[i]) end
+	if ns.Blizzard.EdgeWatchReport then ns.Blizzard.EdgeWatchReport() end
+	return found
+end
+
+-- Edit Mode keeps UIParent's edges in EditModeMagnetismManager (topLevelParentLeft and the rest,
+-- rewritten by UpdateTopLevelParentPoints on scale and display changes and after every
+-- UpdateUIParentPosition). Edit Mode reads them on every frame it places, so once they are
+-- written in our taint, each layout update runs tainted: loading a layout or levelling up in
+-- combat then had every Blizzard bar and unit frame move blocked, and the quest tracker's Maw
+-- buff check threw (2026-12-28, found by the taint scan). Which call of ours made Blizzard
+-- write them isn't known yet. So after every rewrite this checks who wrote them, and the first
+-- time it is us it records the call stack: the SanctuaryUI line on it is the cause. A
+-- post-hook runs after Blizzard's code and changes nothing of it.
+local edgeWatch = { hooked = false, writes = 0, ours = 0 }
+
+local function EdgesOurs(manager)
+	local ok, secure, by = pcall(issecurevariable, manager, "topLevelParentTop")
+	return ok and not secure and by == "SanctuaryUI", by
+end
+
+function ns.Blizzard.WatchEdges()
+	local manager = _G.EditModeMagnetismManager
+	if edgeWatch.hooked or type(manager) ~= "table" or type(issecurevariable) ~= "function"
+		or type(manager.UpdateTopLevelParentPoints) ~= "function" then
+		return
+	end
+	edgeWatch.hooked = true
+	edgeWatch.atLoad = EdgesOurs(manager) and true or false
+	hooksecurefunc(manager, "UpdateTopLevelParentPoints", function(self)
+		edgeWatch.writes = edgeWatch.writes + 1
+		if not EdgesOurs(self) then return end
+		edgeWatch.ours = edgeWatch.ours + 1
+		if edgeWatch.ours > 1 then return end
+		local stack = debugstack and debugstack(2, 30, 0) or "?"
+		edgeWatch.stack = stack
+		ns.forceLog = true
+		ns.Log("edit mode edges written in SanctuaryUI taint (in combat %s):\n%s", tostring(InCombatLockdown()), stack)
+		ns.forceLog = nil
+		if ns.LogError then
+			ns.LogError("taint", "Edit Mode's UIParent edges written in SanctuaryUI taint (see the stack for our line)", stack)
+		end
+	end)
+end
+
+function ns.Blizzard.EdgeWatchReport()
+	local manager = _G.EditModeMagnetismManager
+	if not edgeWatch.hooked then
+		ns.Print("edge watch: not running.")
+		return
+	end
+	local oursNow = type(manager) == "table" and EdgesOurs(manager)
+	ns.Print(("edge watch: Edit Mode's UIParent edges %s now; rewritten %d time(s) since load, %d in our taint%s%s."):format(
+		oursNow and "TAINTED by SanctuaryUI" or "clean", edgeWatch.writes, edgeWatch.ours,
+		edgeWatch.atLoad and ", already ours when SanctuaryUI loaded" or "",
+		edgeWatch.stack and " (stack in the log)" or ""))
+end
+
+ns.Blizzard.WatchEdges()
