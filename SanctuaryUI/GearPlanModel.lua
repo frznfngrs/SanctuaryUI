@@ -326,6 +326,8 @@ local function vendorOption(row, item, data, char, style)
 	local npc = get(data.npcs, keyOf(npcId))
 	local name = str(npc and npc.name, "Vendor #" .. keyOf(npcId))
 	local o = base("vendor", "vendor", "vendor:" .. keyOf(npcId), { key = "vendor:" .. keyOf(npcId), name = name, kind = "vendor" })
+	-- reputation only a shut raid gives
+	if row[4] ~= nil and not applyOpens(o, get(data.places, keyOf(num(row[4]))), style) then return nil end
 	o.npcId = npcId
 	if npc and not sideOk(npc.side, char.faction) then o.gate = "faction" end
 	local price = num(row[3]) > 0 and num(row[3]) or (num(item.buy) > 0 and num(item.buy) or 0)
@@ -376,12 +378,14 @@ local function questOption(row, data, char, style, top)
 	return o
 end
 
-local function craftOption(row, data, char)
+local function craftOption(row, data, char, style)
 	local spellId = num(row[2])
 	local r = get(data.recipes, keyOf(spellId))
 	local skillId = num(r and r.skill)
 	local skillName = M.SKILL_NAMES[keyOf(skillId)] or ("Skill #" .. keyOf(skillId))
 	local o = base("craft", "craft", "craft:" .. keyOf(spellId), { key = "craft:" .. keyOf(skillId), name = skillName .. " (craft)", kind = "craft" })
+	-- plans or reagents only a shut raid gives
+	if row[3] ~= nil and not applyOpens(o, get(data.places, keyOf(num(row[3]))), style) then return nil end
 	o.confidence = "client"
 	if not r then
 		o.label = "Crafted (recipe #" .. keyOf(spellId) .. ")"
@@ -449,10 +453,12 @@ local function worldOption(row, itemId, data, top)
 	return o
 end
 
-local function otherOption(row)
+local function otherOption(row, data, style)
 	local kind = tostring(row[1])
 	local id = num(row[2])
 	local o = base("other", "world", kind .. ":" .. keyOf(id), { key = "other", name = "Other places", kind = "other" })
+	-- a chest in a shut raid
+	if kind == "object" and row[4] ~= nil and not applyOpens(o, get(data.places, keyOf(num(row[4]))), style) then return nil end
 	o.label = kind == "object" and "Found in a chest or other object" or (kind == "container" and ("Found inside item #" .. keyOf(id)) or ("Other source (" .. kind .. ")"))
 	return unplannable(o, "source type we cannot plan")
 end
@@ -486,9 +492,9 @@ function M.itemOptions(itemId, data, char, style)
 		if kind == "drop" then o = dropOption(row, itemId, rows, data, char, style, top)
 		elseif kind == "vendor" then o = vendorOption(row, item, data, char, style)
 		elseif kind == "quest" then o = questOption(row, data, char, style, top)
-		elseif kind == "craft" then o = craftOption(row, data, char)
+		elseif kind == "craft" then o = craftOption(row, data, char, style)
 		elseif kind == "world" then o = worldOption(row, itemId, data, top)
-		else o = otherOption(row) end
+		else o = otherOption(row, data, style) end
 		if o then out[#out + 1] = o end
 	end
 	local ah = ahOption(itemId, item, data, style)

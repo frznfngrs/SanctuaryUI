@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: SanctuaryUI Gear Data (Hunter)
 ## Author: SanctuaryUI
-## Version: 2026.12.05
+## Version: 2026.12.22
 ## AllowLoadGameType: camelot
 ## LoadOnDemand: 1
 ## Dependencies: SanctuaryUI_GearData

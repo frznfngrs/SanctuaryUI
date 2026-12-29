@@ -146,7 +146,8 @@ local function Npc(d, id)
 	return { id = id, name = n[1], minLv = n[2], maxLv = n[3], rank = n[4], place = n[5], side = n[6] }
 end
 
--- Is an instance open today? The data says nil (open), a date it opens, or "unannounced".
+-- Is an instance (or a later phase, place -2) open today? The data says nil (open), a date it
+-- opens, or "unannounced".
 function S.IsOpen(opens, today)
 	if opens == nil then return true end
 	if opens == "unannounced" then return false end
@@ -176,9 +177,15 @@ function S.Sources(id)
 		elseif kind == "object" or kind == "container" then
 			s.from = r[2]
 			s.chance = (r[3] and r[3] > 0) and r[3] / 10000 or nil
+			-- a chest in a shut raid (the Four Horsemen's) waits for it
+			s.place = kind == "object" and Place(d, r[4]) or nil
+			s.open = not s.place or s.place.open
 		elseif kind == "vendor" then
 			s.npc = Npc(d, r[2])
 			s.price = r[3]
+			-- a reputation only a shut raid gives (Zandalar Tribe, Brood of Nozdormu...)
+			s.gate = Place(d, r[4])
+			s.open = not s.gate or s.gate.open
 			-- a vendor of the other side isn't yours to buy from
 			if not S.SideOk(s.npc.side) then s.open, s.otherSide = false, true end
 		elseif kind == "quest" then
@@ -194,6 +201,9 @@ function S.Sources(id)
 		elseif kind == "craft" then
 			local rc = d.recipe[r[2]]
 			s.recipe = rc and { spell = r[2], out = rc[1], skill = rc[2], skillName = SKILL_NAME[rc[2]], rank = rc[3], reagents = rc[4] or {}, taughtBy = rc[5] or {} } or { spell = r[2] }
+			-- plans or reagents that only a shut raid gives
+			s.gate = Place(d, r[3])
+			s.open = not s.gate or s.gate.open
 		elseif kind == "world" then
 			s.minLevel = r[2]
 		end

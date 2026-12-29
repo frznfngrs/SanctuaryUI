@@ -2,7 +2,7 @@
 ## Title: SanctuaryUI Gear Data
 ## Notes: Where gear comes from, for SanctuaryUI's Gear Upgrades
 ## Author: SanctuaryUI
-## Version: 2026.12.05
+## Version: 2026.12.22
 ## AllowLoadGameType: camelot
 ## X-License: GPL-3.0
 

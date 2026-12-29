@@ -301,7 +301,8 @@ function Plan.Start(onDone)
 				if not rec then
 					Src.Want(id)
 					job.unknown = job.unknown + 1
-				elseif not rec.cantUse and Gear.ClassCanUse(ns.GearChar.Class(), rec) then
+				-- the game's own required level wins over the data's (new Forever loot ships with a guess)
+				elseif not rec.cantUse and (rec.reqLevel or 0) <= hi and Gear.ClassCanUse(ns.GearChar.Class(), rec) then
 					local r = Score.Compare(rec, st.loadout, st.preset, st.ctx)
 					if r and r.delta > Score.EPS then
 						local sources = Src.Sources(id)

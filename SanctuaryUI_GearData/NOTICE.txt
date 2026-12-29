@@ -15,6 +15,10 @@ Sources and their licences
     https://github.com/valcheffnet/DropTables", including Blackthornes Farmer (MIT), "Data from
     Efficient Games (https://efficient.games), licensed under CC BY 4.0" and "Data from Everloot
     (https://everloot.app), CC BY-SA 4.0".
+- AtlasLoot Continued (Okrah, Lag; GPL-2.0), its WoW Forever loot tables: facts only, which
+  boss of which Forever instance drops which item (the new raids' bosses have no spawn data in
+  forever-db yet), and names for new items forever-db has none for.
+- Questie (GPL-3.0), its WoW Forever content phases: which quests wait for a later phase.
 - The WoW Forever client tables (item stats, recipes, reagents), read from wago.tools exports:
   Blizzard Entertainment's game data.
 - Stat weights in SanctuaryUI itself come partly from WoWSims Forever

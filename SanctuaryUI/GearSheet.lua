@@ -590,6 +590,10 @@ local function Build()
 	-- the two pages, as tabs in the title bar
 	local function TitleTab(label, isShop)
 		local b = CreateFrame("Button", nil, panel)
+		-- above the title bar's drag grip, which takes the mouse over the whole bar: at the same
+		-- level the grip could swallow the click (the Shopping List tab didn't open)
+		b:SetFrameLevel(grip:GetFrameLevel() + 2)
+		b:RegisterForClicks("LeftButtonUp")
 		b:SetHeight(HEAD_H - 4)
 		b.t = Text(b, TitleFont(), 14, GOLD, "CENTER")
 		b.t:SetPoint("CENTER", 0, 1)
