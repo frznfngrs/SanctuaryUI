@@ -18,6 +18,7 @@ function W:SetWidth(w) self.w = w end
 function W:SetHeight(h) self.h = h end
 function W:GetWidth() return self.w end
 function W:GetHeight() return self.h end
+function W:GetSize() return self.w, self.h end
 function W:Show() local was = self.shown self.shown = true if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end
 function W:Hide() local was = self.shown self.shown = false if was and self.scripts.OnHide then self.scripts.OnHide(self) end end
 function W:IsShown() return self.shown end

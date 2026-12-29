@@ -1290,6 +1290,8 @@ function ns.MakeMover(anchor, label, opt, hint, parent)
 		if ns.NudgeFrame(anchor, dx, dy) then
 			Record()
 			RefreshSoon()
+			-- Its size then, so frames that resize (raid blocks) can keep their top edge.
+			o.mw, o.mh = anchor:GetSize()
 		end
 	end)
 	ns.Snap.RegisterMover(mover, anchor)

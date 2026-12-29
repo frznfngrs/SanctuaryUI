@@ -280,6 +280,14 @@ o.blocks.Group1 = { moved = true, mx = 300, my = 300 }
 R.Layout()
 assert(g1.points[1][2] == UIParent, "moved block placed on its own")
 assert(g2.points[1][2] == R.anchor, "the line closes up")
+-- A moved block keeps its top-left corner when its size changes (MovedPoint mock: 400, 600).
+o.blocks.Group1.mw, o.blocks.Group1.mh = 100, 200
+for _, size in ipairs({ { 100, 200 }, { 100, 120 } }) do
+	g1:SetSize(size[1], size[2])
+	R.Place()
+	local p = g1.points[1]
+	assert(p[1] == "TOPLEFT" and p[4] == 350 and p[5] == 700, "moved block pinned by its corner: " .. tostring(p[1]) .. " " .. p[4] .. "," .. p[5])
+end
 -- Movers: hidden while locked, shown when only the raid frames move (ActionBar passes
 -- ns.Unlocked("raid") in).
 PROFILE.locked = true

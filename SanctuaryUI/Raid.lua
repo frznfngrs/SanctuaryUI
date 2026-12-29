@@ -1609,7 +1609,12 @@ local function PlaceBlocks()
 		a:SetScale(opt.scale or 1)
 		local place = BlockPlace(key)
 		if place.moved then
-			PlaceAnchor(a, place)
+			-- Pinned by the top-left corner it had when dragged, so a block that gains or
+			-- loses players grows and shrinks downward instead of round its middle.
+			local w, h = a:GetSize()
+			local x, y = ns.MovedPoint(a, place)
+			a:ClearAllPoints()
+			a:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x - (place.mw or w) / 2, y + (place.mh or h) / 2)
 		else
 			a:ClearAllPoints()
 			if not prev then
@@ -1634,6 +1639,9 @@ function R.FitBlocks()
 		if h and a then
 			local w, hh = h:GetSize()
 			a:SetSize(math.max(1, w or 1), math.max(1, (hh or 0) + labelH))
+			-- Moved before sizes were kept: pin the corner where it shows now.
+			local place = BlockPlace(key)
+			if place.moved and not place.mw then place.mw, place.mh = a:GetSize() end
 		end
 	end
 	PlaceBlocks()
