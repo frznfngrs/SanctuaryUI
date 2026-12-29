@@ -16,6 +16,7 @@ local PET_RING = 1.3 -- the bezel, of the liquid's diameter (native art is ~1.47
 local PET_SCALE_MAX = 1.5 -- the 88 px bezel blurs at 200%
 local PET_NUMBER = 0.55 -- its number, of the globes' number size
 local PET_NUMBER_COLOR = { 0.91, 0.86, 0.75 } -- #E8DCC0, with the globes' outline
+local PET_HALF_NUMBER = 0.8 -- split (health | mana or focus), each half's number, of the pet number
 local DEAD_COLOR = { 0.4, 0.4, 0.4 }
 -- Happiness still exists on Forever (C_PetInfo.GetPetHappiness, or the old GetPetHappiness).
 -- The badge uses Blizzard's PetFrame strip; texcoords match PetFrameHappiness.
@@ -587,7 +588,11 @@ function ns.Globes.ApplySettings()
 			StyleNumber(globe.Max, math.max(8, math.floor(size / 2 + 0.5)), 0.82, 0.68, 0.42)
 			if globe.Halves then
 				for _, half in pairs(globe.Halves) do
-					StyleNumber(half.number, math.max(9, math.floor(size * 0.7 + 0.5)), 1, 0.94, 0.8)
+					if globe.isPet then
+						StyleNumber(half.number, math.max(8, math.floor(PetNumberSize(size) * PET_HALF_NUMBER + 0.5)), unpack(PET_NUMBER_COLOR))
+					else
+						StyleNumber(half.number, math.max(9, math.floor(size * 0.7 + 0.5)), 1, 0.94, 0.8)
+					end
 				end
 			end
 		end
@@ -785,6 +790,18 @@ function ns.Globes.UpdateHealth()
 	ns.Globes.PlaceSurface(globe)
 end
 
+-- A warlock pet's mana, a hunter pet's focus: the globes' liquids, else Blizzard's colour.
+local function PetPowerColor()
+	local powerType, token = UnitPowerType("pet")
+	if Secret(token) then token = nil end
+	if Secret(powerType) then powerType = nil end
+	local c = token and POWER_COLORS[token]
+	if c then return c end
+	local info = PowerBarColor and ((token and PowerBarColor[token]) or (powerType and PowerBarColor[powerType]))
+	if info and info.r then return { info.r, info.g, info.b } end
+	return POWER_COLORS.MANA
+end
+
 -- The pet's globe shows while you have a pet, and while frames are unlocked without one (a
 -- stand-in level, no number) so it can be placed. It is no secure frame, so it shows and hides
 -- in combat as pets come and go. Its health may come back secret: Fill and SetNumber take that.
@@ -805,17 +822,56 @@ function ns.Globes.UpdatePet()
 		if Secret(dead) then dead = false end
 	end
 	local color = dead and DEAD_COLOR or HEALTH_COLOR
-	Tint(globe, color[1], color[2], color[3])
-	Fill(globe.Liquid, health, maxHealth)
+	-- Split (health left, the pet's mana or focus right) for a living pet with a resource; the
+	-- unlocked stand-in shows split too, so the look can be judged before a pet is out.
+	local power, maxPower, powerColor = 600, 1000, POWER_COLORS.MANA
+	local hasPower = not hasPet
+	if hasPet and not dead then
+		maxPower = UnitPowerMax("pet")
+		hasPower = Secret(maxPower) or (maxPower or 0) > 0
+		if hasPower then
+			power = UnitPower("pet")
+			powerColor = PetPowerColor()
+		end
+	end
+	local split = (opt.resource or "split") == "split" and globe.Halves and hasPower and not dead and true or false
+	globe.split = split
+	globe.Liquid:SetShown(not split)
+	if globe.Seam then globe.Seam:SetShown(split) end
+	if globe.Halves then
+		for _, half in pairs(globe.Halves) do
+			half.bar:SetShown(split)
+		end
+	end
 	-- Hide the number while the pet is dead (or the unlocked stand-in), instead of showing 0.
 	globe.hideNumber = not hasPet or dead or false
-	if hasPet and not dead then
-		SetNumber(globe.Number, health)
+	if split then
+		local left, right = globe.Halves.left, globe.Halves.right
+		TintHalf(left, color)
+		TintHalf(right, powerColor)
+		Fill(left.bar, health, maxHealth)
+		Fill(right.bar, power, maxPower)
+		if hasPet then
+			SetNumber(left.number, health)
+			SetNumber(right.number, power)
+		else
+			left.number:SetText("")
+			right.number:SetText("")
+		end
+		globe.Hotline:Hide()
+		ns.Globes.PlaceHalfSurface(globe, left)
+		ns.Globes.PlaceHalfSurface(globe, right)
 	else
-		globe.Number:SetText("")
+		Tint(globe, color[1], color[2], color[3])
+		Fill(globe.Liquid, health, maxHealth)
+		if hasPet and not dead then
+			SetNumber(globe.Number, health)
+		else
+			globe.Number:SetText("")
+		end
+		ns.Globes.PlaceSurface(globe)
 	end
 	ns.Globes.ApplyNumbers()
-	ns.Globes.PlaceSurface(globe)
 	ns.Globes.UpdatePetHappiness()
 end
 
@@ -1035,6 +1091,20 @@ function ns.Globes.Layout()
 		pet.Bezel:SetSize(size * PET_RING, size * PET_RING)
 		pet.Bezel:SetFrameLevel(level + ns.LEVEL.surface + 1)
 		pet.Chrome:SetFrameLevel(level + ns.LEVEL.chrome)
+		if pet.Halves then
+			for side, half in pairs(pet.Halves) do
+				half.bar:ClearAllPoints()
+				half.bar:SetSize(size / 2, size)
+				half.bar:SetPoint(side == "left" and "LEFT" or "RIGHT", pet, side == "left" and "LEFT" or "RIGHT")
+				half.number:ClearAllPoints()
+				half.number:SetPoint("CENTER", pet, "CENTER", (side == "left" and -1 or 1) * size / 4, 0)
+				half.bar:SetFrameLevel(level + ns.LEVEL.liquid)
+				if half.pool then half.pool:SetLevels(level) end
+			end
+		end
+		if pet.Seam then
+			pet.Seam:SetSize(math.max(1.5, size * 0.04), size)
+		end
 		if pet.Happiness then
 			local badge = size * PET_HAPPINESS_SIZE
 			pet.Happiness:SetSize(badge, badge)
@@ -1171,9 +1241,8 @@ function ns.Globes.RefreshArt()
 	Paint(ns.HealthGlobe)
 	Paint(ns.ResourceGlobe)
 	Paint(ns.PetGlobe)
-	local halves = ns.ResourceGlobe and ns.ResourceGlobe.Halves
-	if halves then
-		for side, half in pairs(halves) do
+	for _, halves in ipairs({ ns.ResourceGlobe and ns.ResourceGlobe.Halves or false, ns.PetGlobe and ns.PetGlobe.Halves or false }) do
+		if halves then for side, half in pairs(halves) do
 			local path = ns.Art.Path(side == "left" and "liquidLeft" or "liquidRight")
 			if not half.pool then
 				half.bar:SetStatusBarTexture(path or "Interface\\Buttons\\WHITE8X8")
@@ -1182,7 +1251,7 @@ function ns.Globes.RefreshArt()
 				half.hotline:SetColorTexture(0, 0, 0, 0)
 			end
 			half.hotline:SetBlendMode("ADD")
-		end
+		end end
 	end
 	if ns.Globes.Blade and ns.Art.Apply(ns.Globes.Blade.tex, "blade") then
 		ns.Globes.Blade.tex:SetTexCoord(0, 1, 0, BLADE_H / 256)
@@ -1234,6 +1303,14 @@ local function MakePetGlobe()
 		tex:SetColorTexture(0, 0, 0, 0)
 	end
 	globe.Bezel = bezel
+	-- Split into health | mana or focus: the druid split's halves, with a dark seam between
+	-- them under the bezel (the console's blade would swamp a globe this small).
+	globe.Halves = { left = MakeHalf(globe, "left"), right = MakeHalf(globe, "right") }
+	local seam = bezel:CreateTexture(nil, "BACKGROUND")
+	seam:SetPoint("CENTER", globe, "CENTER")
+	seam:SetColorTexture(0.05, 0.03, 0.02, 0.85)
+	seam:Hide()
+	globe.Seam = seam
 	-- Happiness badge: Blizzard's PetFrame icon, on the ring so it doesn't cover the number.
 	local badge = CreateFrame("Frame", nil, globe)
 	badge:Hide()
@@ -1322,6 +1399,9 @@ function ns.Globes.Init()
 		-- The pet's: a damage ghost, no heartbeat (that is your own health's warning).
 		ns.PetGlobe.pool = ns.Liquid.Attach(ns.PetGlobe, ns.PetGlobe.Liquid, { zoom = 0.36, slices = 6, ghost = true })
 		ns.PetGlobe.Shade = ns.Liquid.Shade(ns.PetGlobe)
+		for _, half in pairs(ns.PetGlobe.Halves) do
+			half.pool = ns.Liquid.Attach(ns.PetGlobe, half.bar, { zoom = 0.36, slices = 4 })
+		end
 		-- Soft off-white volume, not the health globe's white glint (that glint stays as it is).
 		if ns.PetGlobe.Shade and ns.PetGlobe.Shade.tex then
 			ns.PetGlobe.Shade.tex:SetVertexColor(0.91, 0.86, 0.75, 0.5)
@@ -1404,6 +1484,9 @@ function ns.Globes.Init()
 	petEvents:RegisterUnitEvent("UNIT_PET", "player")
 	petEvents:RegisterUnitEvent("UNIT_HEALTH", "pet")
 	petEvents:RegisterUnitEvent("UNIT_MAXHEALTH", "pet")
+	for _, event in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }) do
+		pcall(petEvents.RegisterUnitEvent, petEvents, event, "pet")
+	end
 	petEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
 	pcall(petEvents.RegisterUnitEvent, petEvents, "UNIT_HAPPINESS", "pet")
 	pcall(petEvents.RegisterEvent, petEvents, "PET_HAPPINESS")

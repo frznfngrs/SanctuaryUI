@@ -17,6 +17,7 @@ local SIZE_K = 1.0 -- piece pixels to UI units before the user's scale
 local MODEL_H = 58 -- bust height in piece pixels, rising out of the well above the bar
 local PET_K = 0.8 -- the pet's portrait, relative to yours
 local GAP = 10
+local POWER_TOP, POWER_H = 11, 4 -- the pet's resource strip: its top above the piece's bottom, its height (piece pixels)
 
 local function Opt()
 	return ns.DB().portraits
@@ -61,6 +62,18 @@ local function ShowHappiness(self)
 		GameTooltip:AddLine(PET_DIET_TEMPLATE:format(table.concat(diet, PET_FOOD_DELIMIT or ", ")), 1, 1, 1, true)
 	end
 	GameTooltip:Show()
+end
+
+-- The globes' liquid colours (so a hunter pet's focus is the same orange), else Blizzard's.
+local function PowerColor(token, powerType)
+	if Secret(token) then token = nil end
+	if Secret(powerType) then powerType = nil end
+	local colors = ns.Globes and ns.Globes.POWER_COLORS
+	local c = token and colors and colors[token]
+	if c then return c[1], c[2], c[3], 1 end
+	local info = PowerBarColor and ((token and PowerBarColor[token]) or (powerType and PowerBarColor[powerType]))
+	if info and info.r then return info.r, info.g, info.b, 1 end
+	return 0.18, 0.36, 1.0, 1
 end
 
 local function Fill(bar, value, maxValue)
@@ -134,6 +147,22 @@ local function MakePortrait(parent, unit, name, k, withHealth)
 	healthBg:SetAllPoints()
 	healthBg:SetColorTexture(0.03, 0.02, 0.02, 0.9)
 	button.health = health
+	if withHealth then
+		-- The pet's resource (a warlock pet's mana, a hunter pet's focus) in a thin strip under
+		-- the frame's bottom rim, in the shadow the piece casts there; the rim overlaps its top.
+		local power = CreateFrame("StatusBar", nil, button)
+		power:SetPoint("TOPLEFT", button, "BOTTOMLEFT", piece.bar[1] * k, POWER_TOP * k)
+		power:SetSize(piece.bar[3] * k, POWER_H * k)
+		power:SetStatusBarTexture(ns.Art.Path("unitFillWhite") or "Interface\\Buttons\\WHITE8X8")
+		power:SetStatusBarColor(PowerColor())
+		power:SetMinMaxValues(0, 1)
+		power:SetValue(0)
+		local powerBg = power:CreateTexture(nil, "BACKGROUND")
+		powerBg:SetPoint("TOPLEFT", -1, 0)
+		powerBg:SetPoint("BOTTOMRIGHT", 1, -1)
+		powerBg:SetColorTexture(0.03, 0.02, 0.02, 0.9)
+		button.power = power
+	end
 	if not withHealth then
 		-- Just the dark slot (for the level), no fill.
 		health:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -235,6 +264,21 @@ local function UpdateHealth(button)
 	button.health:SetStatusBarColor(dead and 0.4 or 0.2, dead and 0.4 or 0.72, dead and 0.4 or 0.18, 1)
 end
 
+local function UpdatePower(button)
+	local power = button.power
+	if not power then return end
+	local unit = Shown(button)
+	if not UnitExists(unit) then return end
+	local powerType, token = UnitPowerType(unit)
+	local max = UnitPowerMax(unit)
+	-- A pet with no resource at all (some summons) keeps the strip empty and hidden.
+	local none = not Secret(max) and (max or 0) <= 0
+	power:SetShown(not none)
+	if none then return end
+	power:SetStatusBarColor(PowerColor(token, powerType))
+	Fill(power, UnitPower(unit), max)
+end
+
 local function UpdateIcons(button)
 	local unit = Shown(button)
 	if not UnitExists(unit) then return end
@@ -307,6 +351,7 @@ local function UpdateAll()
 		if UnitExists(Shown(button)) then
 			UpdateModel(button)
 			UpdateHealth(button)
+			UpdatePower(button)
 			UpdateIcons(button)
 		end
 	end
@@ -391,6 +436,7 @@ function ns.Portraits.Init()
 	ns.Portraits.pet:HookScript("OnShow", function(self)
 		UpdateModel(self)
 		UpdateHealth(self)
+		UpdatePower(self)
 		UpdateIcons(self)
 	end)
 	ns.Portraits.mover = ns.MakeMover(anchor, "Portraits", Opt, "Reset its position in /sanctuary > Portraits.")
@@ -404,6 +450,9 @@ function ns.Portraits.Init()
 	events:RegisterUnitEvent("UNIT_MAXHEALTH", "player", "pet")
 	events:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player", "pet")
 	events:RegisterUnitEvent("UNIT_PORTRAIT_UPDATE", "player", "pet")
+	for _, event in ipairs({ "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }) do
+		pcall(events.RegisterUnitEvent, events, event, "pet")
+	end
 	pcall(events.RegisterUnitEvent, events, "UNIT_HAPPINESS", "pet")
 	-- PLAYER_LEVEL_UP can come before UnitLevel has the new level, and the pet has no other.
 	pcall(events.RegisterUnitEvent, events, "UNIT_LEVEL", "player", "pet")
@@ -415,11 +464,14 @@ function ns.Portraits.Init()
 		local button = unit == "pet" and ns.Portraits.pet or (unit == "player" and ns.Portraits.player) or nil
 		if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
 			if button then UpdateHealth(button) end
+		elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+			if button then UpdatePower(button) end
 		elseif event == "UNIT_MODEL_CHANGED" or event == "UNIT_PORTRAIT_UPDATE" then
 			if button then UpdateModel(button) end
 		elseif event == "UNIT_PET" then
 			UpdateModel(ns.Portraits.pet)
 			UpdateHealth(ns.Portraits.pet)
+			UpdatePower(ns.Portraits.pet)
 			UpdateIcons(ns.Portraits.pet)
 		elseif event == "PLAYER_ENTERING_WORLD" then
 			UpdateAll()

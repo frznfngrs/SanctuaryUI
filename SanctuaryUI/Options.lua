@@ -3858,9 +3858,15 @@ local function Build()
 					costPrediction = Toggle(3, "Spell cost", "While you cast, the part of your resource the spell will spend lights up at the top of the resource globe.", nil, "costPrediction"),
 				}),
 				pet = Card(5, "Pet globe", {
-					enabled = Toggle(1, "Pet health globe", "Your pet's health in a small globe of the same liquid as the other health globes, in a forged bezel sitting on the gargoyle, up and left of your health globe. It shows only while you have a pet (and while frames are unlocked, so it can be placed). Its number follows Show numbers. A hunter pet's happiness sits on the ring, with Blizzard's icon.", "petGlobe", "enabled"),
+					enabled = Toggle(1, "Pet health globe", "Your pet's health (and its mana or focus, split down the middle) in a small globe of the same liquid as the other globes, in a forged bezel sitting on the gargoyle, up and left of your health globe. It shows only while you have a pet (and while frames are unlocked, so it can be placed). Its number follows Show numbers. A hunter pet's happiness sits on the ring, with Blizzard's icon.", "petGlobe", "enabled"),
 					scale = (function()
 						local option = Range(2, "Pet globe size", "Of its default size, about a third of the health globe across. It follows the globe scale too. Capped at 150% so the bezel stays sharp.", "petGlobe", "scale", 0.5, 1.5, 0.01, true)
+						option.disabled = function() return not DB().petGlobe.enabled end
+						return option
+					end)(),
+					resource = (function()
+						local option = Select(2.5, "Pet resource", "Split: the globe halves, health on the left and the pet's mana (warlock pets) or focus (hunter pets) on the right, each with its number. A pet without a resource stays whole.", "petGlobe", "resource",
+							{ split = "Split: health | mana or focus (Default)", off = "Health only" }, { "split", "off" })
 						option.disabled = function() return not DB().petGlobe.enabled end
 						return option
 					end)(),
@@ -3984,7 +3990,20 @@ local function Build()
 				}),
 				place = PositionCard(5, "Above the health globe by default. " .. UNLOCK, function() ns.Stance.ResetPosition() end, function() return not DB().stance.moved end, "stance"),
 				pet = Card(6, "Pet bar", {
-					pets = Toggle(1, "Show the pet bar", "Pet actions above the bars when you have a pet.", nil, "pets"),
+					pets = Toggle(1, "Show the pet bar", "Pet actions above the bars when you have a pet. Left-click casts, right-click turns autocast on or off.", nil, "pets"),
+					size = Range(2, "Button size", nil, "petBar", "size", 16, 64, 1),
+					spacing = Range(3, "Spacing", nil, "petBar", "spacing", 0, 20, 1),
+					perLine = Range(4, "Buttons per line", "1 makes a vertical bar, 5 two lines of five.", "petBar", "perLine", 1, 10, 1),
+					alpha = Range(5, "Opacity", nil, "petBar", "alpha", 0, 1, 0.05, true),
+					mouseover = Toggle(6, "Show on mouseover only", nil, "petBar", "mouseover"),
+					hotkeySize = (function()
+						local option = Range(6.5, "Keybind size", "Font size of the keybind text on the pet buttons, apart from the other bars' (Buttons > Keybind size).", "petBar", "hotkeySize", 6, 20, 1)
+						option.disabled = function() return not DB().buttons.hotkeys end
+						return option
+					end)(),
+					place = Note(7, "Centred above the bars by default. " .. UNLOCK),
+					move = MoveToggle(8, "petBar"),
+					reset = { type = "execute", order = 9, name = "Reset position", func = function() ns.ActionBar.ResetPetPosition() end, disabled = function() return not DB().petBar.moved end },
 				}),
 			}),
 			exit = Page(24.5, "Exit button", {

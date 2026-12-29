@@ -57,6 +57,7 @@ ns.DEFAULTS = {
 		petGlobe = {
 			enabled = true,
 			scale = 1, -- of its default size (about a third of the health globe across); at most 1.5
+			resource = "split", -- split: health left, the pet's mana or focus right | off: health only
 			moved = false,
 			mx = 0,
 			my = 0,
@@ -170,6 +171,18 @@ ns.DEFAULTS = {
 		},
 
 		pets = true,
+		-- the pet action bar (ActionBar.lua): centred over the bar stack unless dragged
+		petBar = {
+			size = 28,
+			hotkeySize = 8, -- its keybind text, apart from the other bars' (its buttons are small)
+			spacing = 4,
+			perLine = 10,
+			alpha = 1,
+			mouseover = false,
+			moved = false,
+			mx = 0,
+			my = 0,
+		},
 		-- buffs and debuffs
 		auras = {
 			enabled = true,

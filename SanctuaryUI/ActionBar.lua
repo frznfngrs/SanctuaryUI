@@ -84,6 +84,12 @@ function ns.ActionBar.StyleHotkey(fontString)
 	ns.Fonts.Set(fontString, "body", ns.ActionBar.HotkeySize(true), "OUTLINE")
 end
 
+-- The pet bar's keybind text: its own size (Stance & pet bars > Pet bar > Keybind size).
+function ns.ActionBar.StylePetHotkey(fontString)
+	local size = tonumber(ns.DB().petBar.hotkeySize) or 8
+	ns.Fonts.Set(fontString, "body", math.max(6, math.min(20, size)), "OUTLINE")
+end
+
 -- LibActionButton's text font: the addon's body font (Options > Fonts).
 local function BodyFont(size, flags)
 	local font, scaled, outline = ns.Fonts.Spec("body", size, flags)
@@ -430,6 +436,14 @@ function ns.ActionBar.ReassignBindings()
 		end
 	end
 	BindKeys(ns.PetHeader, "BONUSACTIONBUTTON%d", ns.ActionBar.pets or {}, "LeftButton")
+	local KeyBound = LibStub("LibKeyBound-1.0", true)
+	for i, button in ipairs(ns.ActionBar.pets or {}) do
+		if button.HotKey then
+			local key = GetBindingKey("BONUSACTIONBUTTON" .. i)
+			ns.ActionBar.StylePetHotkey(button.HotKey)
+			button.HotKey:SetText(key and ns.DB().buttons.hotkeys and (KeyBound and KeyBound:ToShortKey(key) or key) or "")
+		end
+	end
 	if ns.ActionBar.primary then
 		for i = 1, #ns.ActionBar.primary do
 			ns.ActionBar.primary[i]:UpdateAction()
@@ -874,14 +888,32 @@ function ns.ActionBar.Layout()
 	if ns.Menu and ns.Menu.Layout then
 		ns.Menu.Layout(metrics, base)
 	end
-	local petSize, petGap = 28, 4
-	local petWidth = PETS * petSize + (PETS - 1) * petGap
-	local petLeft = -petWidth / 2 + petSize / 2
-	for i = 1, PETS do
-		local button = ns.ActionBar.pets[i]
-		button:SetSize(petSize, petSize)
-		button:ClearAllPoints()
-		button:SetPoint("CENTER", cluster, "BOTTOM", petLeft + (i - 1) * (petSize + petGap), extraY + petSize / 2 + 4)
+	-- The pet bar: its own size, spacing and lines, centred over the bar stack unless dragged.
+	-- The extra action and exit buttons keep their places above where it sits by default.
+	local petSize = 28
+	local petOpt = ns.DB().petBar
+	local pets = ns.PetHeader
+	if pets and petOpt then
+		local size, gap = petOpt.size, petOpt.spacing
+		local cols = math.max(1, math.min(PETS, petOpt.perLine))
+		local lines = math.ceil(PETS / cols)
+		pets:SetSize(cols * size + (cols - 1) * gap, lines * size + (lines - 1) * gap)
+		pets:ClearAllPoints()
+		if petOpt.moved then
+			pets:SetPoint("CENTER", UIParent, "BOTTOMLEFT", ns.MovedPoint(pets, petOpt))
+		else
+			pets:SetPoint("BOTTOM", cluster, "BOTTOM", 0, extraY + 4)
+		end
+		for i = 1, PETS do
+			local button = ns.ActionBar.pets[i]
+			local col = (i - 1) % cols
+			local line = math.floor((i - 1) / cols)
+			button:SetSize(size, size)
+			button:ClearAllPoints()
+			button:SetPoint("CENTER", pets, "TOPLEFT", col * (size + gap) + size / 2, -(line * (size + gap) + size / 2))
+		end
+		pets.alpha, pets.mouseover = petOpt.alpha, petOpt.mouseover
+		pets:SetAlpha(petOpt.mouseover and 0 or petOpt.alpha)
 	end
 
 	if ns.ExtraActionHost then
@@ -1272,6 +1304,8 @@ function ns.MakeMover(anchor, label, opt, hint, parent)
 		if x then
 			local o = opt()
 			o.moved, o.mx, o.my, o.mscale, o.meff = true, x, y, ScreenScale(anchor), true
+			-- Its size then, so frames that resize (raid blocks) can keep their top edge.
+			o.mw, o.mh = anchor:GetSize()
 		end
 	end
 	local function Save()
@@ -1290,8 +1324,6 @@ function ns.MakeMover(anchor, label, opt, hint, parent)
 		if ns.NudgeFrame(anchor, dx, dy) then
 			Record()
 			RefreshSoon()
-			-- Its size then, so frames that resize (raid blocks) can keep their top edge.
-			o.mw, o.mh = anchor:GetSize()
 		end
 	end)
 	ns.Snap.RegisterMover(mover, anchor)
@@ -1543,6 +1575,9 @@ function ns.ActionBar.UpdateMovers(hide)
 	if ns.LeaveMover then
 		ns.LeaveMover:SetShown(U("leave"))
 	end
+	if ns.PetBarMover then
+		ns.PetBarMover:SetShown(U("petBar") and ns.DB().pets and true or false)
+	end
 	-- Modules that show their own movers (and stand-ins) from one flag.
 	for _, m in ipairs({
 		{ ns.Totem, "totem" }, { ns.Trinket, "trinket" }, { ns.Swing, "swing" }, { ns.Alerts, "alerts" },
@@ -1565,6 +1600,12 @@ moverCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
 moverCombat:SetScript("OnEvent", function(_, event)
 	ns.ActionBar.UpdateMovers(event == "PLAYER_REGEN_DISABLED")
 end)
+
+function ns.ActionBar.ResetPetPosition()
+	local opt = ns.DB().petBar
+	opt.moved, opt.mx, opt.my = false, 0, 0
+	ns.Refresh()
+end
 
 function ns.ActionBar.ResetRowPosition(n)
 	local opt = ns.DB().rows[n]
@@ -2035,8 +2076,27 @@ function ns.ActionBar.Init()
 	end
 
 	local pets = CreateFrame("Frame", "SanctuaryUIPetBar", cluster, "SecureHandlerStateTemplate")
-	pets:SetAllPoints(cluster)
+	pets:SetSize(1, 1)
+	pets:SetPoint("BOTTOM", cluster, "BOTTOM")
 	ns.PetHeader = pets
+	ns.PetBarMover = ns.MakeMover(pets, "Pet bar", function() return ns.DB().petBar end,
+		"Reset its position in /sanctuary > Stance & pet bars.", cluster)
+	-- Mouseover-only: invisible until the mouse is over a pet button.
+	local petWait = 0
+	pets:SetScript("OnUpdate", function(self, elapsed)
+		if not self.mouseover then return end
+		petWait = petWait - elapsed
+		if petWait > 0 then return end
+		petWait = 0.1
+		local over = false
+		for _, button in ipairs(ns.ActionBar.pets) do
+			if button:IsVisible() and button:IsMouseOver() then
+				over = true
+				break
+			end
+		end
+		self:SetAlpha(over and self.alpha or 0)
+	end)
 	ns.ActionBar.pets = {}
 	for i = 1, PETS do
 		local button = CreateFrame("CheckButton", "SanctuaryUIPetButton" .. i, pets, "SecureActionButtonTemplate")
@@ -2083,6 +2143,14 @@ function ns.ActionBar.Init()
 			GameTooltip:Show()
 		end)
 		button:SetScript("OnLeave", GameTooltip_Hide)
+		-- Blizzard's Pet Action Button keybinds (BONUSACTIONBUTTON) carry over; hover-binding
+		-- (/sanctuary bind) sets them too. Hooked after OnEnter is set, which would replace it.
+		-- On the ring's frame, which draws over the button and its cooldown sweep.
+		button.HotKey = (button.sanctuaryRingFrame or button):CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall", 7)
+		ns.ActionBar.StylePetHotkey(button.HotKey)
+		button.HotKey:SetTextColor(0.86, 0.72, 0.42)
+		button.HotKey:SetPoint("BOTTOM", 0, 1)
+		ns.Menu.KeyBindable(button, "BONUSACTIONBUTTON" .. i, "Pet action " .. i)
 		ns.ActionBar.pets[i] = button
 	end
 	RegisterStateDriver(pets, "visibility", ns.DB().pets and "[pet,nopetbattle,novehicleui] show; hide" or "hide")
