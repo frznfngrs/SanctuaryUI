@@ -3001,8 +3001,8 @@ local function UnitPlatePage(K, M, order, title, intro, placeNote)
 				auraY = TargetAura("debuffs", Range(10, "Nudge up / down", nil, K, "auraY", -200, 200, 1)),
 			}),
 			buffs = Card(3, "Buffs", {
-				buffs = Third(Toggle(1, "Show buffs", "The " .. WHO .. "'s buffs, laid out on their own.", K, "buffs")),
-				maxBuffs = TargetAura("buffs", Range(2, "How many", "For your buffs and other players' buffs separately: the client hides how many of each there are in combat, so up to twice this can show.", K, "maxBuffs", 1, 24, 1)),
+				buffs = Third(Toggle(1, "Show buffs", "The " .. WHO .. "'s buffs, laid out on their own: yours first, then the ones the game marks important, then those you can spellsteal, then the rest.", K, "buffs")),
+				maxBuffs = TargetAura("buffs", Range(2, "How many", "For each kind separately (yours, important, spellstealable, the rest): the client hides how many of each there are in combat, so more than this can show when several kinds are up.", K, "maxBuffs", 1, 24, 1)),
 				purgeGlow = Third(TargetAura("buffs", Toggle(2.5, "Purgeable glow", function()
 					-- Greyed while Show buffs is off, but the tooltip still shows (a disabled control keeps its OnEnter).
 					return "Glows in the dispel colour (blue for magic) around " .. WHO .. " buffs you can remove: Purge, Dispel Magic, Devour Magic, or Spellsteal. Nothing glows if your class can't remove buffs."

@@ -1203,6 +1203,13 @@ local function Slash(msg)
 		if not ns.Plates then
 			ns.Print("the nameplates are new: exit the game and start it again to load them (a /reload can't see new files).")
 		elseif rest:lower() == "soft" then
+	elseif cmd == "targetauras" then
+		-- Which target/focus aura group is showing what (the repeated-buffs bug).
+		local which = rest:lower() == "focus" and ns.FocusPlate or ns.TargetPlate
+		if which and which.AuraReport then
+			local ok, err = pcall(which.AuraReport)
+			if not ok then ns.Print("aura report failed: " .. tostring(err)) end
+		end
 			ns.Plates.SoftReport()
 		else
 			KeepPreview("plates")

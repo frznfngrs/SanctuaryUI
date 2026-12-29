@@ -263,9 +263,13 @@ local function YieldTexts(cast)
 	plate.Level:SetAlpha((casting and TextOnBar("level")) and 0 or 1)
 end
 
+-- YieldTexts is also called here, not left to OnShow / OnHide alone: those fire only when the
+-- frame is on screen, so a cast stopped while the frame was hidden (the target dropped mid-cast,
+-- the next one not yet shown by the unit watch) left the next target's name faded out.
 local function StopCast(cast)
 	cast:Hide()
 	cast.startMS, cast.endMS, cast.timer = nil, nil, nil
+	YieldTexts(cast)
 end
 
 -- Modern returns: UnitCastingInfo name, text, texture, start, end, tradeskill, castID,
@@ -353,6 +357,7 @@ local function StartCast(cast, channel)
 		bar:SetValue(1)
 	end
 	cast:Show()
+	YieldTexts(cast)
 end
 
 ---------------------------------------------------------------------------
@@ -1600,21 +1605,27 @@ end
 -- Yours are told apart by the filter string: PLAYER is yours (and your pet's), !PLAYER everyone
 -- else's. (The isFromPlayerOrPlayerPet candidate means any player's, so it split players from
 -- monsters, not you from the rest.)
+-- Everyone else's buffs come in the order ElvUI uses: the ones the game marks important, then
+-- those you can spellsteal, then the rest (extra: the group's filter after PLAYER / !PLAYER;
+-- candidates: the client's own test, as for the steal group).
+local function BuffGroups(shared)
+	return {
+		{ key = "myBuffs", look = "buffs", newLine = shared or nil, shared = shared, kind = "buff", mine = true },
+		{ key = "importantBuffs", extra = "|IMPORTANT", look = "buffs", shared = shared, kind = "buff" },
+		{ key = "stealBuffs", extra = "|!IMPORTANT", candidates = { isStealable = true }, look = "buffs", shared = shared, kind = "buff" },
+		{ key = "buffs", extra = "|!IMPORTANT", candidates = { isStealable = false }, look = "buffs", shared = shared, kind = "buff" },
+	}
+end
 local DEBUFF_GROUPS = {
-	{ key = "mine", filter = "HARMFUL|PLAYER", look = "mine", mine = true },
-	{ key = "others", filter = "HARMFUL|!PLAYER", look = "others" },
-	{ key = "myBuffs", filter = "HELPFUL|PLAYER", look = "buffs", newLine = true, shared = true, kind = "buff", mine = true },
-	{ key = "buffs", filter = "HELPFUL|!PLAYER", look = "buffs", shared = true, kind = "buff" },
+	{ key = "mine", look = "mine", mine = true },
+	{ key = "others", look = "others" },
 }
-local BUFF_GROUPS = {
-	{ key = "myBuffs", filter = "HELPFUL|PLAYER", look = "buffs", kind = "buff", mine = true },
-	{ key = "buffs", filter = "HELPFUL|!PLAYER", look = "buffs", kind = "buff" },
-}
+for _, group in ipairs(BuffGroups(true)) do DEBUFF_GROUPS[#DEBUFF_GROUPS + 1] = group end
+local BUFF_GROUPS = BuffGroups(false)
 
--- A group's filter string with its own kind swapped in (the preview shows your buffs as
--- debuffs).
+-- A group's filter string, its kind first (the preview shows your buffs as debuffs).
 local function GroupFilter(group, kind)
-	return kind .. (group.mine and "|PLAYER" or "|!PLAYER")
+	return kind .. (group.mine and "|PLAYER" or "|!PLAYER") .. (group.extra or "")
 end
 
 local function MakeBox(plate, name, groups)
@@ -1628,7 +1639,7 @@ local function MakeBox(plate, name, groups)
 		-- A start (ConfigureBoxes sets the real one) in case the first update is in combat.
 		local max = kind == "buff" and (opt.maxBuffs or 8) or (opt.maxDebuffs or 16)
 		if group.shared then max = 0 end
-		box:AddAuraGroup(group.key, group.filter, {
+		box:AddAuraGroup(group.key, GroupFilter(group, kind == "buff" and "HELPFUL" or "HARMFUL"), {
 			maxFrameCount = math.min(MAX_AURAS, max),
 			sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.Default or 0,
 			sortDirection = AuraContainerSortDirection and AuraContainerSortDirection.Normal or 0,
@@ -1701,6 +1712,12 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 	local function Set(box, group, enabled, max, filter, spec)
 		box:SetAuraGroupEnabled(group.key, enabled)
 		box:SetAuraGroupMaxFrameCount(group.key, enabled and max or 0)
+		-- The group's own test goes back on with every new filter string, as ElvUI does it: a
+		-- group left without it (the steal / non-steal buffs) shows every buff, so one buff
+		-- came up in several groups until a reload.
+		if box.SetAuraGroupCandidateFilters then
+			box:SetAuraGroupCandidateFilters(group.key, group.candidates)
+		end
 		box:SetAuraGroupFilterString(group.key, filter)
 		local size = GroupSize(spec, group)
 		box:SetAuraGroupLayout(group.key, GroupLayout(spec, group.newLine, size))
@@ -1728,6 +1745,34 @@ local function ConfigureBoxes(plate, opt, d, b, same)
 	FlowBox(plate.buffBox, b, b.cols)
 	db:SetUnit(unit)
 	plate.buffBox:SetUnit(unit)
+	plate.boxUnit = unit
+end
+
+-- A unit in another instance or out of sight sends its whole aura list again now and then, and
+-- the containers add the copies to what they show (the same buffs two or three times over,
+-- until a reload). So a full update, a change of target or the unit coming into or out of view
+-- empties the containers and points them at the unit afresh. Logged, to tell this case apart
+-- from any other repeat that turns up.
+local function RepointBoxes(plate, why)
+	if not plate.debuffBox then return end
+	local unit = plate.boxUnit or UNIT
+	for _, box in ipairs({ plate.debuffBox, plate.buffBox }) do
+		pcall(box.SetEnabled, box, false)
+		pcall(box.SetUnit, box, nil)
+		local ok, err = pcall(box.SetUnit, box, unit)
+		pcall(box.SetEnabled, box, true)
+		pcall(box.UpdateAllAuras, box)
+		if not ok and not plate.repointSaid then
+			plate.repointSaid = true
+			if ns.LogError then ns.LogError(KEY, "aura containers re-point: " .. tostring(err)) end
+		end
+	end
+	local now = GetTime()
+	if not plate.repointLogged or now - plate.repointLogged > 2 then
+		plate.repointLogged = now
+		local seen = UnitIsVisible(unit)
+		ns.Log("%s auras re-pointed (%s, visible %s)", UNIT, why, ns.Secret(seen) and "secret" or tostring(seen))
+	end
 end
 
 -- Anchor a container to its start line. Centred, it sizes itself and is pinned by its middle.
@@ -2406,6 +2451,49 @@ local function ConfigureWithoutTarget()
 	if plate and plate.debuffBox and Opt().enabled and not UnitExists(U()) then
 		UpdateAuras(plate)
 	end
+end
+
+-- /sanctuary targetauras (focus): how many icons each aura group is showing, with the unit's state, to tell
+-- which group the repeated buffs sit in. Printed and logged.
+function M.AuraReport()
+	local plate = M.frame
+	local function Say(fmt, ...)
+		local line = string.format(fmt, ...)
+		ns.Print(line)
+		ns.Log("%s", line)
+	end
+	if not plate or not plate.debuffBox then
+		Say("%s: no aura containers on this client (plain icons).", UNIT)
+		return
+	end
+	local function Plain(value)
+		if ns.Secret(value) then return "secret" end
+		return tostring(value)
+	end
+	local unit = U()
+	Say("%s %s: exists %s, visible %s, connected %s, in range %s, combat %s, box unit %s", UNIT,
+		Plain(UnitName(unit)), Plain(UnitExists(unit)), Plain(UnitIsVisible(unit)),
+		Plain(UnitIsConnected(unit)), Plain(UnitInRange and select(1, UnitInRange(unit))),
+		tostring(InCombatLockdown()), tostring(plate.boxUnit))
+	local function Groups(box, label, groups)
+		for _, group in ipairs(groups) do
+			local made, shown = 0, 0
+			local ok, count = pcall(box.GetAuraGroupFrameCount, box, group.key)
+			if ok and type(count) == "number" then
+				made = count
+				for i = 1, count do
+					local okF, button = pcall(box.GetAuraGroupFrame, box, group.key, i)
+					if okF and button and button:IsShown() then shown = shown + 1 end
+				end
+			end
+			Say("  %s.%s [%s]: %d shown of %d made", label, group.key,
+				GroupFilter(group, (group.kind == "buff") and "HELPFUL" or "HARMFUL")
+				.. (group.candidates and (" isStealable=" .. tostring(group.candidates.isStealable)) or ""),
+				shown, made)
+		end
+	end
+	Groups(plate.debuffBox, "debuffBox", DEBUFF_GROUPS)
+	Groups(plate.buffBox, "buffBox", BUFF_GROUPS)
 end
 
 function M.SetPreview(on)
@@ -3095,7 +3183,7 @@ function M.Init()
 	pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_EMPOWER_STOP", UNIT)
 	pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_INTERRUPTIBLE", UNIT)
 	pcall(events.RegisterUnitEvent, events, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", UNIT)
-	events:SetScript("OnEvent", function(_, event)
+	events:SetScript("OnEvent", function(_, event, _, info)
 		if event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
 			M.Layout()
 			return
@@ -3122,8 +3210,25 @@ function M.Init()
 		elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED" then
 			SetPrediction(plate, UnitHealth(U()), UnitHealthMax(U()))
 		elseif event == "UNIT_AURA" then
-			-- The containers watch auras themselves.
-			if not plate.debuffBox then UpdateAuraIcons(plate) end
+			-- The containers watch auras themselves, except that a full update (or the unit
+			-- going in or out of view) can leave them showing copies: see RepointBoxes.
+			if not plate.debuffBox then
+				UpdateAuraIcons(plate)
+			else
+				-- In combat isFullUpdate (and maybe the view test) can be secret, which throws on any
+				-- test: unknown then counts as no full update and no change of view.
+				local full = type(info) ~= "table"
+				if not full then
+					local flag = info.isFullUpdate
+					full = not ns.Secret(flag) and flag == true
+				end
+				local seen = UnitIsVisible(U())
+				local visible
+				if ns.Secret(seen) then visible = plate.auraVisible else visible = seen and true or false end
+				local flipped = plate.auraVisible ~= nil and visible ~= nil and plate.auraVisible ~= visible
+				plate.auraVisible = visible
+				if full or flipped then RepointBoxes(plate, full and "full update" or "view changed") end
+			end
 		elseif event == "UNIT_MODEL_CHANGED" or event == "UNIT_PORTRAIT_UPDATE" then
 			UpdatePortrait(plate, true)
 		elseif event == "UNIT_TARGET" then
@@ -3149,6 +3254,11 @@ function M.Init()
 		else
 			M.Update(event == CFG.changed or event == "PLAYER_ENTERING_WORLD")
 			if event == "PLAYER_ENTERING_WORLD" then ConfigureWithoutTarget() end
+			if event == CFG.changed and plate.debuffBox and UnitExists(U()) then
+				local seen = UnitIsVisible(U())
+				if not ns.Secret(seen) then plate.auraVisible = seen and true or false end
+				RepointBoxes(plate, "new " .. UNIT)
+			end
 		end
 	end)
 
