@@ -15,6 +15,19 @@ local MINE = getMeta and getMeta("SanctuaryUI", "Version") or "?"
 -- Newest first: { version, date, notes = { { heading, text, button label, action }, ... } }.
 local RELEASES = {
 	{
+		version = "0.51.0", date = "28 December 2026",
+		notes = {
+			{ "Your pet bar, your way",
+				"Size, spacing, lines, opacity, mouseover and a mover of its own. Hover-bind its buttons with /sanctuary bind.",
+				"Options", function() ns.Options.Open("stance") end },
+			{ "Pet mana and focus",
+				"The pet globe splits: health on the left, your pet's mana or focus on the right.",
+				"Options", function() ns.Options.Open("globes") end },
+			{ "Target buffs",
+				"Shown by default, important and spellstealable ones first." },
+		},
+	},
+	{
 		version = "0.50.0", date = "12 December 2026",
 		notes = {
 			{ "Move one frame at a time",
